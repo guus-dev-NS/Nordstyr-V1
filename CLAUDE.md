@@ -12,13 +12,16 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `supabase/tests/*.test.sql` pgTAP-tests: isolatie, rechtenmatrix, schema-lint. Blokkerend in CI.
 - `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
+- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
 
 ## Regels (niet onderhandelbaar)
 - Alle tabellen in schema `app` (niet ontsloten via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, audit-trigger `app.audit_row()`.
 - Cross-tenant verwijzingen onmogelijk: samengestelde FK's `(tenant_id, x_id)`.
 - Context per transactie via `app.set_context(tenant, user)`; zonder context nul rijen.
 - Rechten: `app.has_permission(code, department)`. Nieuwe rechtcode = rij in `app.permissions` + test.
+- Login: `app.custom_access_token_hook` zet tenant_id + app_user_id in het token; tenant via IdP-claim (Entra tid, Google hd, SAML-provider), nooit via e-maildomein.
 - Onzichtbaar = 404, nooit 403. Beheerder is niet automatisch lezer.
+- Buiten scope v1: alternatieve weergaven van de bibliotheek (bijv. ISO).
 - Tests voor isolatie en rechten nooit aanpassen om groen te worden. Elke nieuwe tabel/actie breidt ze uit.
 - Geen secrets in de repo. Migraties op het remote project alleen na akkoord van Guus.
 

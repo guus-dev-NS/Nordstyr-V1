@@ -22,3 +22,9 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Migraties + RLS- en rechtentests (blokkerend)
         run: scripts/db-test.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: API typecheck + integratietests
+        run: pnpm -r typecheck && pnpm -r test

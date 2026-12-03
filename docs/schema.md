@@ -30,6 +30,8 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 - `app.can(node, permission)` leest effective_access voor de huidige gebruiker.
 - `app.recompute_access(tenant)` draait via statement-triggers bij elke wijziging in knopen, grants, rollen, afdelingen, niveaus, groepen, gebruikers.
 
+- `app.resolve_login(auth_user)` + `app.custom_access_token_hook(event)`: tenant via IdP-claim, koppelt bestaande gebruiker (external_id of e-mail binnen die tenant) of maakt hem JIT aan zonder rol; inactief = 403.
+
 ## Zichtregels bibliotheek
 Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau gelijk of hoger) ∪ (grant op knoop/voorouder ∩ rolrecht ergens) ∪ eigenaar van knoop/voorouder. `inherit=false` stopt grants en eigenaarschap van boven; `visible_upward=false` laat alleen het eigen niveau toe. Scope department_tree geeft ook leesrecht op content van bovenliggende afdelingen (besluit 3 dec). Afdeling en niveau erven van boven als ze leeg zijn. Lezers zien alleen published versies.
 

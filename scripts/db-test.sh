@@ -11,6 +11,13 @@ if [[ "${SKIP_MIGRATE:-0}" != "1" ]]; then
   for f in supabase/migrations/*.sql; do
     psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null
   done
+  # Testfixture: zonder Auth-service bestaat auth.identities niet; maak een stub (alleen lokaal/CI).
+  ADMIN_URL="${ADMIN_DATABASE_URL:-${DATABASE_URL/postgres:postgres@/supabase_admin:postgres@}}"
+  psql "$ADMIN_URL" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+create table if not exists auth.identities (
+  user_id uuid, provider text, identity_data jsonb, last_sign_in_at timestamptz);
+grant all on auth.identities to postgres;
+SQL
 fi
 
 tests=("$@"); [[ ${#tests[@]} -eq 0 ]] && tests=(supabase/tests/*.test.sql)
