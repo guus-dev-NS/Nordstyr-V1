@@ -12,7 +12,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `supabase/tests/*.test.sql` pgTAP-tests: isolatie, rechtenmatrix, schema-lint. Blokkerend in CI.
 - `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
-- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
 
 ## Regels (niet onderhandelbaar)
 - Alle tabellen in schema `app` (niet ontsloten via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, audit-trigger `app.audit_row()`.
