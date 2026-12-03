@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-select plan(4);
+select plan(5);
 
 select is(
   array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -27,6 +27,12 @@ select is(
 select ok(
   (select not rolbypassrls and not rolsuper from pg_roles where rolname = 'nordstyr_user'),
   'nordstyr_user heeft geen BYPASSRLS');
+
+select is(
+  array(select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'app' and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
+        order by 1),
+  '{}'::text[], 'alle functies hebben een vaste search_path');
 
 select * from finish();
 rollback;

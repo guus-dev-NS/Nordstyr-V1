@@ -30,3 +30,4 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - Lees NIET: het HTML-prototype (300 KB, alleen grep op een scherm), `.claude/skills/**/references` tenzij nodig, lockfiles.
 - Kleine PR's, één onderwerp. Na een falende test alleen die test opnieuw: `scripts/db-test.sh supabase/tests/<file>` (met `SKIP_MIGRATE=1` als migraties niet veranderden).
 - Supabase-vragen: skill `supabase` (in `.claude/skills`), Postgres/RLS-performance: `supabase-postgres-best-practices`.
+- Remote migraties: bestandsnaam-versie = versie in `supabase_migrations.schema_migrations` op Nordstyr V1. Na `apply_migration` het bestand hernoemen naar de versie die Supabase gaf.
