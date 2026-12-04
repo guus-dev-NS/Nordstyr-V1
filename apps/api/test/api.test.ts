@@ -1,0 +1,49 @@
+// Integratietest tegen een database met alle migraties (scripts/db-test.sh draait die eerst).
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setup, teardown, token } from "./fixture.js";
+
+const { app } = await import("../src/app.js");
+const get = async (path: string, bearer?: string) =>
+  app.request(path, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} });
+
+let ids: Record<string, string> = {};
+beforeAll(async () => { ids = await setup(); });
+afterAll(async () => { await teardown(ids); });
+
+describe("API", () => {
+  it("weigert zonder of met ongeldig token", async () => {
+    expect((await get("/v1/me")).status).toBe(401);
+    expect((await get("/v1/me", "rommel")).status).toBe(401);
+    const noClaims = await token({ sub: "x" });
+    expect((await get("/v1/me", noClaims)).status).toBe(401);
+  });
+
+  it("weigert gebruiker die niet bij de tenant uit het token hoort", async () => {
+    const mixed = await token({ tenant_id: ids.t, app_user_id: ids.other });
+    expect((await get("/v1/me", mixed)).status).toBe(401);
+  });
+
+  it("geeft profiel met rollen", async () => {
+    const res = await get("/v1/me", await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).roles[0]).toMatchObject({ role: "Lezer", level: "Werknemer" });
+  });
+
+  it("levert zichtbare pagina met gepubliceerde versie", async () => {
+    const res = await get(`/v1/nodes/${ids.open}`, await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ title: "Handboek", version: 1, content: { stappen: ["Welkom"] } });
+  });
+
+  it("onzichtbaar en onbekend geven allebei 404", async () => {
+    const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
+    expect((await get(`/v1/nodes/${ids.geheim}`, tk)).status).toBe(404);
+    expect((await get(`/v1/nodes/00000000-0000-0000-0000-000000000000`, tk)).status).toBe(404);
+    expect((await get(`/v1/nodes/geen-uuid`, tk)).status).toBe(404);
+  });
+
+  it("lijst toont alleen zichtbare kasten", async () => {
+    const res = await get("/v1/nodes", await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect((await res.json()).map((n: { title: string }) => n.title)).toEqual(["Handboek"]);
+  });
+});

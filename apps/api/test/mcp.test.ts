@@ -1,0 +1,56 @@
+// MCP-server via de officiële client: tools zien alleen wat de gebruiker mag zien.
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setup, teardown, token } from "./fixture.js";
+
+const { mcp } = await import("../src/mcp.js");
+
+let ids: Record<string, string> = {};
+beforeAll(async () => { ids = await setup(); });
+afterAll(async () => { await teardown(ids); });
+
+async function connect(bearer: string) {
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL("http://mcp.test/mcp"), {
+    requestInit: { headers: { authorization: `Bearer ${bearer}` } },
+    fetch: async (url, init) => mcp.request(new Request(url, init)),
+  }));
+  return client;
+}
+const call = async (c: Client, name: string, args: Record<string, unknown>) => {
+  const r = await c.callTool({ name, arguments: args }) as { content: { text: string }[]; isError?: boolean };
+  return { data: JSON.parse(r.content[0].text), isError: r.isError };
+};
+
+describe("MCP", () => {
+  it("weigert zonder token en wijst naar de metadata", async () => {
+    const res = await mcp.request("/mcp", { method: "POST" });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain("resource_metadata=");
+    expect((await mcp.request("/.well-known/oauth-protected-resource")).status).toBe(200);
+  });
+
+  it("biedt alleen lezende tools", async () => {
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_page", "search_library"]);
+  });
+
+  it("get_page levert zichtbare pagina met pad, onzichtbaar = not_found", async () => {
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect((await call(c, "get_page", { id: ids.open })).data).toMatchObject({ title: "Handboek", path: ["Handboek"] });
+    const hidden = await call(c, "get_page", { id: ids.geheim });
+    expect(hidden).toMatchObject({ isError: true, data: { error: "not_found" } });
+  });
+
+  it("search_library vindt alleen zichtbare, gepubliceerde pagina's", async () => {
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect((await call(c, "search_library", { query: "welkom" })).data.map((r: { title: string }) => r.title)).toEqual(["Handboek"]);
+    expect((await call(c, "search_library", { query: "Directie" })).data).toEqual([]);
+  });
+
+  it("gebruiker van andere tenant ziet niets", async () => {
+    const c = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
+    expect((await call(c, "search_library", { query: "Handboek" })).data).toEqual([]);
+  });
+});
