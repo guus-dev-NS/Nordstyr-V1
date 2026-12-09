@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
+import { pgStatus } from "./errors.js";
+import { admin } from "./admin.js";
 import { governanceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
@@ -22,6 +24,8 @@ app.use("/v1/*", async (c, next) => {
 app.onError((e, c) => {
   // Ongeldige context (gebruiker niet (meer) actief in deze tenant) = niet ingelogd.
   if ((e as { code?: string }).code === "42501") return c.json({ error: "unauthorized" }, 401);
+  const mapped = pgStatus(e);
+  if (mapped) return c.json(mapped.body, mapped.status);
   console.error(e);
   return c.json({ error: "internal" }, 500);
 });
@@ -57,3 +61,4 @@ app.get("/v1/nodes", async (c) => {
   if (parent && !UUID.test(parent)) return c.json([]);
   return c.json(await run(c, async (tx) => (await governanceFor(tx))?.list(tx, parent) ?? []));
 });
+app.route("/v1/admin", admin);

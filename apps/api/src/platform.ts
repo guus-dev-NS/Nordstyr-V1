@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { verifyPlatformToken } from "./auth.js";
 import { sql, type Tx } from "./db.js";
+import { pgStatus } from "./errors.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -102,9 +103,8 @@ platform.delete("/platform/tenants/:id", async (c) => {
 });
 
 platform.onError((e, c) => {
-  const code = (e as { code?: string }).code;
-  if (code === "23505") return c.json({ error: "conflict" }, 409);   // bijv. IdP al bij een andere tenant
-  if (code && ["22023", "22P02", "23503", "23514"].includes(code)) return c.json({ error: "invalid", message: e.message }, 400);
+  const mapped = pgStatus(e);   // bijv. 409 als een IdP al bij een andere tenant hoort
+  if (mapped) return c.json(mapped.body, mapped.status);
   console.error(e);
   return c.json({ error: "internal" }, 500);
 });

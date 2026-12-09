@@ -14,4 +14,7 @@ export interface GovernanceModule {
   get(tx: Tx, id: string): Promise<Page | null>;
   /** Zoeken in goedgekeurde inhoud; maximaal `limit` resultaten, zonder volledige inhoud. */
   search(tx: Tx, query: string, limit: number): Promise<Item[]>;
+  /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
+   *  beheerder het item zelf niet mag zien. */
+  accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;
 }
