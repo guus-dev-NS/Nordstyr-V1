@@ -6,8 +6,10 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 export const supabase = url && key ? createClient(url, key) : null;
 
+/** Inloggen en terugkomen op dezelfde pagina (nodig voor het toestemmingsscherm van AI-koppelingen). */
 export const signInWithMicrosoft = () =>
-  supabase?.auth.signInWithOAuth({ provider: "azure", options: { scopes: "email", redirectTo: window.location.origin } });
+  supabase?.auth.signInWithOAuth({ provider: "azure", options: { scopes: "email",
+    redirectTo: window.location.pathname.startsWith("/oauth/") ? window.location.href : window.location.origin } });
 export const signOut = () => supabase?.auth.signOut();
 
 export function onSession(cb: (s: Session | null) => void): () => void {

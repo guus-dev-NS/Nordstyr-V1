@@ -4,6 +4,8 @@ import type { Session } from "@supabase/supabase-js";
 import { ApiError, type Me } from "./api";
 import { onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { ErrorNote } from "./components/ui";
+import { Connect } from "./pages/Connect";
+import { Consent } from "./pages/Consent";
 import { Library } from "./pages/Library";
 import { Roles } from "./pages/Roles";
 import { Structure } from "./pages/Structure";
@@ -16,6 +18,8 @@ export function App() {
   useEffect(() => onSession(setSession), []);
   if (session === undefined) return null;
   if (!session) return <Login />;
+  // Toestemming voor een AI-toepassing (OAuth via Supabase Auth): eigen pad, buiten de hash-router.
+  if (window.location.pathname === "/oauth/consent") return <Consent />;
   return <Shell />;
 }
 
@@ -52,7 +56,8 @@ function Shell() {
     <div className="app">
       <nav className="nav" aria-label="Hoofdnavigatie">
         <a className="wordmark" href="#/library">nordstyr</a>
-        <div className="navlist">{link("library", "Bibliotheek", section === "library")}</div>
+        <div className="navlist">{link("library", "Bibliotheek", section === "library")}
+          {link("connect", "AI koppelen", section === "connect")}</div>
         {me.data?.can.access_manage && (<>
           <div className="navgrp">Beheer</div>
           <div className="navlist">
@@ -71,6 +76,7 @@ function Shell() {
       <main className="main">
         <ErrorNote error={me.error} />
         {section === "library" && <Library id={a} />}
+        {section === "connect" && <Connect />}
         {section === "admin" && a === "users" && <Users id={b} />}
         {section === "admin" && a === "roles" && <Roles />}
         {section === "admin" && a === "structure" && <Structure />}

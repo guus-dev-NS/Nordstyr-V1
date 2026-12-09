@@ -29,6 +29,7 @@ describe("MCP", () => {
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain("resource_metadata=");
     expect((await mcp.request("/.well-known/oauth-protected-resource")).status).toBe(200);
+    expect((await mcp.request("/.well-known/oauth-protected-resource/mcp")).status).toBe(200);
   });
 
   it("biedt alleen lezende tools", async () => {
