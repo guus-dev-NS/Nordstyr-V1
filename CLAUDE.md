@@ -14,6 +14,11 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
 - `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools), `src/admin.ts` (rollenbouwer-API /v1/admin, access.manage), `src/platform.ts` (platform-API voor team NordStyr), `src/modules/` (adapters; `gov_library.routes.ts` = bibliotheekbeheer op /v1/library). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
 
+## Hosting (tussenoplossing, besluit Guus 9 dec 2026; eindhost na pilots)
+- API = Supabase Edge Function `api` (`apps/api/src/edge.ts`, gebundeld door `build:edge`, deploy via `.github/workflows/deploy-api.yml` met repo-secret `SUPABASE_ACCESS_TOKEN`). URL: `https://ykrxrlifqhyobglcrseh.supabase.co/functions/v1/api`. Edge-secrets: `WEB_ORIGIN`, `MCP_PUBLIC_URL`.
+- Webapp = Cloudflare Pages (build `pnpm --filter @nordstyr/web build`, output `apps/web/dist`).
+- Draagbaar: `src/main.ts` is de enige samenstelling; `src/server.ts` draait dezelfde API op Node.
+
 ## Webapp
 - Huisstijl op één plek: `apps/web/src/theme/tokens.css` (kleuren, fonts, maten). `components.css` gebruikt alleen variabelen; een test weigert kleurwaarden buiten tokens.css.
 - Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.

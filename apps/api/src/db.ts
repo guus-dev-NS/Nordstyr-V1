@@ -1,7 +1,8 @@
 import postgres from "postgres";
 
-// Verbindt als een loginrol die lid is van nordstyr_user (nooit een rol met BYPASSRLS).
-export const sql = postgres(process.env.DATABASE_URL ?? "", { max: 10, prepare: false });
+// Verbindt als een loginrol die lid is van nordstyr_user (nooit een rol met BYPASSRLS). Op Supabase Edge: SUPABASE_DB_URL.
+export const sql = postgres(process.env.DATABASE_URL ?? process.env.SUPABASE_DB_URL ?? "", {
+  max: Number(process.env.DB_POOL_MAX ?? 5), prepare: false });
 
 export type Tx = postgres.TransactionSql;
 
