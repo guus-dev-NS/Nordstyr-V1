@@ -1,0 +1,100 @@
+// Bibliotheekbeheer: structuur, versies met goedkeuren, toekenningen, reviewcyclus. Rechten uit de database.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setModule, setup, teardown, token } from "./fixture.js";
+
+const { app } = await import("../src/app.js");
+const { sql } = await import("../src/db.js");
+
+let ids: Record<string, string> = {};
+const tk: Record<string, string> = {};
+const call = async (method: string, path: string, who: string, body?: unknown) =>
+  app.request(path, { method, headers: { authorization: `Bearer ${tk[who]}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+const json = async (method: string, path: string, who: string, body?: unknown) => (await call(method, path, who, body)).json();
+
+let kast = "", boek = "", page = "";
+
+beforeAll(async () => {
+  ids = await setup();
+  const [{ root }] = await sql`select id as root from app.departments where tenant_id = ${ids.t} and parent_id is null`;
+  const [{ l4 }] = await sql`select id as l4 from app.org_levels where tenant_id = ${ids.t} and rank = 4`;
+  const [{ bijdrager }] = await sql`select id as bijdrager from app.roles where tenant_id = ${ids.t} and name = 'Bijdrager'`;
+  const [{ contrib }] = await sql`insert into app.users (tenant_id, email) values (${ids.t}, 'bijdrager@api.test') returning id as contrib`;
+  await sql`insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id) values (${ids.t}, ${contrib}, ${bijdrager}, ${root}, ${l4})`;
+  ids.contrib = contrib; ids.root = root;
+  for (const [who, t, u] of [["owner", ids.t, ids.owner], ["reader", ids.t, ids.reader], ["contrib", ids.t, contrib],
+    ["admin", ids.t, ids.admin], ["other", ids.t2, ids.other]] as const) tk[who] = await token({ tenant_id: t, app_user_id: u });
+  kast = (await sql`select id from gov_library.level_types where tenant_id = ${ids.t} and position = 1`)[0].id;
+});
+afterAll(async () => { await teardown(ids); });
+
+describe("Bibliotheekbeheer", () => {
+  it("indeling: beheerder voegt niveau toe, lezer niet", async () => {
+    const r = await call("POST", "/v1/library/level-types", "admin", { name: "Boek", position: 2 });
+    expect(r.status).toBe(201);
+    boek = (await r.json()).id;
+    expect((await call("POST", "/v1/library/level-types", "reader", { name: "Hack", position: 3 })).status).toBe(404);
+  });
+
+  it("knoop aanmaken: eigenaar wel (en wordt eigenaar), lezer niet", async () => {
+    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: boek, title: "Onboarding", review_days: 30 });
+    expect(r.status).toBe(201);
+    const n = await r.json();
+    expect(n).toMatchObject({ title: "Onboarding", owner_user_id: ids.owner, review_days: 30 });
+    page = n.id;
+    expect((await call("POST", "/v1/library/nodes", "reader", { parent_id: ids.open, level_type_id: boek, title: "X" })).status).toBe(404);
+    expect((await call("POST", "/v1/library/nodes", "contrib", { level_type_id: kast, title: "Eigen kast" })).status).toBe(404);
+  });
+
+  it("versies: bijdrager stelt voor, lezer ziet niets tot de eigenaar publiceert", async () => {
+    expect((await call("POST", `/v1/library/nodes/${page}/versions`, "contrib", { content: { tekst: "v1" }, status: "proposed" })).status).toBe(201);
+    expect((await call("POST", `/v1/library/nodes/${page}/versions`, "reader", { content: { tekst: "hack" } })).status).toBe(404);
+    expect((await call("POST", `/v1/library/nodes/${page}/versions/1/publish`, "contrib")).status).toBe(404);
+    expect((await json("GET", `/v1/nodes/${page}`, "reader")).version).toBeNull();
+
+    const pub = await call("POST", `/v1/library/nodes/${page}/versions/1/publish`, "owner");
+    expect(pub.status).toBe(200);
+    expect(await json("GET", `/v1/nodes/${page}`, "reader")).toMatchObject({ version: 1, content: { tekst: "v1" } });
+  });
+
+  it("gepubliceerd is onveranderlijk; nieuwe versie vervangt de oude", async () => {
+    expect((await call("PATCH", `/v1/library/nodes/${page}/versions/1`, "contrib", { status: "draft" })).status).toBe(404);
+    expect((await call("PATCH", `/v1/library/nodes/${page}/versions/1`, "owner", { content: { tekst: "stiekem" } })).status).toBe(404);
+    await call("POST", `/v1/library/nodes/${page}/versions`, "contrib", { content: { tekst: "v2" } });
+    expect((await call("PATCH", `/v1/library/nodes/${page}/versions/2`, "contrib", { content: { tekst: "v2b" }, status: "proposed" })).status).toBe(200);
+    await call("POST", `/v1/library/nodes/${page}/versions/2/publish`, "owner");
+    const versions = await json("GET", `/v1/library/nodes/${page}/versions`, "owner");
+    expect(versions.map((v: { version: number; status: string }) => [v.version, v.status])).toEqual([[2, "published"], [1, "superseded"]]);
+    expect((await json("GET", `/v1/nodes/${page}`, "reader")).content).toEqual({ tekst: "v2b" });
+  });
+
+  it("toekenning: eigenaar geeft een lezer bijdragerecht op één knoop", async () => {
+    // Toekenning "own" wordt begrensd tot het hoogste rolrecht van de bijdrager (contribute).
+    const g = await call("POST", `/v1/library/nodes/${page}/grants`, "owner", { subject_type: "user", subject_id: ids.contrib, permission: "own" });
+    expect(g.status).toBe(201);
+    expect(await json("GET", `/v1/library/nodes/${page}/me`, "contrib")).toMatchObject({ contribute: true, own: false });
+    expect((await call("GET", `/v1/library/nodes/${page}/grants`, "reader")).status).toBe(404);
+    const grants = await json("GET", `/v1/library/nodes/${page}/grants`, "owner");
+    expect((await call("DELETE", `/v1/library/nodes/${page}/grants/${grants[0].id}`, "owner")).status).toBe(204);
+  });
+
+  it("reviewcyclus: verlopen review verschijnt bij de eigenaar en verdwijnt na bevestigen", async () => {
+    await sql`update gov_library.node_versions set reviewed_at = now() - interval '40 days' where node_id = ${page} and status = 'published'`;
+    expect((await json("GET", "/v1/library/review-due", "owner")).map((r: { id: string }) => r.id)).toEqual([page]);
+    expect(await json("GET", "/v1/library/review-due", "reader")).toEqual([]);
+    expect((await call("POST", `/v1/library/nodes/${page}/review`, "owner")).status).toBe(200);
+    expect(await json("GET", "/v1/library/review-due", "owner")).toEqual([]);
+  });
+
+  it("verplaatsen naar de bovenste laag vereist node.own; andere tenant en module uit = 404", async () => {
+    expect((await call("PATCH", `/v1/library/nodes/${page}`, "owner", { parent_id: null, department_id: ids.root })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/nodes/${page}`, "other", { title: "Gekaapt" })).status).toBe(404);
+    expect((await call("GET", `/v1/library/nodes/${page}/versions`, "other")).status).toBe(404);
+    await setModule(ids.t, "gov_library", false);
+    try {
+      expect((await call("GET", "/v1/library/level-types", "owner")).status).toBe(404);
+    } finally {
+      await setModule(ids.t, "gov_library", true);
+    }
+  });
+});

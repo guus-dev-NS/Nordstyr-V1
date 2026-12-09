@@ -3,6 +3,7 @@ import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
 import { pgStatus } from "./errors.js";
 import { admin } from "./admin.js";
+import { library } from "./modules/gov_library.routes.js";
 import { governanceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
@@ -62,3 +63,4 @@ app.get("/v1/nodes", async (c) => {
   return c.json(await run(c, async (tx) => (await governanceFor(tx))?.list(tx, parent) ?? []));
 });
 app.route("/v1/admin", admin);
+app.route("/v1/library", library);
