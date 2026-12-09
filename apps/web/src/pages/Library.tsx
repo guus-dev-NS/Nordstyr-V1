@@ -170,7 +170,10 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
         <tr key={v.version}>
           <td className="mono">v{v.version}</td><td><StatusTag status={v.status} /></td>
           <td className="muted">{v.created_by ?? "onbekend"} · {new Date(v.created_at).toLocaleDateString("nl-NL")}</td>
-          <td style={{ textAlign: "right" }}>{(v.status === "draft" || v.status === "proposed") &&
+          <td className="muted">{v.status === "rejected" ? v.review_note : v.note}</td>
+          <td style={{ textAlign: "right" }}>{v.status === "proposed"
+            ? <a className="btn btn-sm btn-primary" href={`#/proposals/${id}/${v.version}`}>Beoordelen</a>
+            : v.status === "draft" &&
             <button className="btn btn-sm btn-primary" onClick={() => act(`/v1/library/nodes/${id}/versions/${v.version}/publish`)}>Publiceren</button>}</td>
         </tr>))}</tbody></table>
     </Card>

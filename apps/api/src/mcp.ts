@@ -1,6 +1,7 @@
 // Connector 'connector_mcp': MCP-server (Streamable HTTP, stateless). Resource server: tenant en gebruiker
-// komen uit het token, nooit uit een parameter. Alleen lezende tools; elke query draait met de RLS-context
-// van de gebruiker en gaat via de governance-module van de tenant.
+// komen uit het token, nooit uit een parameter. Lezen alleen goedgekeurde inhoud; de enige schrijvende tool
+// (propose_change, besluit Guus 9 dec 2026) dient een voorstel in dat de eigenaar in NordStyr beoordeelt, en
+// publiceert nooit. Elke query draait met de RLS-context van de gebruiker, via de governance-module van de tenant.
 // Nog niet: scope per AI-toepassing en modelbeleid (ai_apps), logging in deliveries.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -35,6 +36,26 @@ function buildServer(id: Identity) {
     description: `Zoekt in goedgekeurde pagina's. Geeft maximaal ${MAX_RESULTS} titels met id, geen volledige inhoud.`,
     inputSchema: { query: z.string().min(2).max(200) },
   }, async ({ query }) => text(await run(async (tx) => (await governanceFor(tx))?.search(tx, query, MAX_RESULTS) ?? [])));
+
+  server.registerTool("list_library", {
+    description: "Toont de structuur van de bibliotheek (kasten, boeken, pagina's): titels en id's, ook van pagina's zonder " +
+      "goedgekeurde inhoud. Zonder parent_id de bovenste laag. Gebruik dit om een pagina te vinden voor propose_change.",
+    inputSchema: { parent_id: z.string().optional() },
+  }, async ({ parent_id }) => {
+    if (parent_id && !UUID.test(parent_id)) return text([]);
+    return text(await run(async (tx) => (await governanceFor(tx))?.list(tx, parent_id) ?? []));
+  });
+
+  server.registerTool("propose_change", {
+    description: "Dient een voorstel in voor de inhoud van een pagina (Markdown, de volledige nieuwe tekst). De eigenaar " +
+      "beoordeelt het in NordStyr; er wordt nooit iets gepubliceerd. Alleen voor gebruikers die mogen bijdragen.",
+    inputSchema: { page_id: z.string(), content: z.string().min(1).max(100_000), summary: z.string().max(2000).optional() },
+  }, async ({ page_id, content, summary }) => {
+    if (!UUID.test(page_id)) return notFound;
+    const v = await run(async (tx) => (await governanceFor(tx))?.addVersion(tx, page_id,
+      { format: "markdown", text: content }, "proposed", summary ?? null) ?? null);
+    return v ? text({ ...v, message: "Voorstel ingediend. De eigenaar beoordeelt het in NordStyr." }) : notFound;
+  });
 
   return server;
 }

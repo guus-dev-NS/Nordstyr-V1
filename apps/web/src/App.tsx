@@ -7,6 +7,7 @@ import { ErrorNote } from "./components/ui";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
 import { Library } from "./pages/Library";
+import { Proposals } from "./pages/Proposals";
 import { Roles } from "./pages/Roles";
 import { Structure } from "./pages/Structure";
 import { Users } from "./pages/Users";
@@ -57,6 +58,7 @@ function Shell() {
       <nav className="nav" aria-label="Hoofdnavigatie">
         <a className="wordmark" href="#/library">nordstyr</a>
         <div className="navlist">{link("library", "Bibliotheek", section === "library")}
+          {link("proposals", "Voorstellen", section === "proposals")}
           {link("connect", "AI koppelen", section === "connect")}</div>
         {me.data?.can.access_manage && (<>
           <div className="navgrp">Beheer</div>
@@ -77,6 +79,7 @@ function Shell() {
         <ErrorNote error={me.error} />
         {section === "library" && <Library id={a} />}
         {section === "connect" && <Connect />}
+        {section === "proposals" && <Proposals node={a} version={b} />}
         {section === "admin" && a === "users" && <Users id={b} />}
         {section === "admin" && a === "roles" && <Roles />}
         {section === "admin" && a === "structure" && <Structure />}

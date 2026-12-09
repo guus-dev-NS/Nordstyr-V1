@@ -32,9 +32,25 @@ describe("MCP", () => {
     expect((await mcp.request("/.well-known/oauth-protected-resource/mcp")).status).toBe(200);
   });
 
-  it("biedt alleen lezende tools", async () => {
+  it("biedt lezende tools plus voorstellen (nooit publiceren)", async () => {
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
-    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_page", "search_library"]);
+    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_page", "list_library", "propose_change", "search_library"]);
+  });
+
+  it("list_library toont zichtbare structuur, onzichtbaar niet", async () => {
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    const titles = (await call(c, "list_library", {})).data.map((r: { title: string }) => r.title);
+    expect(titles).toContain("Handboek");
+    expect(titles).not.toContain("Directie");
+  });
+
+  it("propose_change: lezer mag niet, eigenaar dient voorstel in dat niet gepubliceerd wordt", async () => {
+    const reader = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect(await call(reader, "propose_change", { page_id: ids.open, content: "# x" })).toMatchObject({ isError: true });
+    const owner = await connect(await token({ tenant_id: ids.t, app_user_id: ids.owner }));
+    const r = await call(owner, "propose_change", { page_id: ids.open, content: "# Nieuw", summary: "via AI" });
+    expect(r.data).toMatchObject({ status: "proposed" });
+    expect((await call(owner, "get_page", { id: ids.open })).data.version).toBe(1);
   });
 
   it("get_page levert zichtbare pagina met pad, onzichtbaar = not_found", async () => {

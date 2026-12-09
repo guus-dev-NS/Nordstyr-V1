@@ -14,6 +14,7 @@
   --ns-accent: #1D4ED8;
   /* Status */
   --ns-revise: #B4532A; --ns-revise-text: #8A3A18; --ns-revise-bg: #FBF1EC;
+  --ns-diff-add: #E7F6EC; --ns-diff-del: #FBEAEA;
   --ns-del-bg: #FBECEA; --ns-del-text: #7A2E16;
   /* Effecten */
   --ns-card-shadow: 0 8px 32px rgba(11,18,32,.06);
@@ -44,6 +45,7 @@
   --ns-fjord-900: #BAE6FD; --ns-fjord-800: #7DD3FC; --ns-fjord-600: #38BDF8; --ns-fjord-400: #60A5FA; --ns-fjord-300: #93C5FD; --ns-fjord-100: rgba(59,130,246,.16);
   --ns-accent: #38BDF8;
   --ns-revise: #FB923C; --ns-revise-text: #FDBA74; --ns-revise-bg: rgba(251,146,60,.10);
+  --ns-diff-add: rgba(34,197,94,.14); --ns-diff-del: rgba(239,68,68,.12);
   --ns-del-bg: rgba(248,113,113,.12); --ns-del-text: #FCA5A5;
   --ns-card-shadow: 0 12px 48px rgba(0,0,0,.35);
   --ns-active-border: rgba(56,189,248,.55);

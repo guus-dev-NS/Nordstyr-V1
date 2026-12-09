@@ -117,4 +117,18 @@ describe("Bibliotheekbeheer", () => {
       await setModule(ids.t, "gov_library", true);
     }
   });
+
+  it("voorstellen: inbox voor eigenaar, afwijzen met reden, bijdrager kan niet afwijzen", async () => {
+    const r = await call("POST", `/v1/library/nodes/${ids.open}/versions`, "contrib", { content: { text: "voorstel" }, status: "proposed", note: "graag" });
+    expect(r.status).toBe(201);
+    const { version } = await r.json();
+    const inbox = await json("GET", "/v1/library/proposals", "owner") as { node_id: string; version: number; note: string }[];
+    expect(inbox.find((p) => p.node_id === ids.open && p.version === version)?.note).toBe("graag");
+    expect(await json("GET", "/v1/library/proposals", "reader")).toEqual([]);
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "contrib", { reason: "nee" })).status).toBe(404);
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", {})).status).toBe(400);
+    const rej = await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "te vaag" });
+    expect(await rej.json()).toMatchObject({ status: "rejected", review_note: "te vaag" });
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/publish`, "owner")).status).toBe(404);
+  });
 });

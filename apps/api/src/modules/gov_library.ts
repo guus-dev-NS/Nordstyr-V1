@@ -26,6 +26,15 @@ export const govLibrary: GovernanceModule = {
     return { ...(p as object), path: path.map((r) => r.title as string) } as never;
   },
 
+  async addVersion(tx, id, content, status, note) {
+    if (!(await tx`select gov_library.can(${id}, 'contribute') as ok`)[0].ok) return null;
+    await tx`select pg_advisory_xact_lock(hashtext(${id}))`;   // volgnummer zonder race
+    const [{ next }] = await tx`select coalesce(max(version), 0) + 1 as next from gov_library.node_versions where node_id = ${id}`;
+    return (await tx`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by, note)
+      values (app.current_tenant(), ${id}, ${next}, ${status}, ${tx.json(content as never)}, app.current_user_id(), ${note ?? null})
+      returning version, status`)[0] as never;
+  },
+
   search(tx, query, limit) {
     const like = `%${query.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
     return tx`
