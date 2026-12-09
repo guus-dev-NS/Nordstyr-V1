@@ -36,6 +36,19 @@ describe("Bibliotheekbeheer", () => {
     expect((await call("POST", "/v1/library/level-types", "reader", { name: "Hack", position: 3 })).status).toBe(404);
   });
 
+  it("eigen knopen: eigenaar ziet ze, lezer en andere tenant niet", async () => {
+    const own = await json("GET", "/v1/library/owned-nodes", "owner") as { id: string }[];
+    expect(own.map((n) => n.id)).toContain(ids.open);
+    expect(await json("GET", "/v1/library/owned-nodes", "reader")).toEqual([]);
+    expect(await json("GET", "/v1/library/owned-nodes", "other")).toEqual([]);
+  });
+
+  it("beheergegevens van een knoop: alleen eigenaar", async () => {
+    expect((await json("GET", `/v1/library/nodes/${ids.open}`, "owner")).title).toBe("Handboek");
+    expect((await call("GET", `/v1/library/nodes/${ids.open}`, "reader")).status).toBe(404);
+    expect((await call("GET", `/v1/library/nodes/${ids.open}`, "other")).status).toBe(404);
+  });
+
   it("afdelingen voor een nieuwe kast: alleen waar node.own geldt", async () => {
     const own = await json("GET", "/v1/library/owned-departments", "owner") as { id: string }[];
     expect(own.map((d) => d.id)).toContain(ids.root);
