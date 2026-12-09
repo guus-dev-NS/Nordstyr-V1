@@ -12,7 +12,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `supabase/tests/*.test.sql` pgTAP-tests: isolatie, rechtenmatrix, schema-lint. Blokkerend in CI.
 - `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
-- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools), `src/admin.ts` (rollenbouwer-API /v1/admin, access.manage), `src/platform.ts` (platform-API voor team NordStyr), `src/modules/` (adapters). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools), `src/admin.ts` (rollenbouwer-API /v1/admin, access.manage), `src/platform.ts` (platform-API voor team NordStyr), `src/modules/` (adapters; `gov_library.routes.ts` = bibliotheekbeheer op /v1/library). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
 
 ## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
 - Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).

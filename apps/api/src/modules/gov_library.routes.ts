@@ -1,0 +1,227 @@
+// Beheer-API van governance-module 'gov_library' op /v1/library: indeling, knopen, versies met
+// goedkeuren, toekenningen en reviewcyclus. Rechten dwingt de database af (RLS + gov_library.can);
+// geen recht of onbekend = 404, zodat bestaan niet lekt. Module uit = de hele API bestaat niet.
+import { Hono, type Context } from "hono";
+import { z } from "zod";
+import type { Identity } from "../auth.js";
+import { withContext, type Tx } from "../db.js";
+
+type Env = { Variables: { identity: Identity } };
+export const library = new Hono<Env>();
+
+const uuid = z.uuid();
+const notFound = { error: "not_found" } as const;
+const body = async <S extends z.ZodType>(c: Context<Env>, s: S) => s.safeParse(await c.req.json().catch(() => null));
+const ids = (c: Context<Env>, ...keys: string[]) => keys.every((k) => uuid.safeParse(c.req.param(k)).success);
+
+/** Draait fn met RLS-context. Een RLS-weigering bij schrijven wordt null (= 404), niet 401. */
+async function run<T>(c: Context<Env>, fn: (tx: Tx) => Promise<T>): Promise<T | null> {
+  try {
+    return await withContext(c.get("identity").tenantId, c.get("identity").userId, fn);
+  } catch (e) {
+    if ((e as { code?: string; message?: string }).code === "42501" && /row-level security/.test((e as Error).message)) return null;
+    throw e;
+  }
+}
+const reply = (c: Context<Env>, r: unknown, status: 200 | 201 = 200) =>
+  r === null || r === undefined ? c.json(notFound, 404) : c.json(r, status);
+
+library.use("*", async (c, next) => {
+  const on = await run(c, async (tx) => (await tx`select app.module_enabled('gov_library') as on`)[0].on as boolean);
+  if (!on) return c.json(notFound, 404);
+  await next();
+});
+
+// ---------------------------------------------------------------------------
+// Indeling (Kast, Boek, Hoofdstuk, ...): iedereen leest, access.manage beheert
+// ---------------------------------------------------------------------------
+const LevelType = z.object({ name: z.string().trim().min(1).max(100), position: z.int().min(1).max(20) });
+
+library.get("/level-types", async (c) => reply(c, await run(c, (tx) =>
+  tx`select id, name, position, is_fixed from gov_library.level_types order by position`)));
+library.post("/level-types", async (c) => {
+  const b = await body(c, LevelType);
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => (await tx`insert into gov_library.level_types (tenant_id, name, position)
+    values (app.current_tenant(), ${b.data.name}, ${b.data.position}) returning id, name, position`)[0]), 201);
+});
+library.patch("/level-types/:id", async (c) => {
+  const b = await body(c, LevelType.partial());
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => (await tx`update gov_library.level_types set
+    name = coalesce(${b.data.name ?? null}, name), position = coalesce(${b.data.position ?? null}::int, position)
+    where id = ${c.req.param("id")} returning id, name, position`)[0]));
+});
+library.delete("/level-types/:id", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.level_types where id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
+
+// ---------------------------------------------------------------------------
+// Knopen. Maker wordt eigenaar. Afdeling/niveau leeg = erft van boven.
+// ---------------------------------------------------------------------------
+const Node = z.object({
+  parent_id: uuid.nullable().optional(),
+  level_type_id: uuid,
+  title: z.string().trim().min(1).max(300),
+  department_id: uuid.nullable().optional(),
+  org_level_id: uuid.nullable().optional(),
+  inherit: z.boolean().optional(),
+  visible_upward: z.boolean().optional(),
+  review_days: z.int().min(1).max(3650).nullable().optional(),
+});
+const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
+  inherit, visible_upward, extract(day from review_interval)::int as review_days`;
+
+library.post("/nodes", async (c) => {
+  const b = await body(c, Node);
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  return reply(c, await run(c, async (tx) => (await tx`
+    insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
+                                   inherit, visible_upward, review_interval)
+    values (app.current_tenant(), ${d.parent_id ?? null}, ${d.level_type_id}, ${d.title}, app.current_user_id(),
+            ${d.department_id ?? null}, ${d.org_level_id ?? null}, ${d.inherit ?? true}, ${d.visible_upward ?? true},
+            ${d.review_days ?? null}::int * interval '1 day')
+    returning ${nodeCols(tx)}`)[0]), 201);
+});
+
+// Wijzigen en verplaatsen (parent_id). Eigenaar overdragen: owner_user_id.
+library.patch("/nodes/:id", async (c) => {
+  const b = await body(c, Node.partial().extend({ owner_user_id: uuid.optional() }));
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  const has = (k: keyof typeof d) => k in d;
+  return reply(c, await run(c, async (tx) => (await tx`update gov_library.nodes set
+      title = coalesce(${d.title ?? null}, title),
+      level_type_id = coalesce(${d.level_type_id ?? null}::uuid, level_type_id),
+      owner_user_id = coalesce(${d.owner_user_id ?? null}::uuid, owner_user_id),
+      parent_id = case when ${has("parent_id")} then ${d.parent_id ?? null}::uuid else parent_id end,
+      department_id = case when ${has("department_id")} then ${d.department_id ?? null}::uuid else department_id end,
+      org_level_id = case when ${has("org_level_id")} then ${d.org_level_id ?? null}::uuid else org_level_id end,
+      inherit = coalesce(${d.inherit ?? null}::boolean, inherit),
+      visible_upward = coalesce(${d.visible_upward ?? null}::boolean, visible_upward),
+      review_interval = case when ${has("review_days")} then ${d.review_days ?? null}::int * interval '1 day' else review_interval end
+    where id = ${c.req.param("id")} returning ${nodeCols(tx)}`)[0]));
+});
+
+library.delete("/nodes/:id", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.nodes where id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
+
+// Eigen recht op een knoop (voor de interface: welke knoppen tonen).
+library.get("/nodes/:id/me", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    const [r] = await tx`select gov_library.can(${c.req.param("id")}, 'read') as read,
+      gov_library.can(${c.req.param("id")}, 'contribute') as contribute, gov_library.can(${c.req.param("id")}, 'own') as own`;
+    return r.read || r.contribute || r.own ? r : null;
+  }));
+});
+
+// ---------------------------------------------------------------------------
+// Versies: bijdrager maakt concept/voorstel, eigenaar publiceert. Gepubliceerd = onveranderlijk.
+// ---------------------------------------------------------------------------
+const Content = z.record(z.string(), z.unknown());
+
+library.get("/nodes/:id/versions", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const rows = await run(c, (tx) => tx`select v.version, v.status, v.content, v.created_at, u.display_name as created_by,
+      v.reviewed_at from gov_library.node_versions v left join app.users u on u.id = v.created_by
+    where v.node_id = ${c.req.param("id")} order by v.version desc`);
+  return rows?.length ? c.json(rows) : c.json(notFound, 404);
+});
+
+library.post("/nodes/:id/versions", async (c) => {
+  const b = await body(c, z.object({ content: Content, status: z.enum(["draft", "proposed"]).default("draft") }));
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'contribute') as ok`)[0].ok) return null;
+    await tx`select pg_advisory_xact_lock(hashtext(${c.req.param("id")}))`;   // volgnummer zonder race
+    const [{ next }] = await tx`select coalesce(max(version), 0) + 1 as next from gov_library.node_versions
+      where node_id = ${c.req.param("id")}`;
+    return (await tx`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+      values (app.current_tenant(), ${c.req.param("id")}, ${next}, ${b.data.status}, ${tx.json(b.data.content as never)}, app.current_user_id())
+      returning version, status`)[0];
+  }), 201);
+});
+
+library.patch("/nodes/:id/versions/:v", async (c) => {
+  const b = await body(c, z.object({ content: Content.optional(), status: z.enum(["draft", "proposed"]).optional() }));
+  const v = Number(c.req.param("v"));
+  if (!ids(c, "id") || !Number.isInteger(v) || !b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => (await tx`update gov_library.node_versions set
+      content = coalesce(${b.data.content ? tx.json(b.data.content as never) : null}::jsonb, content),
+      status = coalesce(${b.data.status ?? null}, status)
+    where node_id = ${c.req.param("id")} and version = ${v} and status in ('draft', 'proposed')
+    returning version, status`)[0]));
+});
+
+// Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
+library.post("/nodes/:id/versions/:v/publish", async (c) => {
+  const v = Number(c.req.param("v"));
+  if (!ids(c, "id") || !Number.isInteger(v)) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
+    const [target] = await tx`select status from gov_library.node_versions where node_id = ${c.req.param("id")} and version = ${v}`;
+    if (!target || !["draft", "proposed"].includes(target.status)) return null;
+    await tx`update gov_library.node_versions set status = 'superseded' where node_id = ${c.req.param("id")} and status = 'published'`;
+    return (await tx`update gov_library.node_versions set status = 'published', reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${c.req.param("id")} and version = ${v} returning version, status, reviewed_at`)[0];
+  }));
+});
+
+// Reviewcyclus: eigenaar bevestigt dat de gepubliceerde versie nog klopt.
+library.post("/nodes/:id/review", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
+    return (await tx`update gov_library.node_versions set reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${c.req.param("id")} and status = 'published' returning version, reviewed_at`)[0];
+  }));
+});
+
+// Pagina's waarvan de review verlopen is, voor wie eigenaar is.
+library.get("/review-due", async (c) => reply(c, await run(c, (tx) => tx`
+  select n.id, n.title, v.version, v.reviewed_at, v.reviewed_at + n.review_interval as due_at
+  from gov_library.nodes n join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+  where n.review_interval is not null and v.reviewed_at + n.review_interval < now() and gov_library.can(n.id, 'own')
+  order by due_at`)));
+
+// ---------------------------------------------------------------------------
+// Toekenningen op een knoop: eigenaar of access.manage
+// ---------------------------------------------------------------------------
+const Grant = z.object({
+  subject_type: z.enum(["user", "group", "role", "department"]),
+  subject_id: uuid,
+  permission: z.enum(["read", "contribute", "own"]),
+  min_level_rank: z.int().min(1).max(50).nullable().optional(),
+});
+
+library.get("/nodes/:id/grants", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const rows = await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') or app.has_permission('access.manage') as ok`)[0].ok) return null;
+    return tx`select id, subject_type, subject_id, permission, min_level_rank from gov_library.grants
+      where node_id = ${c.req.param("id")} order by subject_type, permission`;
+  });
+  return reply(c, rows);
+});
+library.post("/nodes/:id/grants", async (c) => {
+  const b = await body(c, Grant);
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  return reply(c, await run(c, async (tx) => (await tx`insert into gov_library.grants
+      (tenant_id, node_id, subject_type, subject_id, permission, min_level_rank)
+    values (app.current_tenant(), ${c.req.param("id")}, ${d.subject_type}, ${d.subject_id}, ${d.permission}, ${d.min_level_rank ?? null})
+    returning id, subject_type, subject_id, permission, min_level_rank`)[0]), 201);
+});
+library.delete("/nodes/:id/grants/:gid", async (c) => {
+  if (!ids(c, "id", "gid")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.grants where id = ${c.req.param("gid")}
+    and node_id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
