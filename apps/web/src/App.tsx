@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { ApiError, type Me } from "./api";
 import { onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { ErrorNote } from "./components/ui";
+import { AiModel } from "./pages/AiModel";
 import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
@@ -54,6 +55,7 @@ function Shell() {
   const [section, a, b] = route;
   const link = (href: string, label: string, active: boolean) =>
     <a className="navitem" href={`#/${href}`} aria-current={active ? "page" : undefined}>{label}</a>;
+  const can = me.data?.can;
   const tab = (href: string, label: string, active: boolean) =>
     <a className="tab" href={`#/${href}`} aria-current={active ? "page" : undefined}>{label}</a>;
   return (
@@ -69,7 +71,8 @@ function Shell() {
         <div className="navgrp">Deliver</div>
         <div className="navlist">{link("connect", "AI koppelen", section === "connect")}</div>
         <div className="navfoot">
-          {me.data?.can.access_manage && <div className="navlist">{link("admin/users", "Instellingen", section === "admin")}</div>}
+          {(can?.access_manage || can?.tenant_settings) &&
+            <div className="navlist">{link(can.access_manage ? "admin/users" : "admin/ai-model", "Instellingen", section === "admin")}</div>}
           <span>{me.data?.display_name ?? me.data?.email}</span>
           <div className="row">
             <button className="btn btn-sm btn-quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Licht" : "Donker"}</button>
@@ -84,13 +87,15 @@ function Shell() {
         {section === "proposals" && <Proposals node={a} version={b} />}
         {section === "capture" && <Capture />}
         {section === "admin" && <nav className="tabs" aria-label="Instellingen">
-          {tab("admin/users", "Gebruikers", a === "users")}
-          {tab("admin/roles", "Rollen en rechten", a === "roles")}
-          {tab("admin/structure", "Organisatie", a === "structure")}
+          {can?.access_manage && <>{tab("admin/users", "Gebruikers", a === "users")}
+            {tab("admin/roles", "Rollen en rechten", a === "roles")}
+            {tab("admin/structure", "Organisatie", a === "structure")}</>}
+          {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
         </nav>}
         {section === "admin" && a === "users" && <Users id={b} />}
         {section === "admin" && a === "roles" && <Roles />}
         {section === "admin" && a === "structure" && <Structure />}
+        {section === "admin" && a === "ai-model" && <AiModel />}
       </main>
     </div>
   );

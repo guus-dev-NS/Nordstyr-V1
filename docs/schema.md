@@ -4,7 +4,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 
 | Tabel | Kern | Schrijven vereist |
 |---|---|---|
-| tenants | name, status, plan, limits (max_users), settings | platform (`app.create_tenant`, `app.platform_*`) |
+| tenants | name, status, plan, limits (max_users), settings (o.a. `extraction` = {provider, model} voor import) | platform (`app.create_tenant`, `app.platform_*`); `settings.extraction` via `app.set_extraction_model` (tenant.settings) |
 | modules | catalogus: code, kind (governance/identity/connector), schema_name | alleen migraties |
 | tenant_modules | tenant × module aan/uit + config; één governance tegelijk; klant leest niet | alleen platform |
 | identity_kinds | IdP-soort: provider-patroon + claimpad voor de tenant-ref | alleen migraties |

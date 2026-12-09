@@ -4,6 +4,8 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { govLibrary } from "./gov_library.js";
+import { MAX_IMPORT_BYTES, toMarkdown } from "../capture/extract.js";
+import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
 
@@ -167,6 +169,46 @@ library.patch("/nodes/:id/versions/:v", async (c) => {
     where node_id = ${c.req.param("id")} and version = ${v} and status in ('draft', 'proposed')
     returning version, status`)[0]));
 });
+
+// Documentimport (Capture): bestand wordt Markdown en een voorstel op deze pagina; de eigenaar beoordeelt.
+// Met een taalmodel (tenantconfig of standaard, zie capture/model.ts) en structure != "0" wordt het een gestructureerde procespagina;
+// mislukt dat, dan valt de import terug op de omgezette tekst. Het model draait buiten de transactie.
+library.post("/nodes/:id/import", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const id = c.req.param("id");
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) return c.json({ error: "invalid" }, 400);
+  if (file.size > MAX_IMPORT_BYTES) return c.json({ error: "too_large" }, 413);
+  const ctx = await run(c, async (tx) => (await tx`select gov_library.can(${id}, 'contribute') as ok,
+    (select settings->'extraction' from app.tenants where id = app.current_tenant()) as cfg`)[0]);
+  if (!ctx?.ok) return c.json(notFound, 404);
+  const name = file.name.slice(0, 200);
+  const r = await toMarkdown(name, new Uint8Array(await file.arrayBuffer()));
+  if (!r.ok) return c.json({ error: r.error }, r.error === "unsupported" ? 415 : 422);
+  let text = r.text, note = `Geïmporteerd uit ${name}`;
+  const model = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
+  if (model) {
+    try {
+      const page = toMarkdownPage(await model.extract(r.text, name));
+      if (page) { text = page; note += `, gestructureerd met ${model.name}`; }
+    } catch (e) {
+      console.error("extractie mislukt:", (e as Error).message);
+      note += " (structureren mislukt, omgezet zonder taalmodel)";
+    }
+  }
+  return reply(c, await run(c, (tx) => govLibrary.addVersion(tx, id, { format: "markdown", text }, "proposed", note)), 201);
+});
+
+// Importopties voor de webapp: welk taalmodel structureert (null = alleen omzetten).
+library.get("/import-options", async (c) => {
+  const cfg = await run(c, async (tx) => (await tx`select settings->'extraction' as cfg from app.tenants where id = app.current_tenant()`)[0]?.cfg);
+  return c.json({ model: resolveModel(cfg as ModelConfig)?.name ?? null, max_bytes: MAX_IMPORT_BYTES });
+});
+
+// Pagina's waarop deze gebruiker mag bijdragen (doel voor import), alfabetisch.
+library.get("/contributable-nodes", async (c) => reply(c, await run(c, (tx) =>
+  tx`select n.id, n.title from gov_library.nodes n where gov_library.can(n.id, 'contribute') order by n.title`)));
 
 // Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
 library.post("/nodes/:id/versions/:v/publish", async (c) => {
