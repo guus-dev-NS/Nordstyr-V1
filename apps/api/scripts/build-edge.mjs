@@ -11,8 +11,11 @@ await build({
     "import { createRequire as __cr } from 'node:module';",
     "import __process from 'node:process';",
     "import { Buffer as __Buffer } from 'node:buffer';",
+    "import { setImmediate as __si, clearImmediate as __ci } from 'node:timers';",
     "const require = __cr(import.meta.url);",
-    "globalThis.process ??= __process; globalThis.Buffer ??= __Buffer;",
+    // Supabase Edge Runtime heeft deze Node-globals niet (postgres.js gebruikt ze).
+    "globalThis.process ??= __process; globalThis.Buffer ??= __Buffer; globalThis.global ??= globalThis;",
+    "globalThis.setImmediate ??= __si; globalThis.clearImmediate ??= __ci;",
   ].join(" ") },
   plugins: [{ name: "node-prefix", setup(b) {
     b.onResolve({ filter: /^[a-z_]+(\/[a-z_]+)?$/ }, (a) =>
