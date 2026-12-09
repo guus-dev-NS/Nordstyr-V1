@@ -90,6 +90,13 @@ library.post("/nodes", async (c) => {
     returning ${nodeCols(tx)}`)[0]), 201);
 });
 
+// Beheergegevens van één knoop (alleen voor de eigenaar).
+library.get("/nodes/:id", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => (await tx`select ${nodeCols(tx)} from gov_library.nodes
+    where id = ${c.req.param("id")} and gov_library.can(id, 'own')`)[0]));
+});
+
 // Wijzigen en verplaatsen (parent_id). Eigenaar overdragen: owner_user_id.
 library.patch("/nodes/:id", async (c) => {
   const b = await body(c, Node.partial().extend({ owner_user_id: uuid.optional() }));
@@ -114,6 +121,10 @@ library.delete("/nodes/:id", async (c) => {
   const r = await run(c, (tx) => tx`delete from gov_library.nodes where id = ${c.req.param("id")} returning id`);
   return r?.length ? c.body(null, 204) : c.json(notFound, 404);
 });
+
+// Knopen waarvan deze gebruiker eigenaar is (doelen bij verplaatsen; de interface bouwt het pad uit parent_id).
+library.get("/owned-nodes", async (c) => reply(c, await run(c, (tx) =>
+  tx`select id, title, parent_id from gov_library.nodes where gov_library.can(id, 'own') order by title`)));
 
 // Eigen recht op een knoop (voor de interface: welke knoppen tonen).
 library.get("/nodes/:id/me", async (c) => {

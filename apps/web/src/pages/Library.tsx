@@ -1,12 +1,11 @@
-// Bibliotheek: bladeren, lezen, voorstel doen, versies publiceren, sub-pagina's toevoegen, review bevestigen.
+// Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
 import { useState } from "react";
 import { api, type Item, type MyRight, type Page, type Version } from "../api";
+import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
 import { useApi } from "../useApi";
 
-const text = (c: Record<string, unknown> | null | undefined) =>
-  c == null ? "" : typeof c.text === "string" ? c.text : JSON.stringify(c, null, 2);
 
 export function Library({ id }: { id?: string }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
@@ -33,7 +32,9 @@ export function Library({ id }: { id?: string }) {
 function PageView({ id, onChange }: { id: string; onChange: () => void }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
+  const [tick, setTick] = useState(0);
   const p = page.data;
+  const reload = () => { page.reload(); setTick((t) => t + 1); };
   return (
     <>
       <ErrorNote error={page.error} />
@@ -47,35 +48,110 @@ function PageView({ id, onChange }: { id: string; onChange: () => void }) {
               {p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
-          {p.version ? <div className="card read">{text(p.content)}</div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>}
+          {p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>}
         </>
       )}
-      {me.data?.contribute && <Propose id={id} current={text(p?.content)} />}
-      {me.data?.own && <Versions id={id} onPublished={page.reload} />}
+      {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
+      {me.data?.own && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
       {me.data?.own && <NewNode parent={id} onDone={onChange} />}
+      {me.data?.own && p && <NodeSettings id={id} onSaved={reload} />}
     </>
   );
 }
 
-function Propose({ id, current }: { id: string; current: string }) {
+// Schrijven: eigenaar bewaart een concept of publiceert direct; bijdrager dient een voorstel in.
+function Write({ id, own, published, onSaved }: { id: string; own: boolean; published: string; onSaved: () => void }) {
+  const versions = useApi<Version[]>(own ? `/v1/library/nodes/${id}/versions` : null);
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(current);
+  const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  if (!open) return <div><button className="btn btn-secondary" onClick={() => { setValue(current); setOpen(true); }}>Wijziging voorstellen</button></div>;
-  const send = async () => {
+  const draft = versions.data?.find((v) => v.status === "draft" || v.status === "proposed");
+  const start = () => { setValue(draft ? contentText(draft.content) : published); setMsg(null); setOpen(true); };
+  if (!open) return (
+    <div className="row">
+      <button className="btn btn-secondary" onClick={start}>{own ? (draft ? `Verder met concept v${draft.version}` : "Bewerken") : "Wijziging voorstellen"}</button>
+      {msg && <span className="notice">{msg}</span>}
+    </div>);
+  const save = async (publish: boolean) => {
+    setError(null);
     try {
-      const v = await api<{ version: number }>(`/v1/library/nodes/${id}/versions`, { method: "POST", body: { content: { text: value }, status: "proposed" } });
-      setMsg(`Voorstel v${v.version} ingediend. De eigenaar keurt het goed.`); setOpen(false);
+      const v = await api<{ version: number }>(`/v1/library/nodes/${id}/versions`,
+        { method: "POST", body: { content: toContent(value), status: own ? "draft" : "proposed" } });
+      if (publish) await api(`/v1/library/nodes/${id}/versions/${v.version}/publish`, { method: "POST" });
+      setMsg(publish ? `v${v.version} gepubliceerd.` : own ? `Concept v${v.version} bewaard.` : `Voorstel v${v.version} ingediend. De eigenaar keurt het goed.`);
+      setOpen(false); onSaved();
     } catch (e) { setError(e as Error); }
   };
   return (
-    <Card title="Wijziging voorstellen">
+    <Card title={own ? "Bewerken" : "Wijziging voorstellen"}>
       <ErrorNote error={error} />
-      <textarea className="input" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Inhoud" />
-      <div className="row"><button className="btn btn-primary" onClick={send}>Voorstel indienen</button>
-        <button className="btn btn-quiet" onClick={() => setOpen(false)}>Annuleren</button></div>
-      {msg && <div className="notice">{msg}</div>}
+      <Editor value={value} onChange={setValue} />
+      <div className="row">
+        {own && <button className="btn btn-primary" disabled={!value.trim()} onClick={() => save(true)}>Publiceren</button>}
+        <button className={own ? "btn btn-secondary" : "btn btn-primary"} disabled={!value.trim()} onClick={() => save(false)}>
+          {own ? "Bewaren als concept" : "Voorstel indienen"}</button>
+        <button className="btn btn-quiet" onClick={() => setOpen(false)}>Annuleren</button>
+      </div>
+    </Card>
+  );
+}
+
+type Node = { id: string; title: string; parent_id: string | null; level_type_id: string };
+type Owned = { id: string; title: string; parent_id: string | null };
+
+// Eigenaar: hernoemen, soort wijzigen, verplaatsen en verwijderen.
+function NodeSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const node = useApi<Node>(open ? `/v1/library/nodes/${id}` : null);
+  const owned = useApi<Owned[]>(open ? "/v1/library/owned-nodes" : null);
+  const types = useApi<{ id: string; name: string }[]>(open ? "/v1/library/level-types" : null);
+  const [form, setForm] = useState<{ title: string; type: string; parent: string } | null>(null);
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  if (!open) return <div><button className="btn btn-quiet" onClick={() => setOpen(true)}>Instellingen</button></div>;
+  const n = node.data;
+  const f = form ?? (n ? { title: n.title, type: n.level_type_id, parent: n.parent_id ?? "" } : null);
+  // Pad per knoop en alle onderliggende knopen van deze knoop (daar kan hij niet naartoe).
+  const byId = new Map((owned.data ?? []).map((o) => [o.id, o]));
+  const path = (o: Owned): string => { const up = o.parent_id && byId.get(o.parent_id); return up ? `${path(up)} / ${o.title}` : o.title; };
+  const below = (o: Owned): boolean => o.id === id || (!!o.parent_id && !!byId.get(o.parent_id) && below(byId.get(o.parent_id)!));
+  const targets = (owned.data ?? []).filter((o) => !below(o)).map((o) => ({ id: o.id, label: path(o) })).sort((a, b) => a.label.localeCompare(b.label, "nl"));
+  const save = async () => {
+    if (!f || !n) return;
+    setError(null);
+    try {
+      await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { title: f.title, level_type_id: f.type,
+        ...((f.parent || null) !== n.parent_id ? { parent_id: f.parent || null } : {}) } });
+      setForm(null); setOpen(false); onSaved();
+    } catch (e) { setError(e as Error); }
+  };
+  const remove = async () => {
+    try { await api(`/v1/library/nodes/${id}`, { method: "DELETE" }); go(n?.parent_id ? `library/${n.parent_id}` : "library"); }
+    catch (e) { setError(e as Error); }
+  };
+  return (
+    <Card title="Instellingen">
+      <ErrorNote error={error ?? node.error} />
+      {f && (
+        <div className="stack">
+          <Field label="Titel"><input className="input" value={f.title} onChange={(e) => setForm({ ...f, title: e.target.value })} /></Field>
+          <Field label="Soort"><select className="input" value={f.type} onChange={(e) => setForm({ ...f, type: e.target.value })}>
+            {types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+          <Field label="Valt onder"><select className="input" value={f.parent} onChange={(e) => setForm({ ...f, parent: e.target.value })}>
+            <option value="">Bovenste laag (kast)</option>
+            {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
+          <div className="row">
+            <button className="btn btn-primary" disabled={!f.title.trim()} onClick={save}>Opslaan</button>
+            <button className="btn btn-quiet" onClick={() => { setForm(null); setOpen(false); }}>Annuleren</button>
+            <span className="spacer" />
+            {sure ? <><span className="muted">Ook alles hieronder wordt verwijderd.</span>
+              <button className="btn btn-sm btn-primary" onClick={remove}>Definitief verwijderen</button>
+              <button className="btn btn-sm btn-quiet" onClick={() => setSure(false)}>Nee</button></>
+              : <button className="btn btn-sm btn-quiet" onClick={() => setSure(true)}>Verwijderen</button>}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
