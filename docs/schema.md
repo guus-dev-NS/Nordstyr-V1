@@ -21,6 +21,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | gov_library.level_types | indeling bibliotheek (Kast, Boek, ...), position | access.manage |
 | gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval | own op parent (root: node.own in afdeling) |
 | gov_library.node_versions | version, status (draft/proposed/published/superseded/rejected), content, note (voorsteller), review_note (afwijsreden) | contribute (concept), own (publiceren) |
+| gov_library.version_sources | origineel importbestand bij een versie: file_name, mime, size, sha256, storage_path (`<tenant_id>/...` in privé bucket `imports`, EU); onveranderlijk; lezen = eigenaar of uploader | contribute (als zichzelf) |
 | gov_library.grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
 | gov_library.effective_access | user × node × permission, vooraf berekend; RLS op content leest alleen dit | alleen `gov_library.recompute_access` |
 | audit_log | actor, action, object, before/after; append-only | alleen triggers |

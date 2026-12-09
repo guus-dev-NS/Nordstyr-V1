@@ -94,3 +94,17 @@ describe("Mistral-adapter", () => {
     expect(resolveModel(cfg, {}, fetch, { OPENAI_COMPAT_BASE_URL: "https://llm.klant.eu/v1" })?.name).toBe("OpenAI-compatibel m");
   });
 });
+
+describe("Opslag origineel", () => {
+  it("Supabase Storage: secret key in apikey-header, privé pad per tenant", async () => {
+    const { supabaseStore, fileStore } = await import("../src/capture/store.js");
+    expect(fileStore({})).toBeNull();
+    expect(fileStore({ SUPABASE_URL: "https://x.supabase.co", SUPABASE_SECRET_KEYS: '{"default":"sb_secret_x"}' })).not.toBeNull();
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    const f = (async (u: string, init?: RequestInit) => { seen.push({ url: u, headers: init?.headers as Record<string, string> }); return new Response("ok"); }) as typeof fetch;
+    await supabaseStore("https://x.supabase.co/", { apikey: "sb_secret_x" }, "imports", f).put("t1/abc", new Uint8Array([1]), "text/plain");
+    expect(seen[0].url).toBe("https://x.supabase.co/storage/v1/object/imports/t1/abc");
+    expect(seen[0].headers).toMatchObject({ apikey: "sb_secret_x", "x-upsert": "false" });
+    expect(seen[0].headers).not.toHaveProperty("authorization");
+  });
+});

@@ -178,4 +178,30 @@ describe("Bibliotheekbeheer", () => {
       await sql`update app.tenants set settings = settings - 'extraction' where id = ${ids.t}`;
     }
   });
+
+  it("documentimport bewaart het origineel: eigenaar en uploader downloaden, lezer en andere tenant niet", async () => {
+    const { memoryStore, setFileStore } = await import("../src/capture/store.js");
+    const store = memoryStore(); setFileStore(store);
+    try {
+      const form = new FormData(); form.append("file", new File(["# Bron"], "bron.md", { type: "text/markdown" }));
+      const r = await app.request(`/v1/library/nodes/${ids.open}/import`, { method: "POST", headers: { authorization: `Bearer ${tk.contrib}` }, body: form });
+      const { version } = await r.json();
+      const [row] = await sql`select tenant_id, storage_path, size_bytes, sha256 from gov_library.version_sources where node_id = ${ids.open} and version = ${version}`;
+      expect(row.storage_path.startsWith(`${ids.t}/`)).toBe(true);
+      expect(store.files.has(row.storage_path)).toBe(true);
+      expect(row.size_bytes).toBe(6);
+      const dl = (who: string) => app.request(`/v1/library/nodes/${ids.open}/versions/${version}/source`, { headers: { authorization: `Bearer ${tk[who]}` } });
+      const own = await dl("owner");
+      expect(own.status).toBe(200);
+      expect(await own.text()).toBe("# Bron");
+      expect(own.headers.get("content-disposition")).toContain("bron.md");
+      expect((await dl("contrib")).status).toBe(200);
+      expect((await dl("reader")).status).toBe(404);
+      expect((await dl("other")).status).toBe(404);
+      const list = await json("GET", `/v1/library/nodes/${ids.open}/versions`, "owner") as { version: number; source_name: string | null }[];
+      expect(list.find((x) => x.version === version)?.source_name).toBe("bron.md");
+      const [{ n }] = await sql`select count(*)::int as n from app.audit_log where object_table like '%version_sources'`;
+      expect(n).toBeGreaterThan(0);   // vastgelegd in de audit
+    } finally { setFileStore(undefined); }
+  });
 });

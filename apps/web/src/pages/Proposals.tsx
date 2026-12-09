@@ -1,7 +1,7 @@
 // Voorstellen: één inbox voor de eigenaar. Per voorstel het verschil met de gepubliceerde versie, goedkeuren of afwijzen met reden.
 // Voorstellen komen uit de webapp of via MCP (propose_change) uit een AI-toepassing.
 import { useState } from "react";
-import { api, type Page, type Version } from "../api";
+import { api, download, type Page, type Version } from "../api";
 import { contentText, Markdown } from "../components/editor";
 import { diffLines } from "../components/diff";
 import { Card, ErrorNote } from "../components/ui";
@@ -55,6 +55,9 @@ function Review({ node, version, onDone }: { node: string; version: number; onDo
           actions={<button className="btn btn-sm btn-quiet" onClick={() => setView(view === "diff" ? "result" : "diff")}>
             {view === "diff" ? "Toon resultaat" : "Toon verschil"}</button>}>
           {v.note && <p className="muted">Toelichting: {v.note}</p>}
+          {v.source_name && <p className="muted">Origineel bestand:{" "}
+            <button className="btn btn-sm btn-quiet" onClick={() => download(`/v1/library/nodes/${node}/versions/${v.version}/source`, v.source_name!)
+              .catch((e) => setError(e as Error))}>{v.source_name}</button></p>}
           {view === "diff"
             ? <pre className="diff">{diffLines(before, after).map((l, i) =>
                 <div key={i} className={`diff-${l.kind}`}>{l.kind === "add" ? "+ " : l.kind === "del" ? "− " : "  "}{l.text}</div>)}</pre>
