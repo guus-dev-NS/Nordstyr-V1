@@ -19,18 +19,25 @@ export async function setup() {
   const [{ other }] = await sql`select id as other from app.users where tenant_id = ${t2}`;
   await sql`insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id) values
     (${t}, ${reader}, ${rl.Lezer}, ${root}, ${lv[4]}), (${t}, ${owner}, ${rl.Eigenaar}, ${root}, ${lv[1]})`;
-  const [{ kast }] = await sql`insert into app.level_types (tenant_id, name, position) values (${t}, 'Kast', 1) returning id as kast`;
-  const [{ open }] = await sql`insert into app.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
+  const [{ kast }] = await sql`insert into gov_library.level_types (tenant_id, name, position) values (${t}, 'Kast', 1) returning id as kast`;
+  const [{ open }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
     values (${t}, ${kast}, 'Handboek', ${owner}, ${root}) returning id as open`;
-  const [{ secret: geheim }] = await sql`insert into app.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_level_id, visible_upward)
+  const [{ secret: geheim }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_level_id, visible_upward)
     values (${t}, ${kast}, 'Directie', ${owner}, ${root}, ${lv[1]}, false) returning id as secret`;
-  await sql`insert into app.node_versions (tenant_id, node_id, version, status, content, created_by)
+  await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
     values (${t}, ${open}, 1, 'published', ${sql.json({ stappen: ["Welkom"] })}, ${owner})`;
   return { t, t2, reader, other, open, geheim } as Record<string, string>;
 }
 
+/** Zet een module aan of uit zoals team NordStyr dat doet. */
+export const setModule = (tenant: string, code: string, on: boolean) =>
+  sql`select app.platform_set_module(${tenant}, ${code}, ${on})`;
+
 export async function teardown(ids: Record<string, string>) {
-  await sql`delete from app.tenants where id in (${ids.t}, ${ids.t2})`.catch(() => {});
+  for (const [id, name] of [[ids.t, "API-test"], [ids.t2, "Ander"]]) {
+    await sql`select app.platform_set_status(${id}, 'suspended')`.catch(() => {});
+    await sql`select app.platform_delete_tenant(${id}, ${name})`.catch(() => {});
+  }
   await sql.end();
 }
 

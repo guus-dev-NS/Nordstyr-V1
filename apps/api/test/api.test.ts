@@ -1,6 +1,6 @@
 // Integratietest tegen een database met alle migraties (scripts/db-test.sh draait die eerst).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setup, teardown, token } from "./fixture.js";
+import { setModule, setup, teardown, token } from "./fixture.js";
 
 const { app } = await import("../src/app.js");
 const get = async (path: string, bearer?: string) =>
@@ -45,5 +45,17 @@ describe("API", () => {
   it("lijst toont alleen zichtbare kasten", async () => {
     const res = await get("/v1/nodes", await token({ tenant_id: ids.t, app_user_id: ids.reader }));
     expect((await res.json()).map((n: { title: string }) => n.title)).toEqual(["Handboek"]);
+  });
+
+  it("governance-module uit = geen inhoud, ook niet via id", async () => {
+    const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
+    await setModule(ids.t, "gov_library", false);
+    try {
+      expect(await (await get("/v1/nodes", tk)).json()).toEqual([]);
+      expect((await get(`/v1/nodes/${ids.open}`, tk)).status).toBe(404);
+    } finally {
+      await setModule(ids.t, "gov_library", true);
+    }
+    expect((await get(`/v1/nodes/${ids.open}`, tk)).status).toBe(200);
   });
 });

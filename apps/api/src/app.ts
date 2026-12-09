@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
+import { governanceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
 export const app = new Hono<Env>();
@@ -42,28 +43,17 @@ app.get("/v1/me", async (c) => {
   return c.json(me);
 });
 
-// Eén knoop met de gepubliceerde versie. Geen recht of onbekend = 404 (bestaan lekt niet).
+// Inhoud komt uit de governance-module van de tenant (nu de bibliotheek). Geen module, geen recht
+// of onbekend = 404 (bestaan lekt niet).
 app.get("/v1/nodes/:id", async (c) => {
   const id = c.req.param("id");
   if (!UUID.test(id)) return c.json(notFound, 404);
-  const node = await run(c, async (tx) => {
-    const [n] = await tx`
-      select n.id, n.title, n.parent_id, v.version, v.content
-      from app.nodes n
-      left join app.node_versions v on v.node_id = n.id and v.status = 'published'
-      where n.id = ${id}`;
-    return n;
-  });
-  return node ? c.json(node) : c.json(notFound, 404);
+  const page = await run(c, async (tx) => (await governanceFor(tx))?.get(tx, id) ?? null);
+  return page ? c.json(page) : c.json(notFound, 404);
 });
 
-// Kinderen van een knoop (of de kasten als parent ontbreekt); alleen wat zichtbaar is.
 app.get("/v1/nodes", async (c) => {
   const parent = c.req.query("parent");
   if (parent && !UUID.test(parent)) return c.json([]);
-  const rows = await run(c, (tx) => parent
-    ? tx`select id, title from app.nodes where parent_id = ${parent} order by title`
-    : tx`select id, title from app.nodes n where parent_id is null
-           or not exists (select 1 from app.nodes p where p.id = n.parent_id) order by title`);
-  return c.json(rows);
+  return c.json(await run(c, async (tx) => (await governanceFor(tx))?.list(tx, parent) ?? []));
 });

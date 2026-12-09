@@ -1,0 +1,17 @@
+// Contracten voor vervangbare modules (besluit Guus 6 dec 2026: modulaire monoliet).
+// Een module krijgt altijd een transactie met de RLS-context van de gebruiker; rechten regelt de database.
+import type { Tx } from "../db.js";
+
+export type Item = { id: string; title: string };
+export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[] };
+
+/** Governance-module: hoe een klant processen en kennis vastlegt (bibliotheek nu; ISO, SQEME later). */
+export interface GovernanceModule {
+  code: string;
+  /** Kinderen van een item, of de bovenste laag als parent ontbreekt. Alleen zichtbare items. */
+  list(tx: Tx, parent?: string): Promise<Item[]>;
+  /** Eén goedgekeurd item, of null als het niet bestaat of niet zichtbaar is (wordt 404). */
+  get(tx: Tx, id: string): Promise<Page | null>;
+  /** Zoeken in goedgekeurde inhoud; maximaal `limit` resultaten, zonder volledige inhoud. */
+  search(tx: Tx, query: string, limit: number): Promise<Item[]>;
+}

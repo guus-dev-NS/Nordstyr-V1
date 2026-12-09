@@ -1,19 +1,19 @@
--- Elke tabel in schema app: RLS aan + FORCE, tenant_id NOT NULL (behalve tenants en permissions),
+-- Elke tabel in schema app en in moduleschema's: RLS aan + FORCE, tenant_id NOT NULL (behalve platform- en catalogustabellen),
 -- en geen rechten voor de Data API-rollen anon/authenticated.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-select plan(5);
+select plan(7);
 
 select is(
   array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where n.nspname = 'app' and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity)
+        where n.nspname in ('app', 'gov_library') and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity)
         order by 1),
   '{}'::text[], 'alle tabellen hebben RLS aan en FORCE');
 
 select is(
   array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('tenants', 'permissions')
+        where n.nspname in ('app', 'gov_library') and c.relkind = 'r' and c.relname not in ('tenants', 'permissions', 'modules', 'identity_kinds', 'platform_admins')
           and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id'
                           and a.attnotnull and not a.attisdropped)
         order by 1),
@@ -21,7 +21,7 @@ select is(
 
 select is(
   array(select distinct table_name::text from information_schema.role_table_grants
-        where table_schema = 'app' and grantee in ('anon', 'authenticated', 'PUBLIC') order by 1),
+        where table_schema in ('app', 'gov_library') and grantee in ('anon', 'authenticated', 'PUBLIC') order by 1),
   '{}'::text[], 'geen tabelrechten voor anon, authenticated of public');
 
 select ok(
@@ -30,9 +30,19 @@ select ok(
 
 select is(
   array(select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where n.nspname = 'app' and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
+        where n.nspname in ('app', 'gov_library') and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
         order by 1),
   '{}'::text[], 'alle functies hebben een vaste search_path');
+
+select is(
+  array(select m.schema_name::text from app.modules m where m.schema_name is not null
+        and to_regprocedure(format('%I.on_access_change(uuid)', m.schema_name)) is null order by 1),
+  '{}'::text[], 'elke module met een schema levert on_access_change');
+
+select is(
+  array(select table_name::text from information_schema.role_table_grants
+        where table_schema = 'app' and table_name in ('tenant_modules', 'platform_admins') and grantee = 'nordstyr_user'),
+  '{}'::text[], 'klantgebruikers kunnen moduleschakelaars en platformbeheerders niet lezen');
 
 select * from finish();
 rollback;

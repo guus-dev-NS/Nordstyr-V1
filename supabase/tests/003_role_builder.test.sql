@@ -37,7 +37,7 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
 
 select ok(app.has_permission('access.manage'), 'beheerder heeft access.manage organisatiebreed');
 select ok(not app.has_permission('node.read', :'root'), 'beheerder is niet automatisch lezer');
-select ok((select count(*) from app.audit_log where object_table = 'roles' and actor_user_id = :'admin') >= 1,
+select ok((select count(*) from app.audit_log where object_table = 'app.roles' and actor_user_id = :'admin') >= 1,
   'aanmaken rol staat in audit-log met actor');
 select throws_ok(format('delete from app.roles where id = %L', :'tb_role'), '42501', 'system role cannot be deleted',
   'systeemrol niet te verwijderen');

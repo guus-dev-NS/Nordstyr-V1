@@ -1,10 +1,15 @@
-# Schema `app` (samenvatting)
+# Schema's `app` (kern) en `gov_library` (module) — samenvatting
 
 Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, `permissions`).
 
 | Tabel | Kern | Schrijven vereist |
 |---|---|---|
-| tenants | name, idp_type, idp_ref (bewijs via IdP), status, settings | platform (`app.create_tenant`) |
+| tenants | name, status, plan, limits (max_users), settings | platform (`app.create_tenant`, `app.platform_*`) |
+| modules | catalogus: code, kind (governance/identity/connector), schema_name | alleen migraties |
+| tenant_modules | tenant × module aan/uit + config; één governance tegelijk; klant leest niet | alleen platform |
+| identity_kinds | IdP-soort: provider-patroon + claimpad voor de tenant-ref | alleen migraties |
+| tenant_identity_providers | tenant × kind × ref (Entra tid, Google hd, SSO-id); ref uniek | platform |
+| platform_admins | auth-gebruikers van team NordStyr (geen tenant) | alleen platform |
 | users | auth_user_id, idp_type, external_id, email, status | users.manage |
 | groups, group_members | IdP- of handmatige groepen | users.manage |
 | permissions | vaste catalogus (code, category) | alleen migraties |
@@ -13,11 +18,11 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | roles | name, is_system (startsjabloon, niet te verwijderen) | access.manage |
 | role_permissions | role × permission × scope (own_department, department_tree, organization) | access.manage |
 | user_roles | user × role × department (null = org) × org_level | access.manage |
-| level_types | indeling bibliotheek (Kast, Boek, ...), position | access.manage |
-| nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval | own op parent (root: node.own in afdeling) |
-| node_versions | version, status (draft/proposed/published/superseded), content | contribute (concept), own (publiceren) |
-| grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
-| effective_access | user × node × permission, vooraf berekend; RLS op content leest alleen dit | alleen `app.recompute_access` |
+| gov_library.level_types | indeling bibliotheek (Kast, Boek, ...), position | access.manage |
+| gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval | own op parent (root: node.own in afdeling) |
+| gov_library.node_versions | version, status (draft/proposed/published/superseded), content | contribute (concept), own (publiceren) |
+| gov_library.grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
+| gov_library.effective_access | user × node × permission, vooraf berekend; RLS op content leest alleen dit | alleen `gov_library.recompute_access` |
 | audit_log | actor, action, object, before/after; append-only | alleen triggers |
 
 ## Functies
@@ -27,8 +32,8 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 - `app.department_subtree(dept)` afdeling + sub-afdelingen.
 - `app.create_tenant(name, admin_email, ...)` maakt niveaus (C-level, Management, Lower management, Werknemer), hoofdafdeling, 4 startrollen en de eerste Tenantbeheerder.
 
-- `app.can(node, permission)` leest effective_access voor de huidige gebruiker.
-- `app.recompute_access(tenant)` draait via statement-triggers bij elke wijziging in knopen, grants, rollen, afdelingen, niveaus, groepen, gebruikers.
+- `gov_library.can(node, permission)` leest effective_access voor de huidige gebruiker.
+- `gov_library.recompute_access(tenant)` draait via statement-triggers bij elke wijziging in knopen, grants, rollen, afdelingen, niveaus, groepen, gebruikers.
 
 - `app.resolve_login(auth_user)` + `app.custom_access_token_hook(event)`: tenant via IdP-claim, koppelt bestaande gebruiker (external_id of e-mail binnen die tenant) of maakt hem JIT aan zonder rol; inactief = 403.
 
@@ -38,3 +43,8 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 ## Besluiten
 - Zicht loopt via eigen afdeling + sub-afdelingen, ook voor C-level (Guus, 3 dec 2026).
 - Beheer van rollen en toewijzingen is voorlopig alleen organisatiebreed; gedelegeerd beheer per afdeling volgt (risico op escalatie).
+
+## Modules en platform (6-9 dec 2026)
+- `app.module_enabled(code)`, `app.active_modules()`: kern en API vragen op of een module aan staat. Rechten van een uitgeschakelde module (`permissions.module_code`) tellen niet.
+- `app.notify_access_change(tenant)` roept `<schema>.on_access_change` aan van elke ingeschakelde module (statement-triggers op rollen, afdelingen, niveaus, groepen, gebruikers).
+- Platform (execute alleen `nordstyr_platform`): `platform_set_module`, `platform_add_identity_provider`, `platform_set_plan`, `platform_set_status`, `platform_list_tenants`, `platform_export_tenant` (alle schema's), `platform_delete_tenant` (alleen gepauzeerd + naam als bevestiging; wist ook audit-log).
