@@ -92,8 +92,15 @@ export const PROVIDERS: Record<string, Provider> = {
 
 export type ModelConfig = { provider?: string; model?: string } | null | undefined;
 
-/** Het model volgens tenantconfig of omgevingsstandaard, of null (dan importeren zonder model). */
-export function resolveModel(tenant: ModelConfig, env: Env = process.env, fetchFn: typeof fetch = fetch): ExtractionModel | null {
+/**
+ * Het model volgens tenantconfig of omgevingsstandaard, of null (dan importeren zonder model).
+ * Sleutels: standaard alleen NordStyr-secrets (besluit Guus 9 dec 2026). Bring-your-own-AI voor grote klanten kan later
+ * via `tenantKeys`: sleutels die alleen team NordStyr per tenant activeert (platform, bv. Supabase Vault), nooit
+ * via klantinstellingen. Ze gaan vóór de platformsleutels; de adapters veranderen daarvoor niet.
+ */
+export function resolveModel(tenant: ModelConfig, env: Env = process.env, fetchFn: typeof fetch = fetch,
+  tenantKeys: Env = {}): ExtractionModel | null {
+  env = { ...env, ...tenantKeys };
   const provider = tenant?.provider ?? env.EXTRACTION_PROVIDER ?? (env.MISTRAL_API_KEY ? "mistral" : undefined);
   if (!provider || provider === "none") return null;
   const p = PROVIDERS[provider];

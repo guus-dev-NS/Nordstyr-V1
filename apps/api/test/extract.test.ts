@@ -86,4 +86,11 @@ describe("Mistral-adapter", () => {
     expect(url).toBe("https://x.openai.azure.com/openai/deployments/gpt-eu/chat/completions?api-version=2024-10-21");
     expect(calls[0]).not.toHaveProperty("model");
   });
+
+  it("later bring-your-own-AI: platformsleutels per tenant gaan voor de standaard", async () => {
+    const { resolveModel } = await import("../src/capture/model.js");
+    const cfg = { provider: "openai_compatible", model: "m" };
+    expect(resolveModel(cfg, {})).toBeNull();
+    expect(resolveModel(cfg, {}, fetch, { OPENAI_COMPAT_BASE_URL: "https://llm.klant.eu/v1" })?.name).toBe("OpenAI-compatibel m");
+  });
 });
