@@ -103,13 +103,22 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 
 function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void }) {
   const types = useApi<{ id: string; name: string; position: number }[]>("/v1/library/level-types");
+  // Een kast hoort bij een afdeling waarin je eigenaar (node.own) bent; daaronder erft het van de bovenliggende laag.
+  const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
   const [title, setTitle] = useState("");
   const [type, setType] = useState("");
+  const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
-  if (!types.data?.length) return null;
+  if (!types.data) return null;
+  if (!types.data.length) return parent ? null : (
+    <Card title="Kast toevoegen"><p className="muted">De bibliotheek heeft nog geen indeling. Een beheerder legt die vast onder Organisatie, bij Indeling bibliotheek.</p></Card>);
+  if (!parent && depts.data && !depts.data.length) return (
+    <Card title="Kast toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
+  if (!parent && !depts.data) return null;
   const create = async () => {
     try {
-      const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, level_type_id: type || types.data![0].id, title } });
+      const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, level_type_id: type || types.data![0].id, title,
+        ...(parent ? {} : { department_id: dept || depts.data![0].id }) } });
       setTitle(""); onDone(); go(`library/${n.id}`);
     } catch (e) { setError(e as Error); }
   };
@@ -119,6 +128,8 @@ function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void
       <div className="row">
         <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label="Soort">
           {types.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        {!parent && <select className="input" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Afdeling">
+          {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}
         <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
       </div>

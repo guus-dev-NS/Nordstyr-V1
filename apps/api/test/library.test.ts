@@ -36,6 +36,13 @@ describe("Bibliotheekbeheer", () => {
     expect((await call("POST", "/v1/library/level-types", "reader", { name: "Hack", position: 3 })).status).toBe(404);
   });
 
+  it("afdelingen voor een nieuwe kast: alleen waar node.own geldt", async () => {
+    const own = await json("GET", "/v1/library/owned-departments", "owner") as { id: string }[];
+    expect(own.map((d) => d.id)).toContain(ids.root);
+    expect(await json("GET", "/v1/library/owned-departments", "reader")).toEqual([]);
+    expect(await json("GET", "/v1/library/owned-departments", "admin")).toEqual([]);
+  });
+
   it("knoop aanmaken: eigenaar wel (en wordt eigenaar), lezer niet", async () => {
     const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: boek, title: "Onboarding", review_days: 30 });
     expect(r.status).toBe(201);

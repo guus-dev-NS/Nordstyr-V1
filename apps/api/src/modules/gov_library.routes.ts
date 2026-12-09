@@ -39,6 +39,9 @@ const LevelType = z.object({ name: z.string().trim().min(1).max(100), position: 
 
 library.get("/level-types", async (c) => reply(c, await run(c, (tx) =>
   tx`select id, name, position, is_fixed from gov_library.level_types order by position`)));
+// Afdelingen waarin deze gebruiker een kast (bovenste laag) mag aanmaken: node.own in die afdeling.
+library.get("/owned-departments", async (c) => reply(c, await run(c, (tx) =>
+  tx`select id, name from app.departments where app.has_permission('node.own', id) order by name`)));
 library.post("/level-types", async (c) => {
   const b = await body(c, LevelType);
   if (!b.success) return c.json({ error: "invalid" }, 400);
