@@ -24,6 +24,7 @@ export type Me = { id: string; email: string; display_name: string | null; roles
   can: { access_manage: boolean; users_manage: boolean } };
 export type Item = { id: string; title: string };
 export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[] };
-export type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded"; content: Record<string, unknown>;
+export type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded" | "rejected"; content: Record<string, unknown>;
+  note?: string | null; review_note?: string | null;
   created_at: string; created_by: string | null };
 export type MyRight = { read: boolean; contribute: boolean; own: boolean };

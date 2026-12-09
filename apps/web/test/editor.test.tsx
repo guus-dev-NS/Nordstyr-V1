@@ -41,3 +41,12 @@ describe("Editor", () => {
     expect(contentText({ stappen: ["x"] })).toContain('"stappen"');
   });
 });
+
+describe("diffLines", async () => {
+  const { diffLines } = await import("../src/components/diff");
+  it("markeert toegevoegde en verwijderde regels", () => {
+    expect(diffLines("a\nb\nc", "a\nx\nc")).toEqual([
+      { kind: "same", text: "a" }, { kind: "del", text: "b" }, { kind: "add", text: "x" }, { kind: "same", text: "c" }]);
+    expect(diffLines("", "nieuw")).toEqual([{ kind: "add", text: "nieuw" }]);
+  });
+});

@@ -3,6 +3,7 @@
 // geen recht of onbekend = 404, zodat bestaan niet lekt. Module uit = de hele API bestaat niet.
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { govLibrary } from "./gov_library.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
 
@@ -144,23 +145,16 @@ const Content = z.record(z.string(), z.unknown());
 library.get("/nodes/:id/versions", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
   const rows = await run(c, (tx) => tx`select v.version, v.status, v.content, v.created_at, u.display_name as created_by,
-      v.reviewed_at from gov_library.node_versions v left join app.users u on u.id = v.created_by
+      v.reviewed_at, v.note, v.review_note from gov_library.node_versions v left join app.users u on u.id = v.created_by
     where v.node_id = ${c.req.param("id")} order by v.version desc`);
   return rows?.length ? c.json(rows) : c.json(notFound, 404);
 });
 
 library.post("/nodes/:id/versions", async (c) => {
-  const b = await body(c, z.object({ content: Content, status: z.enum(["draft", "proposed"]).default("draft") }));
+  const b = await body(c, z.object({ content: Content, status: z.enum(["draft", "proposed"]).default("draft"),
+    note: z.string().trim().max(2000).optional() }));
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
-  return reply(c, await run(c, async (tx) => {
-    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'contribute') as ok`)[0].ok) return null;
-    await tx`select pg_advisory_xact_lock(hashtext(${c.req.param("id")}))`;   // volgnummer zonder race
-    const [{ next }] = await tx`select coalesce(max(version), 0) + 1 as next from gov_library.node_versions
-      where node_id = ${c.req.param("id")}`;
-    return (await tx`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
-      values (app.current_tenant(), ${c.req.param("id")}, ${next}, ${b.data.status}, ${tx.json(b.data.content as never)}, app.current_user_id())
-      returning version, status`)[0];
-  }), 201);
+  return reply(c, await run(c, (tx) => govLibrary.addVersion(tx, c.req.param("id"), b.data.content, b.data.status, b.data.note)), 201);
 });
 
 library.patch("/nodes/:id/versions/:v", async (c) => {
@@ -187,6 +181,31 @@ library.post("/nodes/:id/versions/:v/publish", async (c) => {
       where node_id = ${c.req.param("id")} and version = ${v} returning version, status, reviewed_at`)[0];
   }));
 });
+
+// Afwijzen: alleen eigenaar, alleen een voorstel, met reden. Afgewezen is definitief (trigger).
+library.post("/nodes/:id/versions/:v/reject", async (c) => {
+  const b = await body(c, z.object({ reason: z.string().trim().min(1).max(2000) }));
+  const v = Number(c.req.param("v"));
+  if (!ids(c, "id") || !Number.isInteger(v)) return c.json(notFound, 404);
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
+    return (await tx`update gov_library.node_versions set status = 'rejected', review_note = ${b.data.reason},
+        reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${c.req.param("id")} and version = ${v} and status = 'proposed'
+      returning version, status, review_note`)[0];
+  }));
+});
+
+// Inbox: openstaande voorstellen op knopen waarvan deze gebruiker eigenaar is, oudste eerst.
+library.get("/proposals", async (c) => reply(c, await run(c, (tx) => tx`
+  select n.id as node_id, n.title, v.version, v.note, v.created_at, u.display_name as created_by,
+         (select p.version from gov_library.node_versions p where p.node_id = n.id and p.status = 'published') as published_version
+  from gov_library.node_versions v
+  join gov_library.nodes n on n.id = v.node_id
+  left join app.users u on u.id = v.created_by
+  where v.status = 'proposed' and gov_library.can(n.id, 'own')
+  order by v.created_at`)));
 
 // Reviewcyclus: eigenaar bevestigt dat de gepubliceerde versie nog klopt.
 library.post("/nodes/:id/review", async (c) => {
