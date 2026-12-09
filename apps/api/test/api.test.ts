@@ -26,7 +26,9 @@ describe("API", () => {
   it("geeft profiel met rollen", async () => {
     const res = await get("/v1/me", await token({ tenant_id: ids.t, app_user_id: ids.reader }));
     expect(res.status).toBe(200);
-    expect((await res.json()).roles[0]).toMatchObject({ role: "Lezer", level: "Werknemer" });
+    const me = await res.json();
+    expect(me.roles[0]).toMatchObject({ role: "Lezer", level: "Werknemer" });
+    expect(me.can).toEqual({ access_manage: false, users_manage: false });
   });
 
   it("levert zichtbare pagina met gepubliceerde versie", async () => {
@@ -57,5 +59,12 @@ describe("API", () => {
       await setModule(ids.t, "gov_library", true);
     }
     expect((await get(`/v1/nodes/${ids.open}`, tk)).status).toBe(200);
+  });
+
+  it("CORS alleen voor de ingestelde webapp-origin", async () => {
+    const ok = await app.request("/v1/me", { method: "OPTIONS", headers: { origin: "http://localhost:5173", "access-control-request-method": "GET" } });
+    expect(ok.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+    const bad = await app.request("/v1/me", { method: "OPTIONS", headers: { origin: "https://evil.test", "access-control-request-method": "GET" } });
+    expect(bad.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

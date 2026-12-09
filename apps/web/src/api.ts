@@ -1,0 +1,29 @@
+// Dunne client voor de NordStyr-API. Alle data loopt hierlangs; de webapp kent geen database.
+import { accessToken } from "./auth";
+
+const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const token = await accessToken();
+  const res = await fetch(base + path, {
+    method: init.method ?? "GET",
+    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { message?: string; error?: string }).message ?? (data as { error?: string }).error ?? res.statusText);
+  return data as T;
+}
+
+export type Me = { id: string; email: string; display_name: string | null; roles: { role: string; department: string | null; level: string | null }[];
+  can: { access_manage: boolean; users_manage: boolean } };
+export type Item = { id: string; title: string };
+export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[] };
+export type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded"; content: Record<string, unknown>;
+  created_at: string; created_by: string | null };
+export type MyRight = { read: boolean; contribute: boolean; own: boolean };

@@ -5,7 +5,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 
 ## Stack
 - Postgres 17 op Supabase (EU, Frankfurt), project-ref `ykrxrlifqhyobglcrseh`. Code blijft Postgres-puur.
-- TypeScript-monorepo (pnpm): `apps/web` Next.js, `apps/api` Hono, `apps/mcp`, `packages/db` Kysely. (Volgt per PR.)
+- TypeScript-monorepo (pnpm): `apps/api` Hono (API + MCP + platform), `apps/web` Vite + React SPA (headless: praat alleen met de API).
 
 ## Mappen
 - `supabase/migrations/` SQL-migraties, enige plek voor schemawijzigingen. Nooit handwerk in het dashboard.
@@ -13,6 +13,10 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
 - `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools), `src/admin.ts` (rollenbouwer-API /v1/admin, access.manage), `src/platform.ts` (platform-API voor team NordStyr), `src/modules/` (adapters; `gov_library.routes.ts` = bibliotheekbeheer op /v1/library). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+
+## Webapp
+- Huisstijl op één plek: `apps/web/src/theme/tokens.css` (kleuren, fonts, maten). `components.css` gebruikt alleen variabelen; een test weigert kleurwaarden buiten tokens.css.
+- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
 
 ## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
 - Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).
@@ -37,4 +41,4 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - Lees NIET: het HTML-prototype (300 KB, alleen grep op een scherm), `.claude/skills/**/references` tenzij nodig, lockfiles.
 - Kleine PR's, één onderwerp. Na een falende test alleen die test opnieuw: `scripts/db-test.sh supabase/tests/<file>` (met `SKIP_MIGRATE=1` als migraties niet veranderden).
 - Supabase-vragen: skill `supabase` (in `.claude/skills`), Postgres/RLS-performance: `supabase-postgres-best-practices`.
-- Remote migraties: bestandsnaam-versie = versie in `supabase_migrations.schema_migrations` op Nordstyr V1. Na `apply_migration` het bestand hernoemen naar de versie die Supabase gaf.
+- Remote migraties: de Supabase GitHub-integratie past nieuwe migraties toe bij merge naar main (sinds 9 dec 2026). Nooit handmatig of via `apply_migration` toepassen. Bestandsnaam-versie moet uniek en nieuwer zijn dan de laatste in `supabase_migrations.schema_migrations`.

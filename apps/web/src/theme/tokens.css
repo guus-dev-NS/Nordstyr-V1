@@ -1,0 +1,55 @@
+/* ==========================================================================
+   NordStyr huisstijl: ENIGE plek voor kleuren, lettertypen, maten en effecten.
+   Cosmetische wijziging = alleen dit bestand. Overgenomen uit prototype v18.
+   Componenten (components.css) gebruiken uitsluitend deze variabelen.
+   Lettertypen worden geladen in index.html (Geist, Geist Mono, Unbounded).
+   ========================================================================== */
+:root {
+  /* Vlakken en tekst */
+  --ns-paper: #F6F8FB; --ns-surface: #FFFFFF; --ns-surface-solid: #FFFFFF; --ns-mist: #EEF2F8; --ns-line: #DCE3EC;
+  --ns-ink: #0B1220; --ns-muted: #5B6577; --ns-on-accent: #FFFFFF;
+  --ns-slate: #0B1220; --ns-slate-2: #334155; --ns-slate-3: #94A3B8; --ns-slate-4: #C8D2DE;
+  /* Merkkleur (fjord) */
+  --ns-fjord-900: #1E3A8A; --ns-fjord-800: #1D4ED8; --ns-fjord-600: #2563EB; --ns-fjord-400: #60A5FA; --ns-fjord-300: #93C5FD; --ns-fjord-100: #E0F2FE;
+  --ns-accent: #1D4ED8;
+  /* Status */
+  --ns-revise: #B4532A; --ns-revise-text: #8A3A18; --ns-revise-bg: #FBF1EC;
+  --ns-del-bg: #FBECEA; --ns-del-text: #7A2E16;
+  /* Effecten */
+  --ns-card-shadow: 0 8px 32px rgba(11,18,32,.06);
+  --ns-active-border: rgba(37,99,235,.45);
+  --ns-glow-1: 0 0 0 4px rgba(56,189,248,.10), 0 12px 40px rgba(37,99,235,.18);
+  --ns-glow-tag: 0 0 14px rgba(37,99,235,.30);
+  --ns-halo: rgba(37,99,235,.14);
+  --ns-row-hover: #F1F5FA;
+  /* Typografie */
+  --ns-font: 'Geist', system-ui, sans-serif;
+  --ns-mono: 'Geist Mono', ui-monospace, monospace;
+  --ns-display: 'Unbounded', var(--ns-font);
+  --ns-text-ui: 14px; --ns-text-read: 16px; --ns-line-read: 1.55; --ns-measure: 72ch;
+  /* Ruimte en vormen */
+  --ns-space-4: 4px; --ns-space-8: 8px; --ns-space-12: 12px; --ns-space-16: 16px;
+  --ns-space-24: 24px; --ns-space-32: 32px; --ns-space-48: 48px;
+  --ns-r-tag: 999px; --ns-r-ctl: 12px; --ns-r-card: 20px; --ns-r-panel: 24px; --ns-r-btn: 999px;
+  --ns-nav-width: 256px;
+  --ns-hair: 1px solid var(--ns-line);
+  --ns-fast: 120ms ease-out;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ns-paper: #04060C; --ns-surface: rgba(255,255,255,.04); --ns-surface-solid: #0A0F1C; --ns-mist: rgba(255,255,255,.07); --ns-line: rgba(255,255,255,.12);
+  --ns-ink: #EEF2F8; --ns-muted: #9AA6B8; --ns-on-accent: #04060C;
+  --ns-slate: #EEF2F8; --ns-slate-2: #CBD5E1; --ns-slate-3: rgba(255,255,255,.34); --ns-slate-4: rgba(255,255,255,.18);
+  --ns-fjord-900: #BAE6FD; --ns-fjord-800: #7DD3FC; --ns-fjord-600: #38BDF8; --ns-fjord-400: #60A5FA; --ns-fjord-300: #93C5FD; --ns-fjord-100: rgba(59,130,246,.16);
+  --ns-accent: #38BDF8;
+  --ns-revise: #FB923C; --ns-revise-text: #FDBA74; --ns-revise-bg: rgba(251,146,60,.10);
+  --ns-del-bg: rgba(248,113,113,.12); --ns-del-text: #FCA5A5;
+  --ns-card-shadow: 0 12px 48px rgba(0,0,0,.35);
+  --ns-active-border: rgba(56,189,248,.55);
+  --ns-glow-1: 0 0 0 4px rgba(56,189,248,.08), 0 0 48px rgba(59,130,246,.35);
+  --ns-glow-tag: 0 0 14px rgba(56,189,248,.45);
+  --ns-halo: rgba(37,99,235,.30);
+  --ns-row-hover: rgba(255,255,255,.06);
+  color-scheme: dark;
+}

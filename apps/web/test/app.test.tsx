@@ -1,0 +1,57 @@
+// Rooktest van de shell met gemockte login en API, plus de huisstijlregel: kleuren alleen in tokens.css.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+let session: unknown = null;
+vi.mock("../src/auth", () => ({
+  supabase: {}, signInWithMicrosoft: vi.fn(), signOut: vi.fn(),
+  onSession: (cb: (s: unknown) => void) => { cb(session); return () => {}; },
+  accessToken: async () => "tk",
+}));
+
+const meFor = (admin: boolean) => ({ id: "u", email: "a@b.test", display_name: "Guus", roles: [],
+  can: { access_manage: admin, users_manage: admin } });
+function mockApi(admin: boolean) {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const body = url.endsWith("/v1/me") ? meFor(admin) : url.includes("/v1/nodes") ? [{ id: "n1", title: "Handboek" }] : [];
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }));
+}
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const { App } = await import("../src/App");
+
+describe("App", () => {
+  it("zonder sessie: inlogscherm met Microsoft", () => {
+    session = null;
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Inloggen met Microsoft" })).toBeTruthy();
+  });
+
+  it("beheerder ziet beheer in de navigatie, de bibliotheek laadt via de API", async () => {
+    session = { access_token: "tk" }; mockApi(true);
+    render(<App />);
+    expect(await screen.findByText("Handboek")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Rollen en rechten" })).toBeTruthy();
+  });
+
+  it("gewone gebruiker ziet geen beheer", async () => {
+    session = { access_token: "tk" }; mockApi(false);
+    render(<App />);
+    expect(await screen.findByText("Handboek")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Rollen en rechten" })).toBeNull();
+  });
+});
+
+describe("Huisstijl op één plek", () => {
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : [p];
+  });
+  it("geen kleurwaarden buiten src/theme/tokens.css", () => {
+    const offenders = files(join(import.meta.dirname, "../src")).filter((f: string) => !f.endsWith("tokens.css"))
+      .filter((f) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});

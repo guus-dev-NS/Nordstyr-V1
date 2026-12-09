@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
 import { pgStatus } from "./errors.js";
@@ -8,6 +9,11 @@ import { governanceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
 export const app = new Hono<Env>();
+
+// Webapp (headless) op een eigen domein: alleen origins uit WEB_ORIGIN (komma-gescheiden).
+const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
+app.use("*", cors({ origin: (o) => (webOrigins.includes(o) ? o : null), allowHeaders: ["authorization", "content-type"],
+  allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = { error: "not_found" };
@@ -43,7 +49,9 @@ app.get("/v1/me", async (c) => {
       left join app.departments d on d.id = ur.department_id
       left join app.org_levels l on l.id = ur.org_level_id
       where ur.user_id = app.current_user_id()`;
-    return { ...user, roles };
+    const [can] = await tx`select app.has_permission('access.manage') as access_manage,
+      app.has_permission('users.manage') as users_manage`;
+    return { ...user, roles, can };
   });
   return c.json(me);
 });

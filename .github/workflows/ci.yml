@@ -27,4 +27,4 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: API typecheck + integratietests
-        run: pnpm -r typecheck && pnpm -r test
+        run: pnpm -r typecheck && pnpm -r test && pnpm --filter @nordstyr/web build
