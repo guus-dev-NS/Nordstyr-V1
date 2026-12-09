@@ -16,7 +16,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 
 ## Hosting (tussenoplossing, besluit Guus 9 dec 2026; eindhost na pilots)
 - API = Supabase Edge Function `api` (`apps/api/src/edge.ts`, gebundeld door `build:edge`, deploy via `.github/workflows/deploy-api.yml` met repo-secret `SUPABASE_ACCESS_TOKEN`). URL: `https://ykrxrlifqhyobglcrseh.supabase.co/functions/v1/api`. Edge-secrets: `WEB_ORIGIN`, `MCP_PUBLIC_URL`.
-- Webapp = Cloudflare Pages (build `pnpm --filter @nordstyr/web build`, output `apps/web/dist`).
+- Webapp = Cloudflare Workers static assets (`wrangler.jsonc`, build `pnpm --filter @nordstyr/web build`, deploy `npx wrangler deploy`). URL: `https://nordstyr-v1.guus-ca4.workers.dev`.
 - Draagbaar: `src/main.ts` is de enige samenstelling; `src/server.ts` draait dezelfde API op Node.
 
 ## Webapp
