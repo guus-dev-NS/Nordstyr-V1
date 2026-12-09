@@ -28,4 +28,4 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       # verify_jwt uit: de API controleert zelf (JWKS); /health en MCP-discovery zijn publiek.
-      - run: supabase functions deploy api --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+      - run: supabase functions deploy api --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
