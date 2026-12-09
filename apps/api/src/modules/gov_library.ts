@@ -36,4 +36,14 @@ export const govLibrary: GovernanceModule = {
       order by (n.title ilike ${like}) desc, n.title
       limit ${limit}` as never;
   },
+
+  // effective_access is leesbaar voor access.manage, knopen alleen met eigen leesrecht (beheerder is geen
+  // lezer). Titels die de beheerder zelf niet mag zien blijven leeg (null): alleen id en recht.
+  accessOf: (tx, userId) => tx`
+    select ea.node_id as id, n.title,
+           case max(case ea.permission when 'own' then 3 when 'contribute' then 2 else 1 end)
+             when 3 then 'own' when 2 then 'contribute' else 'read' end as permission
+    from gov_library.effective_access ea left join gov_library.nodes n on n.id = ea.node_id
+    where ea.user_id = ${userId}
+    group by ea.node_id, n.title order by n.title nulls last` as never,
 };

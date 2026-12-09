@@ -26,7 +26,8 @@ export async function setup() {
     values (${t}, ${kast}, 'Directie', ${owner}, ${root}, ${lv[1]}, false) returning id as secret`;
   await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
     values (${t}, ${open}, 1, 'published', ${sql.json({ stappen: ["Welkom"] })}, ${owner})`;
-  return { t, t2, reader, other, open, geheim } as Record<string, string>;
+  const [{ admin }] = await sql`select id as admin from app.users where tenant_id = ${t} and email = 'admin@api.test'`;
+  return { t, t2, reader, owner, admin, other, open, geheim } as Record<string, string>;
 }
 
 /** Zet een module aan of uit zoals team NordStyr dat doet. */
