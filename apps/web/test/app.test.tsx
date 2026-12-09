@@ -30,18 +30,26 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Inloggen met Microsoft" })).toBeTruthy();
   });
 
-  it("beheerder ziet beheer in de navigatie, de bibliotheek laadt via de API", async () => {
+  it("hoofdmenu volgt Capture / Govern / Deliver; beheerder ziet Instellingen", async () => {
     session = { access_token: "tk" }; mockApi(true);
     render(<App />);
     expect(await screen.findByText("Handboek")).toBeTruthy();
+    for (const g of ["Capture", "Govern", "Deliver"]) expect(screen.getByText(g)).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Instellingen" })).toBeTruthy();
+  });
+
+  it("instellingen tonen beheer als tabbladen", async () => {
+    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/admin/roles";
+    render(<App />);
     expect(await screen.findByRole("link", { name: "Rollen en rechten" })).toBeTruthy();
+    window.location.hash = "";
   });
 
   it("gewone gebruiker ziet geen beheer", async () => {
     session = { access_token: "tk" }; mockApi(false);
     render(<App />);
     expect(await screen.findByText("Handboek")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Rollen en rechten" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Instellingen" })).toBeNull();
   });
 });
 
