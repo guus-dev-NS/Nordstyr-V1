@@ -7,7 +7,7 @@
     "start": "tsx src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:edge": "esbuild src/edge.ts --bundle --platform=node --format=esm --target=es2022 --outfile=../../supabase/functions/api/bundle.js --banner:js=\"import { createRequire as __cr } from 'node:module'; import __process from 'node:process'; import { Buffer as __Buffer } from 'node:buffer'; const require = __cr(import.meta.url); globalThis.process ??= __process; globalThis.Buffer ??= __Buffer;\""
+    "build:edge": "node scripts/build-edge.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
