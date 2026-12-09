@@ -1,0 +1,9 @@
+// Webapp op Cloudflare Workers (statische assets, tussenhost; besluit Guus 9 dec 2026). Geen Worker-code, alleen de SPA.
+{
+  "name": "nordstyr-v1",
+  "compatibility_date": "2026-09-01",
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application"
+  }
+}

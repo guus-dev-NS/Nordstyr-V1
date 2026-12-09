@@ -1,11 +1,7 @@
 import { serve } from "@hono/node-server";
-import { app } from "./app.js";
-import { mcp } from "./mcp.js";
-import { platform } from "./platform.js";
+import { api } from "./main.js";
 
-app.route("/", mcp);
-app.route("/", platform);
-
+// Node-host (lokaal en draagbaar naar elke container-host).
 const port = Number(process.env.PORT ?? 8787);
-serve({ fetch: app.fetch, port });
+serve({ fetch: api.fetch, port });
 console.log(`api op :${port}`);

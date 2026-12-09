@@ -6,3 +6,4 @@ dist/
 .next/
 .turbo/
 *.log
+supabase/functions/api/bundle.js
