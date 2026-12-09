@@ -86,3 +86,6 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .editor { display: flex; flex-direction: column; gap: var(--ns-space-8); }
 .spacer { flex: 1; }
 .editor-text { min-height: 360px; font-family: var(--ns-mono); font-size: 14px; }
+.steps { margin: 0 0 var(--ns-space-12); padding-left: var(--ns-space-24); display: flex; flex-direction: column; gap: var(--ns-space-8); }
+.codeblock { background: var(--ns-mist); padding: var(--ns-space-12); border-radius: var(--ns-r-ctl); overflow-x: auto; margin: 0 0 var(--ns-space-12); }
+.login ul { padding-left: var(--ns-space-24); }

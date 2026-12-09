@@ -4,7 +4,7 @@
 // Nog niet: scope per AI-toepassing en modelbeleid (ai_apps), logging in deliveries.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
@@ -45,11 +45,14 @@ const publicUrl = () => process.env.MCP_PUBLIC_URL ?? "http://localhost:8787";
 const resourceMetadataUrl = () => `${publicUrl()}/.well-known/oauth-protected-resource`;
 
 // Protected Resource Metadata (RFC 9728): waar een MCP-client een token haalt.
-mcp.get("/.well-known/oauth-protected-resource", (c) => c.json({
+const metadata = (c: Context) => c.json({
   resource: `${publicUrl()}/mcp`,
   authorization_servers: process.env.SUPABASE_URL ? [`${process.env.SUPABASE_URL}/auth/v1`] : [],
   bearer_methods_supported: ["header"],
-}));
+  resource_name: "NordStyr",
+});
+mcp.get("/.well-known/oauth-protected-resource", metadata);
+mcp.get("/.well-known/oauth-protected-resource/mcp", metadata);
 
 mcp.all("/mcp", async (c) => {
   const token = c.req.header("authorization")?.replace(/^Bearer /i, "");

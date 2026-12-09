@@ -1,7 +1,7 @@
 // Dunne client voor de NordStyr-API. Alle data loopt hierlangs; de webapp kent geen database.
 import { accessToken } from "./auth";
 
-const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
+export const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const token = await accessToken();
-  const res = await fetch(base + path, {
+  const res = await fetch(apiBase + path, {
     method: init.method ?? "GET",
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),

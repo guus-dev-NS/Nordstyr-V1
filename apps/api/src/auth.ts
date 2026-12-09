@@ -13,11 +13,15 @@ const testSecret = process.env.JWT_TEST_SECRET ? new TextEncoder().encode(proces
 async function verify(token: string): Promise<JWTPayload | null> {
   let payload: JWTPayload;
   try {
-    const opts = { audience: "authenticated", ...(supabaseUrl ? { issuer: `${supabaseUrl}/auth/v1` } : {}) };
+    // Gewone sessietokens hebben aud "authenticated"; OAuth-tokens van een AI-toepassing mogen ook de MCP-resource als aud hebben.
+    const audience = ["authenticated", ...(process.env.MCP_PUBLIC_URL ? [`${process.env.MCP_PUBLIC_URL}/mcp`] : [])];
+    const opts = { audience, ...(supabaseUrl ? { issuer: `${supabaseUrl}/auth/v1` } : {}) };
     if (jwks) ({ payload } = await jwtVerify(token, jwks, opts));
     else if (testSecret) ({ payload } = await jwtVerify(token, testSecret, opts));
     else return null;
-  } catch {
+  } catch (e) {
+    // Alleen de reden loggen (nooit het token), zodat afgewezen AI-koppelingen te herleiden zijn.
+    console.warn("token geweigerd:", (e as { code?: string }).code ?? (e as Error).message);
     return null;
   }
   return payload;
