@@ -1,0 +1,39 @@
+// Governance-module 'gov_library': kasten, boeken, pagina's (schema gov_library).
+import type { GovernanceModule } from "./types.js";
+
+export const govLibrary: GovernanceModule = {
+  code: "gov_library",
+
+  list: (tx, parent) => (parent
+    ? tx`select id, title from gov_library.nodes where parent_id = ${parent} order by title`
+    : tx`select id, title from gov_library.nodes n where parent_id is null
+           or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id) order by title`) as never,
+
+  async get(tx, id) {
+    // Pagina-type is het contract; de rij levert precies die kolommen.
+    const [p] = await tx`
+      select n.id, n.title, v.version, v.content, u.display_name as owner
+      from gov_library.nodes n
+      left join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      left join app.users u on u.id = n.owner_user_id
+      where n.id = ${id}`;
+    if (!p) return null;
+    const path = await tx`
+      with recursive up as (
+        select id, parent_id, title, 0 as d from gov_library.nodes where id = ${id}
+        union all select n.id, n.parent_id, n.title, up.d + 1 from gov_library.nodes n join up on n.id = up.parent_id)
+      select title from up order by d desc`;
+    return { ...(p as object), path: path.map((r) => r.title as string) } as never;
+  },
+
+  search(tx, query, limit) {
+    const like = `%${query.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
+    return tx`
+      select n.id, n.title
+      from gov_library.nodes n
+      join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      where n.title ilike ${like} or v.content::text ilike ${like}
+      order by (n.title ilike ${like}) desc, n.title
+      limit ${limit}` as never;
+  },
+};

@@ -12,14 +12,21 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `supabase/tests/*.test.sql` pgTAP-tests: isolatie, rechtenmatrix, schema-lint. Blokkerend in CI.
 - `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
 - `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
-- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp, alleen lezende tools), `src/platform.ts` (platform-API voor team NordStyr), `src/modules/` (adapters). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+
+## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
+- Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).
+- Modules: `governance` (nu `gov_library`, later ISO/SQEME), `identity` (sso_entra/google/saml), `connector` (connector_mcp).
+- De kern verwijst nooit naar een module. Een module met data krijgt een eigen schema, verwijst via `(tenant_id, id)` naar de kern en levert `<schema>.on_access_change(tenant)`.
+- API: governance via `apps/api/src/modules/types.ts` (`GovernanceModule`), keuze in `modules/registry.ts`. Nieuwe module = catalogusrij in `app.modules` + adapter + tests.
+- Modules aan/uit en plan/limieten: alleen team NordStyr (`app.platform_*`, rol `nordstyr_platform`, `/platform/*`). Klanten kunnen `app.tenant_modules` niet lezen.
 
 ## Regels (niet onderhandelbaar)
-- Alle tabellen in schema `app` (niet ontsloten via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, audit-trigger `app.audit_row()`.
+- Alle tabellen in schema `app` of een moduleschema (niet ontsloten via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, audit-trigger `app.audit_row()`.
 - Cross-tenant verwijzingen onmogelijk: samengestelde FK's `(tenant_id, x_id)`.
 - Context per transactie via `app.set_context(tenant, user)`; zonder context nul rijen.
 - Rechten: `app.has_permission(code, department)`. Nieuwe rechtcode = rij in `app.permissions` + test.
-- Login: `app.custom_access_token_hook` zet tenant_id + app_user_id in het token; tenant via IdP-claim (Entra tid, Google hd, SAML-provider), nooit via e-maildomein.
+- Login: `app.custom_access_token_hook` zet tenant_id + app_user_id (en `platform_admin` voor team NordStyr) in het token; tenant via `app.tenant_identity_providers` (Entra tid, Google hd, SAML-provider), nooit via e-maildomein.
 - Onzichtbaar = 404, nooit 403. Beheerder is niet automatisch lezer.
 - Buiten scope v1: alternatieve weergaven van de bibliotheek (bijv. ISO).
 - Tests voor isolatie en rechten nooit aanpassen om groen te worden. Elke nieuwe tabel/actie breidt ze uit.

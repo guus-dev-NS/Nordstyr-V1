@@ -2,7 +2,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setup, teardown, token } from "./fixture.js";
+import { setModule, setup, teardown, token } from "./fixture.js";
 
 const { mcp } = await import("../src/mcp.js");
 
@@ -52,5 +52,16 @@ describe("MCP", () => {
   it("gebruiker van andere tenant ziet niets", async () => {
     const c = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
     expect((await call(c, "search_library", { query: "Handboek" })).data).toEqual([]);
+  });
+
+  it("connector uit voor de tenant = MCP bestaat niet (404)", async () => {
+    const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
+    await setModule(ids.t, "connector_mcp", false);
+    try {
+      const res = await mcp.request("/mcp", { method: "POST", headers: { authorization: `Bearer ${tk}` } });
+      expect(res.status).toBe(404);
+    } finally {
+      await setModule(ids.t, "connector_mcp", true);
+    }
   });
 });
