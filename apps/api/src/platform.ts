@@ -40,6 +40,9 @@ const reply = <T>(c: { json: (b: unknown, s?: 200 | 201 | 404) => Response }, r:
 platform.get("/platform/tenants", async (c) =>
   reply(c, await asPlatform(c.get("authUserId"), (tx) => tx`select * from app.platform_list_tenants()`)));
 
+platform.get("/platform/modules", async (c) =>
+  reply(c, await asPlatform(c.get("authUserId"), (tx) => tx`select * from app.platform_list_modules()`)));
+
 const NewTenant = z.object({
   name: z.string().min(1).max(200),
   adminEmail: z.email(),
@@ -68,6 +71,17 @@ platform.put("/platform/tenants/:id/modules/:code", async (c) => {
       ${body.data.config ? tx.json(body.data.config as never) : null})`;
     return { ok: true };
   }));
+});
+
+// Inlogkoppeling toevoegen (bijv. Entra-tenant-ID van de klant); zet de bijbehorende SSO-module aan.
+platform.post("/platform/tenants/:id/identity-providers", async (c) => {
+  const body = z.object({ kind: z.enum(["entra", "google", "saml"]), ref: z.string().trim().min(1).max(200) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await asPlatform(c.get("authUserId"), async (tx) => {
+    await tx`select app.platform_add_identity_provider(${c.req.param("id")}, ${body.data.kind}, ${body.data.ref})`;
+    return { ok: true };
+  }), 201);
 });
 
 platform.put("/platform/tenants/:id/plan", async (c) => {

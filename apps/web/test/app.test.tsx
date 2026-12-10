@@ -8,7 +8,7 @@ let session: unknown = null;
 vi.mock("../src/auth", () => ({
   supabase: {}, signInWithMicrosoft: vi.fn(), signOut: vi.fn(),
   onSession: (cb: (s: unknown) => void) => { cb(session); return () => {}; },
-  accessToken: async () => "tk",
+  accessToken: async () => "tk", isPlatformAdmin: async () => false,
 }));
 
 const meFor = (admin: boolean) => ({ id: "u", email: "a@b.test", display_name: "Guus", roles: [],

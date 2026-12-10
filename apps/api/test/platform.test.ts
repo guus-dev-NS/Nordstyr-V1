@@ -38,6 +38,11 @@ describe("Platform-API", () => {
     created = (await res.json()).id;
     expect((await call("PUT", `/platform/tenants/${created}/modules/gov_library`, tk, { enabled: false })).status).toBe(200);
     expect((await call("PUT", `/platform/tenants/${created}/plan`, tk, { plan: "standard", limits: { max_users: 25 } })).status).toBe(200);
+    const mods = await (await call("GET", "/platform/modules", tk)).json() as { code: string }[];
+    expect(mods.map((m) => m.code)).toContain("gov_library");
+    const ref = `tid-${randomUUID()}`;
+    expect((await call("POST", `/platform/tenants/${created}/identity-providers`, tk, { kind: "entra", ref })).status).toBe(201);
+    expect((await call("POST", `/platform/tenants/${created}/identity-providers`, tk, { kind: "entra", ref })).status).toBe(409);
     const list = await (await call("GET", "/platform/tenants", tk)).json();
     expect(list.find((t: { id: string }) => t.id === created)).toMatchObject({
       plan: "standard", limits: { max_users: 25 }, modules: ["connector_mcp", "sso_entra"] });

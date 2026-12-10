@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ApiError, type Me } from "./api";
-import { onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
+import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { ErrorNote } from "./components/ui";
 import { AiModel } from "./pages/AiModel";
 import { Audit } from "./pages/Audit";
@@ -10,6 +10,7 @@ import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
 import { Library } from "./pages/Library";
+import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
 import { Roles } from "./pages/Roles";
 import { Structure } from "./pages/Structure";
@@ -47,7 +48,15 @@ function Shell() {
   const me = useApi<Me>("/v1/me");
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
+  const [platform, setPlatform] = useState(false);
+  useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
 
+  // Team NordStyr zonder eigen tenant-account: alleen het platformscherm.
+  if (me.error instanceof ApiError && me.error.status === 401 && platform) {
+    return <main className="main"><div className="row"><span className="wordmark">nordstyr</span><span className="spacer" />
+      <button className="btn btn-sm btn-quiet" onClick={() => signOut()}>Uitloggen</button></div>
+      <Platform id={route[0] === "platform" ? route[1] : undefined} /></main>;
+  }
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <main className="center"><div className="login card"><h1>Geen toegang</h1>
       <p className="muted">Je organisatie is niet aangesloten of je account is niet actief.</p>
@@ -72,6 +81,7 @@ function Shell() {
         <div className="navgrp">Deliver</div>
         <div className="navlist">{link("connect", "AI koppelen", section === "connect")}</div>
         <div className="navfoot">
+          {platform && <div className="navlist">{link("platform", "Platform", section === "platform")}</div>}
           {(can?.access_manage || can?.tenant_settings || can?.audit_read) &&
             <div className="navlist">{link(can.access_manage ? "admin/users" : can.tenant_settings ? "admin/ai-model" : "admin/audit", "Instellingen", section === "admin")}</div>}
           <span>{me.data?.display_name ?? me.data?.email}</span>
@@ -87,6 +97,7 @@ function Shell() {
         {section === "connect" && <Connect />}
         {section === "proposals" && <Proposals node={a} version={b} />}
         {section === "capture" && <Capture />}
+        {section === "platform" && platform && <Platform id={a} />}
         {section === "admin" && <nav className="tabs" aria-label="Instellingen">
           {can?.access_manage && <>{tab("admin/users", "Gebruikers", a === "users")}
             {tab("admin/roles", "Rollen en rechten", a === "roles")}
