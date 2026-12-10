@@ -20,9 +20,8 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
   select :'t', :'rdr', id, :'sales', :'l4' from app.roles where tenant_id = :'t' and name = 'Lezer';
 insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id)
   select :'t', :'hro', id, :'hr', :'l1' from app.roles where tenant_id = :'t' and name = 'Eigenaar';
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1), (:'t', 'Boek', 2);
-select id as kast from gov_library.level_types where tenant_id = :'t' and position = 1 \gset
-select id as boek from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
+select id as boek from gov_library.level_types where tenant_id = :'t' and position = 3 \gset
 grant usage on schema extensions to nordstyr_user;
 
 -- Eigenaar van een afdeling kan geen organisatiebrede kast maken

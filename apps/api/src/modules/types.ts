@@ -2,9 +2,11 @@
 // Een module krijgt altijd een transactie met de RLS-context van de gebruiker; rechten regelt de database.
 import type { Tx } from "../db.js";
 
-export type Item = { id: string; title: string; org_wide?: boolean };
+export type Item = { id: string; title: string; level?: string | null; position?: number | null; org_wide?: boolean };
+/** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
+export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };
-export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[]; sources?: Source[] };
+export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 
 /** Governance-module: hoe een klant processen en kennis vastlegt (bibliotheek nu; ISO, SQEME later). */
 export interface GovernanceModule {

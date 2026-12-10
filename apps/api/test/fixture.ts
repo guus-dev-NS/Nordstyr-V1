@@ -19,7 +19,7 @@ export async function setup() {
   const [{ other }] = await sql`select id as other from app.users where tenant_id = ${t2}`;
   await sql`insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id) values
     (${t}, ${reader}, ${rl.Lezer}, ${root}, ${lv[4]}), (${t}, ${owner}, ${rl.Eigenaar}, ${root}, ${lv[1]})`;
-  const [{ kast }] = await sql`insert into gov_library.level_types (tenant_id, name, position) values (${t}, 'Kast', 1) returning id as kast`;
+  const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${t} and position = 2`;
   const [{ open }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
     values (${t}, ${kast}, 'Handboek', ${owner}, ${root}) returning id as open`;
   const [{ secret: geheim }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_level_id, visible_upward)

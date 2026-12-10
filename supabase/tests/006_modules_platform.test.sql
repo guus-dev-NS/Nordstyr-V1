@@ -37,7 +37,7 @@ reset role;
 
 -- Bibliotheek: module uit = niets zichtbaar, weer aan = terug
 insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id) values (:'t', :'admin', :'eigenaar', :'root', :'l1');
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as kast \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
 insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
   values (:'t', :'kast', 'Handboek', :'admin', :'root') returning id as n \gset
 select app.set_context(:'t', :'admin');

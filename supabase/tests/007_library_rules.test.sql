@@ -16,11 +16,12 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
   select :'t', :'own', id, :'sales', :'l1' from app.roles where tenant_id = :'t' and name = 'Eigenaar';
 insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id)
   select :'t', :'con', id, :'sales', :'l4' from app.roles where tenant_id = :'t' and name = 'Bijdrager';
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as kast \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
+select id as boek from gov_library.level_types where tenant_id = :'t' and position = 3 \gset
 insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
   values (:'t', :'kast', 'Sales', :'own', :'sales') returning id as k \gset
 insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id)
-  values (:'t', :'k', :'kast', 'Playbook', :'own') returning id as p \gset
+  values (:'t', :'k', :'boek', 'Playbook', :'own') returning id as p \gset
 insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by) values
   (:'t', :'p', 1, 'superseded', '{"v":1}', :'own'), (:'t', :'p', 2, 'published', '{"v":2}', :'own');
 grant usage on schema extensions to nordstyr_user;
@@ -47,12 +48,12 @@ reset role;
 update gov_library.nodes set owner_user_id = :'con' where id = :'p';
 select app.set_context(:'t', :'con');
 set local role nordstyr_user;
-select throws_ok(format('update gov_library.nodes set parent_id = null, department_id = %L where id = %L', :'sales', :'p'),
+select throws_ok(format('update gov_library.nodes set parent_id = null, level_type_id = %L, department_id = %L where id = %L', :'kast', :'sales', :'p'),
   '42501', null, 'zonder node.own geen nieuwe bovenste laag');
 reset role;
 select app.set_context(:'t', :'own');
 set local role nordstyr_user;
-select lives_ok(format('update gov_library.nodes set parent_id = null, department_id = %L where id = %L', :'sales', :'p'),
+select lives_ok(format('update gov_library.nodes set parent_id = null, level_type_id = %L, department_id = %L where id = %L', :'kast', :'sales', :'p'),
   'met node.own in de afdeling wel');
 reset role;
 

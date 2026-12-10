@@ -1,9 +1,9 @@
--- Structuur verwijderen met doorschuiven (besluit 10 dec): afdeling, niveau en laag kunnen weg,
+-- Structuur verwijderen met doorschuiven (besluit 10 dec): afdeling en niveau kunnen weg (lagen liggen sinds de ladder vast),
 -- wat eraan hangt schuift naar de veilige kant; het laatste stuk kan weg zodra er niets meer aan hangt.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-select plan(16);
+select plan(15);
 
 select app.create_tenant('Acme', 'admin@acme.test') as t \gset
 select id as adm from app.users where tenant_id = :'t' and email = 'admin@acme.test' \gset
@@ -19,8 +19,8 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
   select :'t', :'own', id, :'sales', :'l1' from app.roles where tenant_id = :'t' and name = 'Eigenaar';
 insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id)
   select :'t', :'lez', id, :'root', :'l2' from app.roles where tenant_id = :'t' and name = 'Lezer';
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as kast \gset
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Boek', 2) returning id as boek \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
+select id as boek from gov_library.level_types where tenant_id = :'t' and position = 3 \gset
 insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
   values (:'t', :'kast', 'Sales', :'own', :'sales') returning id as k \gset
 insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, org_level_id)
@@ -54,13 +54,13 @@ select is((select org_level_id from gov_library.nodes where id = :'p'), :'l1'::u
 
 select app.set_context(:'t', :'adm');
 set local role nordstyr_user;
-select lives_ok(format('delete from gov_library.level_types where id = %L', :'boek'), 'laag in gebruik verwijderen');
+delete from gov_library.level_types where id = :'boek';
+select is((select count(*) from gov_library.level_types where id = :'boek'), 1::bigint, 'beheerder verwijdert geen laag (ladder ligt vast, 10 dec)');
+select throws_ok(format('update gov_library.level_types set position = 4 where id = %L', :'boek'), '23514', null, 'volgorde ligt vast');
 reset role;
-select is((select level_type_id from gov_library.nodes where id = :'p'), :'kast'::uuid, 'item schuift naar de laag erboven');
 
 select app.set_context(:'t', :'adm');
 set local role nordstyr_user;
-select throws_ok(format('delete from gov_library.level_types where id = %L', :'kast'), '23503', null, 'laatste laag niet zolang er items zijn');
 select throws_ok(format('delete from app.departments where id = %L', :'root'), '23503', null, 'hoofdafdeling niet zolang er sub-afdelingen zijn');
 reset role;
 delete from app.departments where id = :'nl';
@@ -74,11 +74,10 @@ delete from gov_library.nodes where tenant_id = :'t';
 update app.user_roles set department_id = null where tenant_id = :'t';
 select app.set_context(:'t', :'adm');
 set local role nordstyr_user;
-select lives_ok(format('delete from app.departments where id = %L; delete from gov_library.level_types where id = %L', :'root', :'kast'),
-  'hoofdafdeling en laatste laag weg als er niets meer aan hangt');
+select lives_ok(format('delete from app.departments where id = %L', :'root'),
+  'hoofdafdeling weg als er niets meer aan hangt');
 reset role;
-select is((select count(*) from app.departments where tenant_id = :'t') + (select count(*) from gov_library.level_types where tenant_id = :'t'),
-  0::bigint, 'alles is echt weg');
+select is((select count(*) from app.departments where tenant_id = :'t'), 0::bigint, 'alles is echt weg');
 
 select * from finish();
 rollback;

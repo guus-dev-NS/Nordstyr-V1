@@ -29,7 +29,8 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
     const full = textOf(p.content);
     const body = full.slice(0, Math.max(0, budget));
     budget -= body.length;
-    return { id: p.id, title: p.title, path: p.path, owner: p.owner ?? null, version: p.version,
+    return { id: p.id, title: p.title, level: p.level ?? null, path: p.path,
+      trail: p.trail?.map((c) => `${c.level}: ${c.title}`), owner: p.owner ?? null, version: p.version,
       sources: p.sources ?? [], text: body, ...(body.length < full.length ? { truncated: true } : {}) };
   };
   const guardrails = (await gov.guardrails(tx, MAX_GUARDRAILS)).map(shape);

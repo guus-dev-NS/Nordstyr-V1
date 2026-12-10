@@ -29,7 +29,7 @@ const deliveries = async (t: string, u: string, qs = "") =>
 
 beforeAll(async () => {
   ids = await setup();
-  const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 1`;
+  const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 2`;
   const [{ root }] = await sql`select id as root from app.departments where tenant_id = ${ids.t} and parent_id is null`;
   const add = async (title: string, text: string, extra: { org_wide?: boolean; node?: string } = {}) => {
     const node = extra.node ?? (await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_wide)
