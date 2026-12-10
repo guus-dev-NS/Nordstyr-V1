@@ -141,6 +141,9 @@ describe("importvoorstel met boom", () => {
     const proc = (await json("GET", `/v1/library/import-proposals?status=applied`, "owner") as { root_ids: string[] }[])[0].root_ids[0];
     const [{ task }] = await sql`select id as task from gov_library.nodes where parent_id = ${proc} limit 1`;
     expect((await upload("owner", task)).status).toBe(400);
+    const targets = await json("GET", "/v1/library/contributable-nodes", "owner") as { id: string; position: number; path: string[] }[];
+    expect(targets.find((x) => x.id === task)).toMatchObject({ position: 4, path: ["Handboek", expect.any(String)] });
+    expect(targets.find((x) => x.id === ids.open)).toMatchObject({ position: 2, path: [] });
     vi.stubEnv("MISTRAL_API_KEY", "");
     expect((await upload("owner", ids.open)).status).toBe(503);
     vi.stubEnv("MISTRAL_API_KEY", "test-key");
