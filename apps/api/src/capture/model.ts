@@ -1,5 +1,7 @@
 // Extractie met een taalmodel (plan §7): één contract, adapters per aanbieder. Het model levert gestructureerde
 // JSON volgens EXTRACTION_SCHEMA; NordStyr maakt daar zelf Markdown van. Uitvoer wordt altijd een voorstel.
+import { TREE_PROMPT, TREE_SCHEMA, validateTree, type ProcessExtraction } from "./tree.js";
+
 export type Extraction = {
   title: string; purpose: string;
   steps: { step: string; role: string; decision: string }[];
@@ -8,6 +10,8 @@ export type Extraction = {
 export interface ExtractionModel {
   readonly name: string;
   extract(markdown: string, filename: string): Promise<Extraction>;
+  /** Procesdocument als boom (Proces > Taak > Stap + flow), zie tree.ts. */
+  extractProcess(markdown: string, filename: string): Promise<ProcessExtraction>;
 }
 
 const list = { type: "array", items: { type: "string" } };
@@ -59,20 +63,22 @@ type Provider = { label: string; secrets: string[]; defaultModel: string; models
 /** Chat-completions met JSON-schema (OpenAI-formaat). Mistral, OpenAI, Azure OpenAI en vLLM spreken dit. */
 export function chatCompletions(label: string, url: string, headers: Record<string, string>, model: string,
   fetchFn: typeof fetch = fetch, sendModel = true): ExtractionModel {
+  const complete = async (system: string, schemaName: string, schema: unknown, markdown: string, filename: string) => {
+    const res = await fetchFn(url, {
+      method: "POST", signal: AbortSignal.timeout(120_000),
+      headers: { "content-type": "application/json", accept: "application/json", ...headers },
+      body: JSON.stringify({ ...(sendModel ? { model } : {}), temperature: 0, messages: [
+        { role: "system", content: system }, { role: "user", content: userPrompt(markdown, filename) }],
+        response_format: { type: "json_schema", json_schema: { name: schemaName, schema, strict: true } } }),
+    });
+    if (!res.ok) throw new Error(`${label} ${res.status}`);
+    const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+    return JSON.parse(data.choices?.[0]?.message?.content ?? "null") as unknown;
+  };
   return {
     name: `${label} ${model}`,
-    async extract(markdown, filename) {
-      const res = await fetchFn(url, {
-        method: "POST", signal: AbortSignal.timeout(90_000),
-        headers: { "content-type": "application/json", accept: "application/json", ...headers },
-        body: JSON.stringify({ ...(sendModel ? { model } : {}), temperature: 0, messages: [
-          { role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userPrompt(markdown, filename) }],
-          response_format: { type: "json_schema", json_schema: { name: "extraction", schema: EXTRACTION_SCHEMA, strict: true } } }),
-      });
-      if (!res.ok) throw new Error(`${label} ${res.status}`);
-      const data = await res.json() as { choices?: { message?: { content?: string } }[] };
-      return validate(JSON.parse(data.choices?.[0]?.message?.content ?? "null"));
-    },
+    extract: async (markdown, filename) => validate(await complete(SYSTEM_PROMPT, "extraction", EXTRACTION_SCHEMA, markdown, filename)),
+    extractProcess: async (markdown, filename) => validateTree(await complete(TREE_PROMPT, "process", TREE_SCHEMA, markdown, filename)),
   };
 }
 
