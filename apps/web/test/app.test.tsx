@@ -40,12 +40,19 @@ describe("App", () => {
   });
 
   it("hoofdmenu volgt Capture / Govern / Deliver; beheerder ziet Instellingen", async () => {
-    session = { access_token: "tk" }; mockApi(true);
+    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
     render(<App />);
     expect(await screen.findByText("Handboek")).toBeTruthy();
     const nav = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
     for (const g of ["Capture", "Govern", "Deliver"]) expect(nav.getByText(g)).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Instellingen" })).toBeTruthy();
+  });
+
+  it("startpagina toont de context-test en een tegel per pijler", async () => {
+    session = { access_token: "tk" }; mockApi(false); window.location.hash = "";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Test de context voor een taak" })).toBeTruthy();
+    for (const t of ["Capture", "Govern", "Deliver"]) expect((await screen.findAllByText(t)).length).toBeGreaterThan(1);
   });
 
   it("instellingen tonen beheer als tabbladen", async () => {
@@ -56,7 +63,7 @@ describe("App", () => {
   });
 
   it("gewone gebruiker ziet geen beheer", async () => {
-    session = { access_token: "tk" }; mockApi(false);
+    session = { access_token: "tk" }; mockApi(false); window.location.hash = "#/library";
     render(<App />);
     expect(await screen.findByText("Handboek")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Instellingen" })).toBeNull();

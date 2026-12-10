@@ -106,3 +106,26 @@ describe("Leveringslog", () => {
     expect(row.items[0].title).toBeNull();
   });
 });
+
+// Na het leveringslog: deze tests schrijven zelf leveringen, die de aannames hierboven niet mogen verstoren.
+describe("Test de context (webapp)", () => {
+  const ask = async (t: string, u: string, body: unknown) => app.request("/v1/context-test", { method: "POST",
+    headers: { authorization: `Bearer ${await token({ tenant_id: t, app_user_id: u })}`, "content-type": "application/json" },
+    body: JSON.stringify(body) });
+
+  it("zelfde context als get_context, met rechten van de gebruiker, en gelogd als NordStyr-app", async () => {
+    const res = await ask(ids.t, ids.reader, { question: "Hoe handelen we een klacht af?" });
+    expect(res.status).toBe(200);
+    const r = await res.json();
+    expect(r.guardrails.map((p: { title: string }) => p.title)).toEqual(["Gedragscode"]);
+    expect(r.pages.map((p: { title: string }) => p.title)).toEqual(["Klachtenproces"]);
+    const log = await deliveries(ids.t, ids.reader, "?client=app");
+    expect(log.items.some((i: { tool: string; query: string }) => i.tool === "get_context" && i.query?.includes("klacht"))).toBe(true);
+  });
+
+  it("andere tenant krijgt niets; ongeldige vraag = 400", async () => {
+    const r = await (await ask(ids.t2, ids.other, { question: "klacht gedragscode" })).json();
+    expect([...r.guardrails, ...r.pages]).toEqual([]);
+    expect((await ask(ids.t, ids.reader, { question: "" })).status).toBe(400);
+  });
+});
