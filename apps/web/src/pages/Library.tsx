@@ -4,6 +4,7 @@ import { api, type Item, type MyRight, type Page, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
+import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 
 
@@ -55,6 +56,7 @@ function PageView({ id, onChange }: { id: string; onChange: () => void }) {
       {me.data?.own && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
       {me.data?.own && <NewNode parent={id} onDone={onChange} />}
       {me.data?.own && p && <NodeSettings id={id} onSaved={reload} />}
+      {me.data?.own && p && <Visibility id={id} onSaved={reload} />}
     </>
   );
 }

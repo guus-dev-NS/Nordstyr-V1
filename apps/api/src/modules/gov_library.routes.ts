@@ -327,6 +327,32 @@ library.post("/nodes/:id/grants", async (c) => {
     values (app.current_tenant(), ${c.req.param("id")}, ${d.subject_type}, ${d.subject_id}, ${d.permission}, ${d.min_level_rank ?? null})
     returning id, subject_type, subject_id, permission, min_level_rank`)[0]), 201);
 });
+// Wie kan deze knoop nu lezen, bijdragen of beheren (uit effective_access). Alleen eigenaar of access.manage.
+library.get("/nodes/:id/audience", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    // access.manage ziet effective_access van de hele tenant; een knoop van een andere tenant bestaat daar niet.
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') or (app.has_permission('access.manage') and exists
+      (select 1 from gov_library.effective_access where node_id = ${c.req.param("id")})) as ok`)[0].ok) return null;
+    return tx`select user_id, name, permission from gov_library.node_audience(${c.req.param("id")})`;
+  }));
+});
+
+// Keuzelijsten om zichtbaarheid toe te kennen: personen, groepen, rollen, afdelingen, niveaus.
+// Alleen voor wie ergens eigenaar is of access.manage heeft; anders 404.
+library.get("/directory", async (c) => reply(c, await run(c, async (tx) => {
+  const [{ ok }] = await tx`select app.has_permission('access.manage') or exists (select 1 from gov_library.effective_access
+    where user_id = app.current_user_id() and permission = 'own') as ok`;
+  if (!ok) return null;
+  const [users, groups, roles, departments, levels] = await Promise.all([
+    tx`select id, coalesce(display_name, email) as name from app.users where status = 'active' order by 2`,
+    tx`select id, name from app.groups order by name`,
+    tx`select id, name from app.roles order by name`,
+    tx`select id, name, parent_id from app.departments order by name`,
+    tx`select id, name, rank from app.org_levels order by rank`]);
+  return { users, groups, roles, departments, levels };
+})));
+
 library.delete("/nodes/:id/grants/:gid", async (c) => {
   if (!ids(c, "id", "gid")) return c.json(notFound, 404);
   const r = await run(c, (tx) => tx`delete from gov_library.grants where id = ${c.req.param("gid")}

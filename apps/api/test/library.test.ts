@@ -98,6 +98,20 @@ describe("Bibliotheekbeheer", () => {
     expect((await call("DELETE", `/v1/library/nodes/${page}/grants/${grants[0].id}`, "owner")).status).toBe(204);
   });
 
+  it("zichtbaarheid: eigenaar ziet wie leest en kiest uit de lijst; lezer en andere tenant niet", async () => {
+    const aud = await json("GET", `/v1/library/nodes/${ids.open}/audience`, "owner") as { user_id: string; permission: string }[];
+    expect(aud.find((a) => a.user_id === ids.reader)?.permission).toBe("read");
+    expect(aud.find((a) => a.user_id === ids.owner)?.permission).toBe("own");
+    expect((await call("GET", `/v1/library/nodes/${ids.open}/audience`, "reader")).status).toBe(404);
+    expect((await call("GET", `/v1/library/nodes/${ids.open}/audience`, "other")).status).toBe(404);
+    const dir = await json("GET", "/v1/library/directory", "owner") as { users: { id: string }[]; roles: unknown[]; departments: unknown[] };
+    expect(dir.users.some((u) => u.id === ids.reader)).toBe(true);
+    expect(dir.roles.length).toBeGreaterThan(0);
+    expect((await call("GET", "/v1/library/directory", "reader")).status).toBe(404);
+    const other = await call("GET", "/v1/library/directory", "other");
+    if (other.status === 200) expect(((await other.json()) as { users: { id: string }[] }).users.some((u) => u.id === ids.reader)).toBe(false);
+  });
+
   it("reviewcyclus: verlopen review verschijnt bij de eigenaar en verdwijnt na bevestigen", async () => {
     await sql`update gov_library.node_versions set reviewed_at = now() - interval '40 days' where node_id = ${page} and status = 'published'`;
     expect((await json("GET", "/v1/library/review-due", "owner")).map((r: { id: string }) => r.id)).toEqual([page]);
