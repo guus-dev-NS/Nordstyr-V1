@@ -1,7 +1,7 @@
 // Rooktest van de shell met gemockte login en API, plus de huisstijlregel: kleuren alleen in tokens.css.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let session: unknown = null;
@@ -37,6 +37,18 @@ describe("App", () => {
     session = null;
     render(<App />);
     expect(screen.getByRole("button", { name: "Inloggen met Microsoft" })).toBeTruthy();
+  });
+
+  it("mobiel: hamburger opent en sluit het menu", async () => {
+    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
+    const { container } = render(<App />);
+    await screen.findByText("Handboek");
+    const app = container.querySelector(".app")!;
+    expect(app.getAttribute("data-nav")).toBe("closed");
+    fireEvent.click(screen.getByRole("button", { name: "Menu openen" }));
+    expect(app.getAttribute("data-nav")).toBe("open");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(app.getAttribute("data-nav")).toBe("closed");
   });
 
   it("hoofdmenu volgt Capture / Govern / Deliver; beheerder ziet Instellingen", async () => {
