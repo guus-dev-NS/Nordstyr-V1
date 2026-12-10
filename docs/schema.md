@@ -65,3 +65,6 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 ## Contextlevering en leveringslog (10 dec 2026)
 - `app.deliveries`: append-only log per MCP-levering: user, client_id (OAuth-client uit token), client_name (trigger leest `auth.oauth_clients`), tool, query, items `[{id, version}]` (geen inhoud, geen FK naar module). Lezen = eigen rijen of `audit.read`; insert alleen als jezelf; geen update/delete. API `/v1/deliveries` (+ `/facets`): titels via `GovernanceModule.titles`, dus alleen voor wie de pagina mag lezen.
 - MCP `get_context(question, max_pages)`: guardrails eerst, dan `GovernanceModule.relevant` (termen uit de vraag, titel telt 3, inhoud 1; Fase 2: hybride zoeken + reranker), budget 40k tekens. get_context, get_page en get_guardrails loggen in dezelfde transactie.
+
+## Verwijderen met doorschuiven (10 dec 2026)
+BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before_delete`) schuiven naar de veilige kant: afdeling → sub-afdelingen en items naar bovenliggende, toewijzingen en grants op de afdeling vervallen; niveau → personen naar lager niveau, items naar hoger; laag → items naar laag erboven. Hoofdafdeling/laatste laag alleen als er niets meer aan hangt. Eigen meldingen met `hint = 'user'` toont de API letterlijk; andere DB-fouten worden een vaste Nederlandse tekst (`apps/api/src/errors.ts`).

@@ -95,4 +95,15 @@ describe("Rollenbouwer-API", () => {
     expect((await call("GET", "/v1/me", readerTk)).status).toBe(401);
     await call("PATCH", `/v1/admin/users/${ids.reader}`, adminTk, { status: "active" });
   });
+  it("verwijdert een niveau dat in gebruik is; de hoofdafdeling geeft een nette melding", async () => {
+    const level = await json("POST", "/v1/admin/levels", adminTk, { name: "Tijdelijk", rank: 7 });
+    const lezer = (await json("GET", "/v1/admin/roles", adminTk)).find((r: { name: string }) => r.name === "Lezer");
+    await call("POST", "/v1/admin/assignments", adminTk, { user_id: ids.reader, role_id: lezer.id, department_id: null, org_level_id: level.id });
+    expect((await call("DELETE", `/v1/admin/levels/${level.id}`, adminTk)).status).toBe(204);
+
+    const root = (await json("GET", "/v1/admin/departments", adminTk)).find((d: { parent_id: string | null }) => d.parent_id === null);
+    const res = await call("DELETE", `/v1/admin/departments/${root.id}`, adminTk);
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toMatch(/^De hoofdafdeling heeft nog onderliggende afdelingen/);
+  });
 });
