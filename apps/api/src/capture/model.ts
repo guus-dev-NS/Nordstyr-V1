@@ -54,7 +54,7 @@ export function toMarkdownPage(x: Extraction) {
 // API-sleutels staan alleen in secrets, per aanbieder. Nieuwe aanbieder = één entry in PROVIDERS + eval-run.
 // ---------------------------------------------------------------------------
 type Env = Record<string, string | undefined>;
-type Provider = { label: string; defaultModel: string; models?: { id: string; label: string }[]; create(model: string, env: Env, fetchFn: typeof fetch): ExtractionModel | null };
+type Provider = { label: string; secrets: string[]; defaultModel: string; models?: { id: string; label: string }[]; create(model: string, env: Env, fetchFn: typeof fetch): ExtractionModel | null };
 
 /** Chat-completions met JSON-schema (OpenAI-formaat). Mistral, OpenAI, Azure OpenAI en vLLM spreken dit. */
 export function chatCompletions(label: string, url: string, headers: Record<string, string>, model: string,
@@ -78,16 +78,16 @@ export function chatCompletions(label: string, url: string, headers: Record<stri
 
 export const PROVIDERS: Record<string, Provider> = {
   // Mistral La Plateforme (EU). Secret: MISTRAL_API_KEY.
-  mistral: { label: "Mistral", defaultModel: "mistral-medium-latest", models: [
+  mistral: { label: "Mistral", secrets: ["MISTRAL_API_KEY"], defaultModel: "mistral-medium-latest", models: [
     { id: "mistral-medium-latest", label: "Mistral Medium (standaard)" }, { id: "mistral-large-latest", label: "Mistral Large (zwaarder, duurder)" },
     { id: "mistral-small-latest", label: "Mistral Small (sneller, goedkoper)" }], create: (model, env, f) => env.MISTRAL_API_KEY
     ? chatCompletions("Mistral", "https://api.mistral.ai/v1/chat/completions", { authorization: `Bearer ${env.MISTRAL_API_KEY}` }, model, f) : null },
   // Azure OpenAI in een EU-regio. Secrets: AZURE_OPENAI_ENDPOINT (https://<naam>.openai.azure.com), AZURE_OPENAI_API_KEY; model = deploymentnaam.
-  azure_openai: { label: "Azure OpenAI", defaultModel: "", create: (model, env, f) => env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY && model
+  azure_openai: { label: "Azure OpenAI", secrets: ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"], defaultModel: "", create: (model, env, f) => env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY && model
     ? chatCompletions("Azure OpenAI", `${env.AZURE_OPENAI_ENDPOINT.replace(/\/$/, "")}/openai/deployments/${encodeURIComponent(model)}/chat/completions?api-version=2024-10-21`,
       { "api-key": env.AZURE_OPENAI_API_KEY }, model, f, false) : null },
   // Elke OpenAI-compatibele dienst (OpenAI, zelf gehost vLLM in de EU, ...). Secrets: OPENAI_COMPAT_BASE_URL, OPENAI_COMPAT_API_KEY.
-  openai_compatible: { label: "OpenAI-compatibel", defaultModel: "", create: (model, env, f) => env.OPENAI_COMPAT_BASE_URL && model
+  openai_compatible: { label: "OpenAI-compatibel", secrets: ["OPENAI_COMPAT_BASE_URL"], defaultModel: "", create: (model, env, f) => env.OPENAI_COMPAT_BASE_URL && model
     ? chatCompletions("OpenAI-compatibel", `${env.OPENAI_COMPAT_BASE_URL.replace(/\/$/, "")}/chat/completions`,
       env.OPENAI_COMPAT_API_KEY ? { authorization: `Bearer ${env.OPENAI_COMPAT_API_KEY}` } : {}, model, f) : null },
 };
