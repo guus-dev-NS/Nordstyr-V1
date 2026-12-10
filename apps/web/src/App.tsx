@@ -67,6 +67,10 @@ function Shell() {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [navOpen]);
+  // Hoofdmenu als accordeon: één pijler tegelijk open; de pijler van de huidige pagina klapt vanzelf open.
+  const activePillar = PILLARS.find(g => g.items.some(([h]) => h === route[0]))?.id ?? null;
+  const [openPillar, setOpenPillar] = useState<string | null>(activePillar);
+  useEffect(() => { if (activePillar) setOpenPillar(activePillar); }, [activePillar]);
   const [platform, setPlatform] = useState(false);
   useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
 
@@ -98,8 +102,11 @@ function Shell() {
         {/* Hoofdmenu volgt de drie pijlers (besluit Guus 9 dec 2026); beheer zit apart onder Instellingen. */}
         {PILLARS.map(g => (
           <div className="navgroup" key={g.id}>
-            <div className="navhead"><Icon d={g.icon} />{g.id}</div>
-            <div className="navsub">{g.items.map(([href, label]) => link(href, label, section === href))}</div>
+            <button type="button" className="navhead" aria-expanded={openPillar === g.id} aria-controls={`nav-${g.id}`}
+              onClick={() => setOpenPillar(openPillar === g.id ? null : g.id)}>
+              <span className="l"><Icon d={g.icon} />{g.id}</span><span className="chev" aria-hidden="true" />
+            </button>
+            {openPillar === g.id && <div className="navsub" id={`nav-${g.id}`}>{g.items.map(([href, label]) => link(href, label, section === href))}</div>}
           </div>
         ))}
         <div className="navfoot">
