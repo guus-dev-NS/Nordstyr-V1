@@ -24,6 +24,11 @@ export const refData: ReferenceModule = {
     const [p] = await pages(tx, 1, id);
     return (p ?? null) as Page | null;
   },
+  async owns(tx) {
+    const [{ ok }] = await tx`select exists (select 1 from ref_data.cabinets where owner_user_id = app.current_user_id())
+      or exists (select 1 from ref_data.items where owner_user_id = app.current_user_id()) as ok`;
+    return ok as boolean;
+  },
   async titles(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select id, title from ref_data.items where id = any(${ids}::uuid[])`;

@@ -1,6 +1,6 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
 import { useState, type ReactNode } from "react";
-import { api, type Item, type LevelType, type Me, type MyRight, type Page, type Source, type Version } from "../api";
+import { api, type Item, type LevelType, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
@@ -17,8 +17,8 @@ function ItemList({ title, items, empty }: { title: string; items: Item[]; empty
     <Card title={title}>
       {!items.length && <p className="muted">{empty ?? "Nog niets zichtbaar."}</p>}
       <div className="list">{items.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
-        <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span>
-        <span className="row">{n.level && !n.org_wide && <span className="tag tag-plain">{n.level}</span>}<span className="muted">›</span></span></a>)}</div>
+        <span>{n.title}</span>
+        <span className="row">{n.level && <span className="tag tag-plain">{n.level}</span>}<span className="muted">›</span></span></a>)}</div>
     </Card>);
 }
 
@@ -32,9 +32,9 @@ export function Library({ id }: { id?: string }) {
       <ErrorNote error={children.error} />
       {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && (
         <>
-          <ItemList title="Organisatie" items={items.filter((n) => n.position === 1 && !n.org_wide)}
+          <ItemList title="Organisatie" items={items.filter((n) => n.position === 1)}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
-          <ItemList title="Kasten" items={items.filter((n) => n.position !== 1 || n.org_wide)} empty="Nog geen kasten." />
+          <ItemList title="Kasten" items={items.filter((n) => n.position !== 1)} empty="Nog geen kasten." />
         </>)}
     </>);
   return (
@@ -72,7 +72,6 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
             <h1>{p.title}</h1>
             <div className="row">
               {p.version ? <span className="tag tag-ok">v{p.version} goedgekeurd</span> : <span className="tag tag-line">nog niet goedgekeurd</span>}
-              {p.org_wide && <span className="tag tag-ai">organisatiebreed</span>}
               {p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
@@ -231,15 +230,11 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
   );
 }
 
-const ORG = "__org";
 // Toevoegen volgt de ladder. Bovenaan: een bibliotheekstuk (strategie, missie, visie, bestuursbesluit) of een kast
 // (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
 function NewNode({ parent, position, types: given, onDone }: { parent: string | null; position: number; types?: LevelType[] | null; onDone: () => void }) {
   const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
   const types = given ?? fetched.data;
-  // Organisatiebrede kast (HR, legal, compliance, merk): hangt aan geen afdeling; alleen voor access.manage.
-  const me = useApi<Me>(parent ? null : "/v1/me");
-  const orgWide = !!me.data?.can.access_manage;
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
   const [title, setTitle] = useState("");
   const [top, setTop] = useState(2);
@@ -249,15 +244,15 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const next = parent ? position + 1 : top;
   if (parent && (position <= 1 || next > 5)) return null;   // onder een bibliotheekstuk en een stap kan niets
   const label = nameAt(types, next);
-  if (!parent && depts.data && !depts.data.length && !orgWide) return (
+  if (!parent && depts.data && !depts.data.length) return (
     <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
   if (!parent && !depts.data) return null;
   const create = async () => {
     try {
-      const d = dept || depts.data?.[0]?.id || ORG;
+      const d = dept || depts.data?.[0]?.id;
       const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
         ...(parent ? {} : { level_type_id: types.find((t) => t.position === top)!.id,
-          ...(d === ORG && top === 2 ? { org_wide: true } : { department_id: d === ORG ? depts.data![0]?.id : d }) }) } });
+          department_id: d }) } });
       setTitle(""); onDone(); go(`library/${n.id}`);
     } catch (e) { setError(e as Error); }
   };
@@ -269,8 +264,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
           <option value={2}>{nameAt(types, 2)} (afdeling)</option>
           <option value={1}>{nameAt(types, 1)} (strategie, missie, visie, besluit)</option></select></Field>}
         {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
-          {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          {orgWide && top === 2 && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select></Field>}
+          {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
         <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
       </div>

@@ -11,7 +11,7 @@ import { library } from "./modules/gov_library.routes.js";
 import { reference } from "./modules/ref_data.routes.js";
 import { buildContext, MAX_CONTEXT_PAGES } from "./context.js";
 import { logDelivery } from "./deliveries.js";
-import { governanceFor } from "./modules/registry.js";
+import { governanceFor, referenceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
 export const app = new Hono<Env>();
@@ -58,7 +58,9 @@ app.get("/v1/me", async (c) => {
     const [can] = await tx`select app.has_permission('access.manage') as access_manage,
       app.has_permission('users.manage') as users_manage, app.has_permission('tenant.settings') as tenant_settings,
       app.has_permission('audit.read') as audit_read`;
-    return { ...user, roles, can };
+    // Eigenaar van referentiedata beheert die onder Instellingen, ook zonder beheerrechten.
+    const ref = await referenceFor(tx);
+    return { ...user, roles, can: { ...can, reference_owner: ref ? await ref.owns(tx) : false } };
   });
   return c.json(me);
 });

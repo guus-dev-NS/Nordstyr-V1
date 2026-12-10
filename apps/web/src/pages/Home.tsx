@@ -39,7 +39,7 @@ function ContextTest() {
     catch (e) { setError(e as Error); setRes(null); } finally { setBusy(false); }
   }
   const row = (p: Part, tag?: string) => (
-    <a key={p.id} href={`#/library/${p.id}`}>
+    <a key={p.id} href={tag ? `#/admin/reference/item/${p.id}` : `#/library/${p.id}`}>
       <span>{p.title} <span className="muted">· {p.path?.slice(0, -1).join(" › ") || "bibliotheek"}{p.owner ? ` · ${p.owner}` : ""}</span></span>
       <span className="row">{tag && <span className="tag tag-plain">{tag}</span>}<span className="tag tag-line">v{p.version}</span></span>
     </a>);
@@ -58,7 +58,7 @@ function ContextTest() {
         <Card title="Je AI zou dit krijgen">
           {res.guardrails.length + res.pages.length === 0
             ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit NordStyr.</p>
-            : <div className="list">{res.guardrails.map((p) => row(p, "organisatiebreed"))}{res.pages.map((p) => row(p))}</div>}
+            : <div className="list">{res.guardrails.map((p) => row(p, "referentiedata"))}{res.pages.map((p) => row(p))}</div>}
           <p className="muted">Alleen goedgekeurde versies, alleen wat jij mag lezen. Deze test staat in het leveringslog.</p>
         </Card>)}
     </section>
