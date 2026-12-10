@@ -46,7 +46,7 @@ export const TREE_PROMPT = [
   "goto = 'next' (gewoon doorgaan met de volgende hoofdtaak), 'end' (proces stopt; end_label = hoe het eindigt) of de key van een taak in deze lijst die na het beslispunt komt. end_label is leeg tenzij goto = 'end'.",
   "side = true voor een taak die alleen via een tak van een beslispunt wordt bereikt (zijtak); zet zo'n taak direct na het beslispunt. Gewone taken hebben side = false en kind = task en geen branches.",
   "parallel_with_previous = true alleen als het document zegt dat deze taak tegelijk met de vorige loopt.",
-  "depends_on: keys van eerdere taken waar deze taak expliciet op moet wachten, alleen als dat niet al volgt uit de volgorde; meestal leeg.",
+  "depends_on: bijna altijd leeg. De volgorde zegt al dat een taak na alle eerdere taken komt. Vul het alleen bij een taak met parallel_with_previous = true die toch moet wachten op een andere taak uit dezelfde tegelijk-groep.",
 ].join("\n");
 
 const MAX_TASKS = 40, MAX_STEPS = 20;
@@ -116,7 +116,10 @@ export function toImportTree(x: ProcessExtraction, targetLevel: 2 | 3): ImportTr
       if (target && target !== key) return { label, kind: "node", target };
       return { label, kind: "next" };
     }) : [];
-    const deps = [...new Set(t.depends_on.map((d) => keys.get(d)).filter((d): d is string => !!d && order.indexOf(d) < i && order.indexOf(d) >= 0))];
+    // Pas na alleen binnen een tegelijk-groep: al het andere volgt al uit de volgorde (en zou het schema vervuilen).
+    let groupStart = i;
+    while (groupStart > 0 && tasks[groupStart].parallel_with_previous && tasks[groupStart].side === false) groupStart--;
+    const deps = [...new Set(t.depends_on.map((d) => keys.get(d)).filter((d): d is string => !!d && order.indexOf(d) < i && order.indexOf(d) >= groupStart))];
     const text = join(clean(t.description), clean(t.role) ? `**Uitvoerder:** ${clean(t.role)}` : "", list(decision ? "Beslisregels" : "Regels", t.rules));
     const steps = t.steps.filter((s) => clean(s.title)).slice(0, MAX_STEPS).map((s, j) => ({
       key: `${key}.s${j + 1}`, title: clean(s.title).slice(0, 300), text: clean(s.description) }));

@@ -43,8 +43,11 @@ describe("buildGraph", () => {
     expect(g.nodes.find((n) => n.id === "s")?.side).toBe(true);
   });
   it("pas na: stippelpijl binnen het proces, verwijzing van elders", () => {
-    const g = buildGraph([item("a", "A"), item("b", "B", { depends_on: [{ id: "x", node_id: "a", title: "A" }, { id: "y", node_id: "z", title: "Screening" }] })]);
-    expect(g.edges.find((e) => e.from === "a" && e.to === "b" && e.dashed)?.label).toBe("pas na");
+    const g = buildGraph([item("a", "A"), item("b", "B", { flow_parallel: true, depends_on: [{ id: "x", node_id: "a", title: "A" }, { id: "y", node_id: "z", title: "Screening" }] })]);
+    expect(g.edges.find((e) => e.from === "a" && e.to === "b" && e.dashed)?.label).toBe("pas na");   // binnen tegelijk-groep: zinvol
+    // wachten op iets dat al eerder in de volgorde staat is overbodig en wordt niet getekend
+    const seq = buildGraph([item("a", "A"), item("c", "C"), item("b", "B", { depends_on: [{ id: "x", node_id: "a", title: "A" }] })]);
+    expect(seq.edges.some((e) => e.dashed)).toBe(false);
     expect(g.nodes.find((n) => n.id === "stub:z")).toMatchObject({ kind: "stub", label: "Screening", ref: "z" });
     expect(has(g, "stub:z", "b", "pas na")).toBe(true);
   });
