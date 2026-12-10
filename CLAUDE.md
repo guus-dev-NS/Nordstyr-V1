@@ -47,4 +47,4 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - Lees NIET: het HTML-prototype (300 KB, alleen grep op een scherm), `.claude/skills/**/references` tenzij nodig, lockfiles.
 - Kleine PR's, één onderwerp. Na een falende test alleen die test opnieuw: `scripts/db-test.sh supabase/tests/<file>` (met `SKIP_MIGRATE=1` als migraties niet veranderden).
 - Supabase-vragen: skill `supabase` (in `.claude/skills`), Postgres/RLS-performance: `supabase-postgres-best-practices`.
-- Remote migraties: de Supabase GitHub-integratie past nieuwe migraties toe bij merge naar main (sinds 9 dec 2026). Nooit handmatig of via `apply_migration` toepassen. Bestandsnaam-versie moet uniek en nieuwer zijn dan de laatste in `supabase_migrations.schema_migrations`.
+- Remote migraties: de Supabase GitHub-integratie past nieuwe migraties toe bij merge naar main (sinds 9 dec 2026; production branch in Supabase = `main`, gecorrigeerd 10 dec). Nooit handmatig of via `apply_migration` toepassen. Bestandsnaam-versie moet uniek en nieuwer zijn dan de laatste in `supabase_migrations.schema_migrations`.
