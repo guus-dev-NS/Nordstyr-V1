@@ -1,4 +1,5 @@
 // Webapp op Cloudflare Workers (statische assets, tussenhost; besluit Guus 9 dec 2026). Geen Worker-code, alleen de SPA.
+// Productiebranch in Cloudflare (Settings > Builds > Branch control) moet `main` zijn, anders komt een merge niet live.
 {
   "name": "nordstyr-v1",
   "compatibility_date": "2026-09-01",
