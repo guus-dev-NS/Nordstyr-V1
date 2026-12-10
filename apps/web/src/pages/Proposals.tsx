@@ -7,16 +7,28 @@ import { diffLines } from "../components/diff";
 import { Card, ErrorNote } from "../components/ui";
 import { go } from "../router";
 import { useApi } from "../useApi";
+import { ImportReview } from "./ImportReview";
 
 type Proposal = { node_id: string; title: string; version: number; note: string | null; created_at: string;
   created_by: string | null; published_version: number | null };
 
+type ImportItem = { id: string; title: string; parent_title: string; created_at: string; created_by_email: string | null; can_decide: boolean };
+
 export function Proposals({ node, version }: { node?: string; version?: string }) {
   const list = useApi<Proposal[]>("/v1/library/proposals");
+  const imports = useApi<ImportItem[]>("/v1/library/import-proposals");
+  if (node === "import" && version) return <ImportReview id={version} />;
   if (node && version) return <Review node={node} version={Number(version)} onDone={() => { list.reload(); go("proposals"); }} />;
   return (
     <>
       <div className="head"><h1>Voorstellen</h1></div>
+      {imports.data && imports.data.length > 0 && <Card title="Importvoorstellen (proces met taken en schema)">
+        <div className="list">{imports.data.map((p) => (
+          <a key={p.id} href={`#/proposals/import/${p.id}`}>
+            <span>{p.title} <span className="muted">· onder {p.parent_title} · {p.created_by_email ?? "onbekend"} · {new Date(p.created_at).toLocaleDateString("nl-NL")}
+              {!p.can_decide && " · wacht op de eigenaar"}</span></span>
+            <span className="muted">›</span></a>))}</div>
+      </Card>}
       <Card title="Wacht op jouw beoordeling">
         <ErrorNote error={list.error} />
         {list.data?.length === 0 && <p className="muted">Geen openstaande voorstellen voor pagina's waarvan je eigenaar bent.</p>}

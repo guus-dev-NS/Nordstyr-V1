@@ -1,0 +1,148 @@
+// Importvoorstel met boom: het taalmodel splitste een document in Proces > Taak > Stap met volgorde en beslispunten.
+// De eigenaar bekijkt de boom en het schema, haalt onderdelen weg of past titels aan, en keurt alles in één keer goed.
+// Niets staat in de bibliotheek tot dat moment (gov_library.apply_import).
+import { lazy, Suspense, useMemo, useState } from "react";
+import { api, type FlowItem } from "../api";
+import { Markdown } from "../components/editor";
+import { Card, ErrorNote } from "../components/ui";
+import { go } from "../router";
+import { useApi } from "../useApi";
+
+const ProcessFlow = lazy(() => import("../components/ProcessFlow"));
+
+type Branch = { label: string; kind: "next" | "node" | "end"; target?: string; end_label?: string };
+type TNode = { key: string; title: string; text?: string; kind?: "task" | "decision"; lane?: "main" | "side"; parallel?: boolean;
+  branches?: Branch[]; depends_on?: string[]; children?: TNode[] };
+type Tree = { nodes: TNode[]; open_questions: string[] };
+type Proposal = { id: string; parent_id: string; parent_title: string; title: string; status: "proposed" | "applied" | "rejected";
+  note: string | null; review_note: string | null; file_name: string | null; root_ids: string[] | null; can_decide: boolean;
+  tree: Tree; tasks: number; decisions: number; steps: number };
+
+/** Boom zonder uitgevinkte onderdelen en met aangepaste titels. */
+function prune(ns: TNode[], off: Set<string>, titles: Record<string, string>): TNode[] {
+  return ns.filter((n) => !off.has(n.key)).map((n) => ({ ...n, title: (titles[n.key] ?? n.title).trim() || n.title,
+    ...(n.children ? { children: prune(n.children, off, titles) } : {}) }));
+}
+/** Takenlijst (laag onder het proces) als FlowItems, zodat het schema hetzelfde tekent als straks in de bibliotheek. */
+function asFlow(tasks: TNode[]): FlowItem[] {
+  const title = new Map(tasks.map((t) => [t.key, t.title]));
+  return tasks.map((t) => ({ id: t.key, title: t.title, flow_kind: t.kind ?? "task", flow_lane: t.lane ?? "main", flow_parallel: !!t.parallel,
+    readiness: t.text?.trim() ? "ready" : "gap",
+    depends_on: (t.depends_on ?? []).filter((d) => title.has(d)).map((d) => ({ id: `${t.key}>${d}`, node_id: d, title: title.get(d)! })),
+    branches: t.kind === "decision" ? (t.branches ?? []).map((b, i) => {
+      const target = b.kind === "node" && b.target && title.has(b.target) ? b.target : null;
+      return { id: `${t.key}#${i}`, label: b.label, kind: target ? "node" : b.kind === "end" ? "end" : "next", target_id: target, end_label: b.end_label ?? null };
+    }) : [] }));
+}
+
+export function ImportReview({ id }: { id: string }) {
+  const p = useApi<Proposal>(`/v1/library/import-proposals/${id}`);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const [schema, setSchema] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  const tree = useMemo(() => p.data ? prune(p.data.tree.nodes, off, titles) : [], [p.data, off, titles]);
+  // Onder een kast is de bovenste knoop het proces; onder een proces zijn het meteen de taken.
+  const proc = tree.length === 1 && tree[0].children && !tree[0].kind ? tree[0] : null;
+  const tasks = proc ? proc.children ?? [] : tree;
+  const flow = useMemo(() => asFlow(tasks), [tasks]);
+  const all = useMemo(() => { const m = new Map<string, string>(); const walk = (ns: TNode[]) => ns.forEach((n) => { m.set(n.key, n.title); walk(n.children ?? []); });
+    walk(p.data?.tree.nodes ?? []); return m; }, [p.data]);
+
+  if (!p.data) return <><ErrorNote error={p.error} />{!p.error && <p className="muted" role="status">Laden…</p>}</>;
+  const d = p.data;
+  const editable = d.can_decide && d.status === "proposed";
+  const toggle = (k: string) => setOff((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+
+  const apply = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ root_ids: string[] }>(`/v1/library/import-proposals/${id}/apply`, { method: "POST",
+        body: { tree: { nodes: tree, open_questions: d.tree.open_questions } } });
+      go(`library/${r.root_ids[0] ?? d.parent_id}`);
+    } catch (e) { setError(e as Error); } finally { setBusy(false); }
+  };
+  const reject = async () => {
+    setBusy(true); setError(null);
+    try { await api(`/v1/library/import-proposals/${id}/reject`, { method: "POST", body: { reason } }); go("proposals"); }
+    catch (e) { setError(e as Error); } finally { setBusy(false); }
+  };
+
+  const row = (n: TNode, depth: number, i: number) => {
+    const isOff = off.has(n.key);
+    const branchText = (b: Branch) => b.kind === "node" && b.target ? all.get(b.target) ?? "doorgaan" : b.kind === "end" ? `einde${b.end_label ? `: ${b.end_label}` : ""}` : "doorgaan";
+    return (
+      <li key={n.key} className={`flow-item${n.kind === "decision" ? " dec" : ""}${n.lane === "side" || depth > 0 ? " side" : ""}`}>
+        <div className="flow-main">
+          {editable && <input type="checkbox" checked={!isOff} onChange={() => toggle(n.key)} aria-label={`${n.title} meenemen`} />}
+          <span className="flow-no">{depth === 0 ? i + 1 : `${i + 1}.`}</span>
+          {editable && !isOff
+            ? <input className="input flow-title" value={titles[n.key] ?? n.title} aria-label="Titel"
+                onChange={(e) => setTitles((t) => ({ ...t, [n.key]: e.target.value }))} />
+            : <span className={`flow-title${isOff ? " muted" : ""}`}>{n.kind === "decision" && "◇ "}{isOff ? <s>{n.title}</s> : n.title}</span>}
+          {n.kind === "decision" && <span className="tag tag-plain">beslispunt</span>}
+          {n.lane === "side" && <span className="tag tag-line">zijtak</span>}
+          {n.parallel && <span className="tag tag-line">tegelijk</span>}
+          {!n.text?.trim() && <span className="tag tag-revise">nog te beschrijven</span>}
+          {n.text?.trim() && <button className="btn btn-sm btn-quiet flow-actions" onClick={() => setOpen(open === n.key ? null : n.key)}>
+            {open === n.key ? "Verberg inhoud" : "Inhoud"}</button>}
+        </div>
+        {!isOff && (n.branches?.length || n.depends_on?.length) ? <div className="flow-sub muted">
+          {n.branches?.map((b) => <span key={b.label}>{b.label} → {branchText(b)}</span>)}
+          {n.depends_on?.map((k) => <span key={k}>pas na {all.get(k) ?? k}</span>)}
+        </div> : null}
+        {open === n.key && n.text && <div className="flow-opts"><Markdown text={n.text} /></div>}
+        {!isOff && n.children?.length ? <ol className="flow">{n.children.map((c, j) => row(c, depth + 1, j))}</ol> : null}
+      </li>);
+  };
+
+  return (
+    <>
+      <div className="crumbs"><a href="#/proposals">Voorstellen</a><span>/ Import {d.title}</span></div>
+      <div className="head"><h1>{d.title} · importvoorstel</h1></div>
+      <ErrorNote error={error ?? p.error} />
+      {d.status === "applied" && <div className="notice">Goedgekeurd en aangemaakt.{" "}
+        {d.root_ids?.[0] && <a href={`#/library/${d.root_ids[0]}`}>Naar het proces</a>}</div>}
+      {d.status === "rejected" && <div className="notice">Afgewezen: {d.review_note}</div>}
+      <Card title={`Komt onder ${d.parent_title}`}>
+        <p className="muted">{d.note}. {d.tasks} taken, {d.decisions} beslispunten, {d.steps} stappen.
+          {editable && " Vink uit wat niet klopt of pas titels aan; de rest komt in één keer in de bibliotheek."}</p>
+        {proc && <div className="flow-item">
+          <div className="flow-main">
+            {editable ? <input className="input flow-title" value={titles[proc.key] ?? proc.title} aria-label="Titel proces"
+              onChange={(e) => setTitles((t) => ({ ...t, [proc.key]: e.target.value }))} /> : <strong className="flow-title">{proc.title}</strong>}
+            <span className="tag tag-plain">proces</span>
+            <button className="btn btn-sm btn-quiet flow-actions" onClick={() => setOpen(open === proc.key ? null : proc.key)}>
+              {open === proc.key ? "Verberg inhoud" : "Inhoud"}</button>
+          </div>
+          {open === proc.key && proc.text && <div className="flow-opts"><Markdown text={proc.text} /></div>}
+        </div>}
+        <ol className="flow">{(proc ? d.tree.nodes[0].children ?? [] : d.tree.nodes).map((n, i) => row(n, 0, i))}</ol>
+        <div className="row"><button className="btn btn-sm btn-secondary" onClick={() => setSchema(!schema)} aria-expanded={schema}>
+          {schema ? "Verberg schema" : "Toon schema"}</button></div>
+        {schema && <Suspense fallback={<p className="muted">Schema laden…</p>}>
+          <ProcessFlow items={flow} title={proc?.title ?? d.title} noun="taak" preview /></Suspense>}
+      </Card>
+      {d.tree.open_questions.length > 0 && <Card title="Open vragen uit het document">
+        <ul>{d.tree.open_questions.map((q) => <li key={q}>{q}</li>)}</ul></Card>}
+      {editable && <Card title="Beoordelen">
+        {rejecting ? <div className="stack">
+          <textarea className="input" placeholder="Waarom wijs je dit af? De indiener ziet deze reden." value={reason}
+            onChange={(e) => setReason(e.target.value)} aria-label="Reden" />
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy || !reason.trim()} onClick={reject}>Afwijzen</button>
+            <button className="btn btn-quiet" onClick={() => setRejecting(false)}>Annuleren</button>
+          </div></div>
+          : <div className="row">
+            <button className="btn btn-primary" disabled={busy || tree.length === 0} onClick={apply}>{busy ? "Bezig…" : "Goedkeuren en aanmaken"}</button>
+            <button className="btn btn-secondary" onClick={() => setRejecting(true)}>Afwijzen…</button>
+          </div>}
+      </Card>}
+    </>
+  );
+}
