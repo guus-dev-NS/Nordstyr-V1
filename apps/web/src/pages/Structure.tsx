@@ -19,7 +19,8 @@ export function Structure() {
   const root = depts.data?.find((d) => !d.parent_id);
   const tree = (parent: string | null, depth: number): ReactElement[] => (depts.data ?? []).filter((d) => d.parent_id === parent).flatMap((d) => [
     <div key={d.id}><span style={{ paddingLeft: depth * 20 }}>{d.name}</span>
-      {d.parent_id && <button className="btn btn-sm btn-quiet" onClick={() => call(`/v1/admin/departments/${d.id}`, "DELETE", undefined, depts.reload)}>Verwijderen</button>}</div>,
+      <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Afdeling "${d.name}" verwijderen?\n\nSub-afdelingen en bibliotheekitems gaan naar de bovenliggende afdeling. Roltoewijzingen en toegang op deze afdeling vervallen. Het auditlog bewaart alles.`)
+        && call(`/v1/admin/departments/${d.id}`, "DELETE", undefined, depts.reload)}>Verwijderen</button></div>,
     ...tree(d.id, depth + 1)]);
   return (
     <>
@@ -39,7 +40,8 @@ export function Structure() {
         <Card title="Niveaus">
           <div className="list">{levels.data?.map((l) => (
             <div key={l.id}><span><span className="mono muted">{l.rank}</span> {l.name}</span>
-              <button className="btn btn-sm btn-quiet" onClick={() => call(`/v1/admin/levels/${l.id}`, "DELETE", undefined, levels.reload)}>Verwijderen</button></div>))}</div>
+              <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Niveau "${l.name}" verwijderen?\n\nMensen met dit niveau gaan naar het eerstvolgende lagere niveau, bibliotheekitems naar het eerstvolgende hogere niveau (zo ziet niemand meer dan eerst). Het auditlog bewaart alles.`)
+                && call(`/v1/admin/levels/${l.id}`, "DELETE", undefined, levels.reload)}>Verwijderen</button></div>))}</div>
           <div className="row">
             <input className="input" placeholder="Naam" value={lName} onChange={(e) => setLName(e.target.value)} aria-label="Niveau" />
             <input className="input" type="number" min={1} style={{ width: 80 }} value={lRank} onChange={(e) => setLRank(Number(e.target.value))} aria-label="Rang" />
@@ -70,7 +72,8 @@ function LevelTypes() {
       <ErrorNote error={error ?? types.error} />
       <div className="list">{types.data?.map((t) => (
         <div key={t.id}><span>{t.position}. {t.name}</span>
-          {!t.is_fixed && <button className="btn btn-sm btn-quiet" onClick={() => call(`/v1/library/level-types/${t.id}`, "DELETE")}>Verwijderen</button>}</div>))}</div>
+          {!t.is_fixed && <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Laag "${t.name}" verwijderen?\n\nItems in deze laag krijgen de laag erboven (of eronder). De inhoud blijft staan. Het auditlog bewaart alles.`)
+            && call(`/v1/library/level-types/${t.id}`, "DELETE")}>Verwijderen</button>}</div>))}</div>
       <div className="row">
         <input className="input" placeholder={next === 1 ? "Bijv. Kast" : "Bijv. Boek"} value={name} onChange={(e) => setName(e.target.value)} aria-label="Laag" />
         <button className="btn btn-primary" disabled={!name.trim()} onClick={() => call("/v1/library/level-types", "POST", { name, position: next })}>Toevoegen</button>

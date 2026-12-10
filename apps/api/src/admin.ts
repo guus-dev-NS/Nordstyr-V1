@@ -56,7 +56,7 @@ admin.patch("/departments/:id", async (c) => {
 });
 admin.delete("/departments/:id", async (c) => {
   if (!idOk(c)) return c.json(notFound, 404);
-  const rows = await run(c, (tx) => tx`delete from app.departments where id = ${c.req.param("id")} and parent_id is not null returning id`);
+  const rows = await run(c, (tx) => tx`delete from app.departments where id = ${c.req.param("id")} returning id`);
   return rows.length ? c.body(null, 204) : c.json(notFound, 404);
 });
 
