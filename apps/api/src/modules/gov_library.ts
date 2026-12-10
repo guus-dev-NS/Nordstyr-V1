@@ -4,10 +4,11 @@ import type { GovernanceModule } from "./types.js";
 export const govLibrary: GovernanceModule = {
   code: "gov_library",
 
+  // Organisatiebrede kasten eerst: die gelden voor iedereen.
   list: (tx, parent) => (parent
     ? tx`select id, title from gov_library.nodes where parent_id = ${parent} order by title`
-    : tx`select id, title from gov_library.nodes n where parent_id is null
-           or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id) order by title`) as never,
+    : tx`select id, title, org_wide from gov_library.nodes n where parent_id is null
+           or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id) order by org_wide desc, title`) as never,
 
   async get(tx, id) {
     // Pagina-type is het contract; de rij levert precies die kolommen.
@@ -23,7 +24,12 @@ export const govLibrary: GovernanceModule = {
         select id, parent_id, title, 0 as d from gov_library.nodes where id = ${id}
         union all select n.id, n.parent_id, n.title, up.d + 1 from gov_library.nodes n join up on n.id = up.parent_id)
       select title from up order by d desc`;
-    return { ...(p as object), path: path.map((r) => r.title as string) } as never;
+    const sources = await tx`select system, label, ref from gov_library.node_sources where node_id = ${id} order by created_at`;
+    const [{ ow }] = await tx`
+      with recursive up as (select id, parent_id, org_wide, inherit from gov_library.nodes where id = ${id}
+        union all select n.id, n.parent_id, n.org_wide, n.inherit from gov_library.nodes n join up on n.id = up.parent_id and up.inherit)
+      select coalesce(bool_or(org_wide), false) as ow from up`;
+    return { ...(p as object), org_wide: ow, path: path.map((r) => r.title as string), sources } as never;
   },
 
   async addVersion(tx, id, content, status, note) {
@@ -44,6 +50,23 @@ export const govLibrary: GovernanceModule = {
       where n.title ilike ${like} or v.content::text ilike ${like}
       order by (n.title ilike ${like}) desc, n.title
       limit ${limit}` as never;
+  },
+
+  async guardrails(tx, limit) {
+    // Alle knopen onder een organisatiebrede kast (overerving stopt bij inherit=false), met goedgekeurde inhoud.
+    const rows = await tx`
+      with recursive ow as (
+        select id, array[title] as path from gov_library.nodes where org_wide
+        union all select n.id, ow.path || n.title from gov_library.nodes n join ow on n.parent_id = ow.id where n.inherit)
+      select n.id, n.title, v.version, v.content, ow.path, true as org_wide,
+             coalesce((select jsonb_agg(jsonb_build_object('system', s.system, 'label', s.label, 'ref', s.ref) order by s.created_at)
+                       from gov_library.node_sources s where s.node_id = n.id), '[]') as sources
+      from ow join gov_library.nodes n on n.id = ow.id
+      left join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      where v.version is not null or exists (select 1 from gov_library.node_sources s where s.node_id = n.id)
+      order by ow.path
+      limit ${limit}`;
+    return rows as never;
   },
 
   // effective_access is leesbaar voor access.manage, knopen alleen met eigen leesrecht (beheerder is geen

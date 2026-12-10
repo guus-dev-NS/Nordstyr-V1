@@ -10,7 +10,7 @@ type Directory = { users: Opt[]; groups: Opt[]; roles: Opt[]; departments: Opt[]
 type Grant = { id: string; subject_type: Subject; subject_id: string; permission: Perm; min_level_rank: number | null };
 type Subject = "user" | "group" | "role" | "department";
 type Perm = "read" | "contribute" | "own";
-type NodeCfg = { inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
+type NodeCfg = { owner_user_id: string; org_wide: boolean; inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
 
 const subjectLabel: Record<Subject, string> = { user: "Persoon", group: "Groep", role: "Rol", department: "Afdeling" };
 const permLabel: Record<Perm, string> = { read: "Lezen", contribute: "Voorstellen doen", own: "Beheren" };
@@ -44,10 +44,16 @@ export function Visibility({ id, onSaved }: { id: string; onSaved: () => void })
       <ErrorNote error={error ?? node.error ?? grants.error ?? dir.error} />
       {n && d && (
         <div className="stack">
+          <Field label="Eigenaar"><select className="input" value={n.owner_user_id} onChange={(e) => act(async () => {
+            // Overdragen: je verliest zelf het beheer (tenzij via rol of toekenning), dus pagina opnieuw laden.
+            await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { owner_user_id: e.target.value } }); window.location.reload();
+          })}>
+            {d.users.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+          {n.org_wide && <p className="muted">Organisatiebreed: iedereen met leesrecht in de bibliotheek leest dit, in elke afdeling. Geef elk onderwerp een eigen eigenaar.</p>}
           <div className="row">
-            <Field label="Afdeling"><select className="input" value={n.department_id ?? ""} onChange={(e) => patch({ department_id: e.target.value || null })}>
+            {!n.org_wide && <Field label="Afdeling"><select className="input" value={n.department_id ?? ""} onChange={(e) => patch({ department_id: e.target.value || null })}>
               {n.parent_id && <option value="">Erft van boven</option>}
-              {d.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+              {d.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>}
             <Field label="Niveau (en hoger)"><select className="input" value={n.org_level_id ?? ""} onChange={(e) => patch({ org_level_id: e.target.value || null })}>
               <option value="">{n.parent_id ? "Erft van boven" : "Alle niveaus"}</option>
               {d.levels.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>

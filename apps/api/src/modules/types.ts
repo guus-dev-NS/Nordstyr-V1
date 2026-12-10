@@ -2,8 +2,9 @@
 // Een module krijgt altijd een transactie met de RLS-context van de gebruiker; rechten regelt de database.
 import type { Tx } from "../db.js";
 
-export type Item = { id: string; title: string };
-export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[] };
+export type Item = { id: string; title: string; org_wide?: boolean };
+export type Source = { system: string; label: string; ref: string };
+export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[]; sources?: Source[] };
 
 /** Governance-module: hoe een klant processen en kennis vastlegt (bibliotheek nu; ISO, SQEME later). */
 export interface GovernanceModule {
@@ -17,6 +18,9 @@ export interface GovernanceModule {
   /** Nieuwe versie als concept of voorstel (nooit gepubliceerd). Null als de gebruiker niet mag bijdragen (wordt 404). */
   addVersion(tx: Tx, id: string, content: Record<string, unknown>, status: "draft" | "proposed", note?: string | null):
     Promise<{ version: number; status: string } | null>;
+  /** Organisatiebrede kennis (HR, legal, compliance, brand) die voor elk proces geldt: goedgekeurde pagina's
+   *  die de gebruiker mag lezen, met externe bronnen. Basiscontext voor AI, gaat vóór afdelingskennis. */
+  guardrails(tx: Tx, limit: number): Promise<Page[]>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;

@@ -1,0 +1,24 @@
+// Bronadapters: een knoop verwijst naar kennis in een ander systeem (PIM, DAM, brandbank, HR, legal) zonder
+// de inhoud op te slaan. Elke adapter hoort bij een connectormodule in app.modules die team NordStyr per
+// tenant aan- of uitzet. Nu alleen 'link' (verwijzing); systeemkoppelingen met live ophalen volgen in fase 2.
+export interface SourceAdapter {
+  /** Waarde in gov_library.node_sources.adapter. */
+  code: string;
+  /** Connectormodule die aan moet staan. */
+  module: string;
+  /** Controleert en normaliseert de verwijzing; null = ongeldig. */
+  normalize(ref: string): string | null;
+}
+
+const link: SourceAdapter = {
+  code: "link",
+  module: "src_link",
+  normalize(ref) {
+    try {
+      const u = new URL(ref.trim());
+      return u.protocol === "https:" ? u.toString() : null;
+    } catch { return null; }
+  },
+};
+
+export const SOURCE_ADAPTERS: Record<string, SourceAdapter> = { link };

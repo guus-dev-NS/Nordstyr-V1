@@ -12,6 +12,7 @@ import { withContext } from "./db.js";
 import { activeModules, governanceFor } from "./modules/registry.js";
 
 const MAX_RESULTS = 10;
+const MAX_GUARDRAILS = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const notFound = { ...text({ error: "not_found" }), isError: true };
@@ -31,6 +32,13 @@ function buildServer(id: Identity) {
     });
     return page ? text(page) : notFound;
   });
+
+  server.registerTool("get_guardrails", {
+    description: "Geeft de organisatiebrede kennis die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
+      "goedgekeurde pagina's en verwijzingen naar externe bronnen (PIM, DAM, brandbank). Haal dit eerst op als basiscontext; " +
+      "het gaat vóór afdelingskennis.",
+    inputSchema: {},
+  }, async () => text(await run(async (tx) => (await governanceFor(tx))?.guardrails(tx, MAX_GUARDRAILS) ?? [])));
 
   server.registerTool("search_library", {
     description: `Zoekt in goedgekeurde pagina's. Geeft maximaal ${MAX_RESULTS} titels met id, geen volledige inhoud.`,

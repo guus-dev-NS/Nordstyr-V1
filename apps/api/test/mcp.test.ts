@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setModule, setup, teardown, token } from "./fixture.js";
 
 const { mcp } = await import("../src/mcp.js");
+const { sql } = await import("../src/db.js");
 
 let ids: Record<string, string> = {};
 beforeAll(async () => { ids = await setup(); });
@@ -34,7 +35,7 @@ describe("MCP", () => {
 
   it("biedt lezende tools plus voorstellen (nooit publiceren)", async () => {
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
-    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_page", "list_library", "propose_change", "search_library"]);
+    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_guardrails", "get_page", "list_library", "propose_change", "search_library"]);
   });
 
   it("list_library toont zichtbare structuur, onzichtbaar niet", async () => {
@@ -64,6 +65,23 @@ describe("MCP", () => {
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
     expect((await call(c, "search_library", { query: "welkom" })).data.map((r: { title: string }) => r.title)).toEqual(["Handboek"]);
     expect((await call(c, "search_library", { query: "Directie" })).data).toEqual([]);
+  });
+
+  it("get_guardrails: organisatiebrede kennis met bronnen voor elke lezer, niet voor andere tenant", async () => {
+    const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 1`;
+    const [{ ow }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, org_wide)
+      values (${ids.t}, ${kast}, 'Merk en tone of voice', ${ids.admin}, true) returning id as ow`;
+    await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+      values (${ids.t}, ${ow}, 1, 'published', ${sql.json({ format: "markdown", text: "Altijd je, nooit u." })}, ${ids.admin})`;
+    await sql`insert into gov_library.node_sources (tenant_id, node_id, adapter, system, label, ref, created_by)
+      values (${ids.t}, ${ow}, 'link', 'Brandbank', 'Logo-richtlijnen', 'https://example.test/logo', ${ids.admin})`;
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    const g = (await call(c, "get_guardrails", {})).data as { title: string; sources: { system: string }[] }[];
+    expect(g.map((p) => p.title)).toEqual(["Merk en tone of voice"]);
+    expect(g[0].sources[0].system).toBe("Brandbank");
+    expect((await call(c, "list_library", {})).data[0]).toMatchObject({ title: "Merk en tone of voice", org_wide: true });
+    const o = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
+    expect((await call(o, "get_guardrails", {})).data).toEqual([]);
   });
 
   it("gebruiker van andere tenant ziet niets", async () => {
