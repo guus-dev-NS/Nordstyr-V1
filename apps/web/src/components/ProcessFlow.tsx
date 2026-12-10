@@ -11,7 +11,8 @@ const BADGE = { ready: ["sb-ready", "✓"], waiting: ["sb-wait", "…"], gap: ["
 const STATE = { ready: "klaar voor AI", waiting: "wacht op goedkeuring", gap: "nog niet beschreven" } as const;
 type PNode = Placed["nodes"][number];
 
-export default function ProcessFlow({ items, title, noun }: { items: FlowItem[]; title: string; noun: "taak" | "stap" }) {
+/** preview: schema van een importvoorstel; de onderdelen bestaan nog niet, dus geen links. */
+export default function ProcessFlow({ items, title, noun, preview = false }: { items: FlowItem[]; title: string; noun: "taak" | "stap"; preview?: boolean }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function ProcessFlow({ items, title, noun }: { items: FlowItem[];
               <path className={`edge${e.dashed ? " edge-dep" : ""}`} d={`M${e.points.map((p) => p.join(" ")).join("L")}`} markerEnd="url(#pflow-arr)" />
               {e.label && e.lx !== undefined && <text className="el" x={e.lx} y={e.ly}>{e.label}</text>}
             </g>))}
-          {placed.nodes.map((n) => n.ref
+          {placed.nodes.map((n) => n.ref && !preview
             ? <a key={n.id} href={href(n)} aria-label={name(n)} data-node={n.id}
                 onClick={n.readiness === "waiting" ? (ev) => { ev.preventDefault(); void openWaiting(n.ref!); } : undefined}>{shape(n)}</a>
             : <g key={n.id} aria-hidden="true">{shape(n)}</g>)}

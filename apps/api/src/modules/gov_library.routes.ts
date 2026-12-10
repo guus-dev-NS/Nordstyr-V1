@@ -446,7 +446,8 @@ library.get("/import-options", async (c) => {
 
 // Pagina's waarop deze gebruiker mag bijdragen (doel voor import), alfabetisch.
 library.get("/contributable-nodes", async (c) => reply(c, await run(c, (tx) =>
-  tx`select n.id, n.title from gov_library.nodes n where gov_library.can(n.id, 'contribute') order by n.title`)));
+  tx`select n.id, n.title, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    where gov_library.can(n.id, 'contribute') order by n.title`)));
 
 // Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
 library.post("/nodes/:id/versions/:v/publish", async (c) => {
