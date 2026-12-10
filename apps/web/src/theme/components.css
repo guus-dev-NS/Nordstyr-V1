@@ -176,3 +176,23 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .tile .list { align-self: stretch; }
 .tile .btn { margin-top: auto; }
 .tile-n { font-size: 40px; line-height: 1; font-weight: 600; }
+
+/* Procesvolgorde: lijst met slepen, pijltjes en opties */
+.flow { list-style: none; margin: 0; padding: 0; }
+.flow-item { padding: var(--ns-space-8) 0; border-bottom: var(--ns-hair); }
+.flow-item:last-child { border-bottom: 0; }
+.flow-item.dec { background: var(--ns-mist); border-radius: var(--ns-r-ctl); padding-inline: var(--ns-space-8); }
+.flow-item.side { margin-left: var(--ns-space-24); }
+.flow-main { display: flex; align-items: center; gap: var(--ns-space-8); flex-wrap: wrap; }
+.flow-grip { color: var(--ns-slate-3); cursor: grab; }
+.flow-no { color: var(--ns-muted); font-variant-numeric: tabular-nums; min-width: 1.5em; }
+.flow-title { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.flow-actions { margin-left: auto; }
+.flow-sub { display: flex; flex-wrap: wrap; gap: var(--ns-space-4) var(--ns-space-16); font-size: 13px; margin: var(--ns-space-4) 0 0 calc(1.5em + var(--ns-space-8)); }
+.flow-opts { margin: var(--ns-space-8) 0 var(--ns-space-8) calc(1.5em + var(--ns-space-8)); padding: var(--ns-space-12); border: var(--ns-hair); border-radius: var(--ns-r-ctl); background: var(--ns-surface); }
+.check { display: inline-flex; align-items: center; gap: var(--ns-space-8); }
+.picker { border: var(--ns-hair); border-radius: var(--ns-r-ctl); padding: var(--ns-space-8); }
+.toast { position: fixed; left: 50%; bottom: var(--ns-space-24); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: var(--ns-space-12);
+  padding: var(--ns-space-8) var(--ns-space-16); border-radius: var(--ns-r-ctl); background: var(--ns-ink); color: var(--ns-paper); max-width: calc(100vw - var(--ns-space-24)); }
+.toast .btn { color: inherit; border-color: currentColor; }
+@media (max-width: 800px) { .flow-actions { margin-left: 0; } .flow-item.side { margin-left: var(--ns-space-12); } }

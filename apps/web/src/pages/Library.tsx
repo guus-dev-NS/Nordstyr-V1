@@ -4,6 +4,7 @@ import { api, type Item, type LevelType, type MyRight, type Page, type Source, t
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
+import { FlowEditor } from "./FlowEditor";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 
@@ -85,7 +86,7 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
           {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
           {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
-          {list}
+          {p && (p.position === 3 || p.position === 4) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
         </>
       )}
