@@ -69,9 +69,12 @@ function Shell() {
   }
   const [section, a, b] = route;
   const can = me.data?.can;
+  // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
+  const waiting = useApi<unknown[]>("/v1/library/proposals").data?.length ?? 0;
   const link = (href: string, label: string, active: boolean, icon?: ReactNode) =>
     <a className={icon ? "navitem" : "navitem sub"} href={`#/${href}`} aria-current={active ? "page" : undefined}>
-      {icon ? <span className="l">{icon}{label}</span> : label}</a>;
+      {icon ? <span className="l">{icon}{label}</span> : label}
+      {href === "proposals" && waiting > 0 && <span className="count" aria-label={`${waiting} wachten op beoordeling`}>{waiting}</span>}</a>;
   const tab = (href: string, label: string, active: boolean) =>
     <a className="tab" href={`#/${href}`} aria-current={active ? "page" : undefined}>{label}</a>;
   const settingsHome = can?.access_manage ? "admin/users" : can?.tenant_settings ? "admin/ai-model" : "admin/audit";
