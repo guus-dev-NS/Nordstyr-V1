@@ -18,7 +18,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | roles | name, is_system (startsjabloon, niet te verwijderen) | access.manage |
 | role_permissions | role × permission × scope (own_department, department_tree, organization) | access.manage |
 | user_roles | user × role × department (null = org) × org_level | access.manage |
-| gov_library.level_types | indeling bibliotheek (Kast, Boek, ...), position | access.manage |
+| gov_library.level_types | vaste ladder, position 1..5: Bibliotheek, Kast, Proces, Taak, Stap; per tenant automatisch (trigger op app.tenants) | alleen naam, access.manage |
 | gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval | own op parent (root: node.own in afdeling) |
 | gov_library.node_versions | version, status (draft/proposed/published/superseded/rejected), content, note (voorsteller), review_note (afwijsreden) | contribute (concept), own (publiceren) |
 | gov_library.version_sources | origineel importbestand bij een versie: file_name, mime, size, sha256, storage_path (`<tenant_id>/...` in privé bucket `imports`, EU); onveranderlijk; lezen = eigenaar of uploader | contribute (als zichzelf) |
@@ -37,6 +37,9 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 - `gov_library.recompute_access(tenant)` draait via statement-triggers bij elke wijziging in knopen, grants, rollen, afdelingen, niveaus, groepen, gebruikers.
 
 - `app.resolve_login(auth_user)` + `app.custom_access_token_hook(event)`: tenant via IdP-claim, koppelt bestaande gebruiker (external_id of e-mail binnen die tenant) of maakt hem JIT aan zonder rol; inactief = 403.
+
+## Ladder bibliotheek (10 dec 2026)
+Bovenaan alleen Bibliotheek (organisatie: strategie, missie, visie, bestuursbesluiten; geen kinderen) of Kast (afdeling). Elk kind precies één laag onder zijn ouder: Kast > Proces > Taak > Stap. Trigger `gov_library.ladder_check` (melding met hint 'user'). Organisatiebrede kasten (`org_wide`) zijn vrijgesteld tot ze naar referentiedata verhuizen. API: `POST /v1/library/nodes` zonder `level_type_id` kiest de volgende laag (bovenaan: Kast). `get` geeft `level` en `trail` (kruimelpad: id, titel, laag).
 
 ## Zichtregels bibliotheek
 Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau gelijk of hoger) ∪ (grant op knoop/voorouder ∩ rolrecht ergens) ∪ eigenaar van knoop/voorouder. `inherit=false` stopt grants en eigenaarschap van boven; `visible_upward=false` laat alleen het eigen niveau toe. Scope department_tree geeft ook leesrecht op content van bovenliggende afdelingen (besluit 3 dec). Afdeling en niveau erven van boven als ze leeg zijn. Lezers zien alleen published versies.

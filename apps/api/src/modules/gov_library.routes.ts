@@ -38,32 +38,21 @@ library.use("*", async (c, next) => {
 });
 
 // ---------------------------------------------------------------------------
-// Indeling (Kast, Boek, Hoofdstuk, ...): iedereen leest, access.manage beheert
+// Ladder (besluit 10 dec 2026): Bibliotheek > Kast > Proces > Taak > Stap. Vaste volgorde en diepte;
+// iedereen leest, access.manage wijzigt alleen de namen. De database dwingt de ladder af.
 // ---------------------------------------------------------------------------
-const LevelType = z.object({ name: z.string().trim().min(1).max(100), position: z.int().min(1).max(20) });
+const LevelName = z.object({ name: z.string().trim().min(1).max(100) });
 
 library.get("/level-types", async (c) => reply(c, await run(c, (tx) =>
-  tx`select id, name, position, is_fixed from gov_library.level_types order by position`)));
+  tx`select id, name, position from gov_library.level_types order by position`)));
 // Afdelingen waarin deze gebruiker een kast (bovenste laag) mag aanmaken: node.own in die afdeling.
 library.get("/owned-departments", async (c) => reply(c, await run(c, (tx) =>
   tx`select id, name from app.departments where app.has_permission('node.own', id) order by name`)));
-library.post("/level-types", async (c) => {
-  const b = await body(c, LevelType);
-  if (!b.success) return c.json({ error: "invalid" }, 400);
-  return reply(c, await run(c, async (tx) => (await tx`insert into gov_library.level_types (tenant_id, name, position)
-    values (app.current_tenant(), ${b.data.name}, ${b.data.position}) returning id, name, position`)[0]), 201);
-});
 library.patch("/level-types/:id", async (c) => {
-  const b = await body(c, LevelType.partial());
+  const b = await body(c, LevelName);
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
-  return reply(c, await run(c, async (tx) => (await tx`update gov_library.level_types set
-    name = coalesce(${b.data.name ?? null}, name), position = coalesce(${b.data.position ?? null}::int, position)
+  return reply(c, await run(c, async (tx) => (await tx`update gov_library.level_types set name = ${b.data.name}
     where id = ${c.req.param("id")} returning id, name, position`)[0]));
-});
-library.delete("/level-types/:id", async (c) => {
-  if (!ids(c, "id")) return c.json(notFound, 404);
-  const r = await run(c, (tx) => tx`delete from gov_library.level_types where id = ${c.req.param("id")} returning id`);
-  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
 });
 
 // ---------------------------------------------------------------------------
@@ -71,7 +60,7 @@ library.delete("/level-types/:id", async (c) => {
 // ---------------------------------------------------------------------------
 const Node = z.object({
   parent_id: uuid.nullable().optional(),
-  level_type_id: uuid,
+  level_type_id: uuid.optional(),   // leeg = volgende laag onder parent_id, of Kast bovenaan
   title: z.string().trim().min(1).max(300),
   department_id: uuid.nullable().optional(),
   org_level_id: uuid.nullable().optional(),
@@ -90,7 +79,11 @@ library.post("/nodes", async (c) => {
   return reply(c, await run(c, async (tx) => (await tx`
     insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
                                    inherit, visible_upward, review_interval, org_wide)
-    values (app.current_tenant(), ${d.parent_id ?? null}, ${d.level_type_id}, ${d.title}, app.current_user_id(),
+    values (app.current_tenant(), ${d.parent_id ?? null},
+            coalesce(${d.level_type_id ?? null}::uuid, (select id from gov_library.level_types where position = coalesce(
+              (select l.position + 1 from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+                where n.id = ${d.parent_id ?? null}::uuid), 2))),
+            ${d.title}, app.current_user_id(),
             ${d.department_id ?? null}, ${d.org_level_id ?? null}, ${d.inherit ?? true}, ${d.visible_upward ?? true},
             ${d.review_days ?? null}::int * interval '1 day', ${d.org_wide ?? false})
     returning ${nodeCols(tx)}`)[0]), 201);

@@ -5,10 +5,13 @@ export const govLibrary: GovernanceModule = {
   code: "gov_library",
 
   // Organisatiebrede kasten eerst: die gelden voor iedereen.
+  // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant).
   list: (tx, parent) => (parent
-    ? tx`select id, title from gov_library.nodes where parent_id = ${parent} order by title`
-    : tx`select id, title, org_wide from gov_library.nodes n where parent_id is null
-           or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id) order by org_wide desc, title`) as never,
+    ? tx`select n.id, n.title, l.name as level from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+           where n.parent_id = ${parent} order by n.title`
+    : tx`select n.id, n.title, l.name as level, n.org_wide from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+           where n.parent_id is null or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id)
+           order by n.org_wide desc, l.position, n.title`) as never,
 
   async get(tx, id) {
     // Pagina-type is het contract; de rij levert precies die kolommen.
@@ -19,17 +22,19 @@ export const govLibrary: GovernanceModule = {
       left join app.users u on u.id = n.owner_user_id
       where n.id = ${id}`;
     if (!p) return null;
-    const path = await tx`
+    // Pad tot zover de gebruiker het mag zien (RLS stopt de klim bij een onzichtbare ouder).
+    const trail = await tx`
       with recursive up as (
-        select id, parent_id, title, 0 as d from gov_library.nodes where id = ${id}
-        union all select n.id, n.parent_id, n.title, up.d + 1 from gov_library.nodes n join up on n.id = up.parent_id)
-      select title from up order by d desc`;
+        select id, parent_id, title, level_type_id, 0 as d from gov_library.nodes where id = ${id}
+        union all select n.id, n.parent_id, n.title, n.level_type_id, up.d + 1 from gov_library.nodes n join up on n.id = up.parent_id)
+      select up.id, up.title, l.name as level from up join gov_library.level_types l on l.id = up.level_type_id order by up.d desc`;
     const sources = await tx`select system, label, ref from gov_library.node_sources where node_id = ${id} order by created_at`;
     const [{ ow }] = await tx`
       with recursive up as (select id, parent_id, org_wide, inherit from gov_library.nodes where id = ${id}
         union all select n.id, n.parent_id, n.org_wide, n.inherit from gov_library.nodes n join up on n.id = up.parent_id and up.inherit)
       select coalesce(bool_or(org_wide), false) as ow from up`;
-    return { ...(p as object), org_wide: ow, path: path.map((r) => r.title as string), sources } as never;
+    return { ...(p as object), level: trail[trail.length - 1]?.level ?? null, org_wide: ow,
+      path: trail.map((r) => r.title as string), trail, sources } as never;
   },
 
   async addVersion(tx, id, content, status, note) {

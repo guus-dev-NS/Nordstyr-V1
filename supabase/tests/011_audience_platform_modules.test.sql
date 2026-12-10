@@ -17,7 +17,7 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
   select :'t', :'own', id, :'root', :'l1' from app.roles where tenant_id = :'t' and name = 'Eigenaar';
 insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_level_id)
   select :'t', :'rdr', id, :'root', :'l4' from app.roles where tenant_id = :'t' and name = 'Lezer';
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as kast \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
 insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
   values (:'t', :'kast', 'Support', :'own', :'root') returning id as k \gset
 

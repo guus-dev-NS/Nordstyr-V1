@@ -38,8 +38,8 @@ insert into app.user_roles (tenant_id, user_id, role_id, department_id, org_leve
   (:'t', :'nlrep', :'lezer',   :'sales_nl', :'l4'),
   (:'t', :'hmgr', :'eigenaar', :'hr',       :'l2'),
   (:'t', :'hrep', :'lezer',    :'hr',       :'l4');
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as kast \gset
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Boek', 2) returning id as boek \gset
+select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
+select id as boek from gov_library.level_types where tenant_id = :'t' and position = 3 \gset
 select throws_ok(format('insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id) values (%L, %L, %L, %L, %L)',
   :'t', :'kast', 'Admin-kast', :'admin', :'sales'), '42501', null, 'beheerder zonder node.own kan geen kast maken');
 reset role;

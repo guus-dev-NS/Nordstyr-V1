@@ -10,7 +10,7 @@ select id as oth from app.users where tenant_id = :'t2' \gset
 insert into app.users (tenant_id, email) values (:'t', 'a@acme.test') returning id as ua \gset
 insert into app.users (tenant_id, email) values (:'t', 'b@acme.test') returning id as ub \gset
 select id as dept from app.departments where tenant_id = :'t' and parent_id is null \gset
-insert into gov_library.level_types (tenant_id, name, position) values (:'t', 'Kast', 1) returning id as lt \gset
+select id as lt from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
 insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
   values (:'t', :'lt', 'Handboek', :'ub', :'dept') returning id as n \gset
 insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)

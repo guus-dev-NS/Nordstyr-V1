@@ -68,7 +68,7 @@ describe("MCP", () => {
   });
 
   it("get_guardrails: organisatiebrede kennis met bronnen voor elke lezer, niet voor andere tenant", async () => {
-    const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 1`;
+    const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 2`;
     const [{ ow }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, org_wide)
       values (${ids.t}, ${kast}, 'Merk en tone of voice', ${ids.admin}, true) returning id as ow`;
     await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)

@@ -24,16 +24,19 @@ beforeAll(async () => {
   ids.contrib = contrib; ids.root = root;
   for (const [who, t, u] of [["owner", ids.t, ids.owner], ["reader", ids.t, ids.reader], ["contrib", ids.t, contrib],
     ["admin", ids.t, ids.admin], ["other", ids.t2, ids.other]] as const) tk[who] = await token({ tenant_id: t, app_user_id: u });
-  kast = (await sql`select id from gov_library.level_types where tenant_id = ${ids.t} and position = 1`)[0].id;
+  kast = (await sql`select id from gov_library.level_types where tenant_id = ${ids.t} and position = 2`)[0].id;
+  boek = (await sql`select id from gov_library.level_types where tenant_id = ${ids.t} and position = 3`)[0].id;
 });
 afterAll(async () => { await teardown(ids); });
 
 describe("Bibliotheekbeheer", () => {
-  it("indeling: beheerder voegt niveau toe, lezer niet", async () => {
-    const r = await call("POST", "/v1/library/level-types", "admin", { name: "Boek", position: 2 });
-    expect(r.status).toBe(201);
-    boek = (await r.json()).id;
-    expect((await call("POST", "/v1/library/level-types", "reader", { name: "Hack", position: 3 })).status).toBe(404);
+  it("ladder: vijf vaste lagen, beheerder hernoemt, lezer niet, toevoegen kan niet", async () => {
+    const lv = await json("GET", "/v1/library/level-types", "reader") as { name: string }[];
+    expect(lv.map((l) => l.name)).toEqual(["Bibliotheek", "Kast", "Proces", "Taak", "Stap"]);
+    expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Werkproces" })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/level-types/${boek}`, "reader", { name: "Hack" })).status).toBe(404);
+    expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Proces" })).status).toBe(200);
+    expect((await call("POST", "/v1/library/level-types", "admin", { name: "Extra", position: 2 })).status).toBe(404);
   });
 
   it("eigen knopen: eigenaar ziet ze, lezer en andere tenant niet", async () => {
@@ -57,13 +60,28 @@ describe("Bibliotheekbeheer", () => {
   });
 
   it("knoop aanmaken: eigenaar wel (en wordt eigenaar), lezer niet", async () => {
-    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: boek, title: "Onboarding", review_days: 30 });
+    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, title: "Onboarding", review_days: 30 });
     expect(r.status).toBe(201);
     const n = await r.json();
-    expect(n).toMatchObject({ title: "Onboarding", owner_user_id: ids.owner, review_days: 30 });
+    expect(n).toMatchObject({ title: "Onboarding", owner_user_id: ids.owner, review_days: 30, level_type_id: boek });
     page = n.id;
     expect((await call("POST", "/v1/library/nodes", "reader", { parent_id: ids.open, level_type_id: boek, title: "X" })).status).toBe(404);
     expect((await call("POST", "/v1/library/nodes", "contrib", { level_type_id: kast, title: "Eigen kast" })).status).toBe(404);
+  });
+
+  it("ladder: een kast bevat alleen processen; melding in gewone taal; pad met lagen", async () => {
+    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: kast, title: "Kast in kast" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).message).toBe("Onder een kast hoort een proces.");
+    const taak = await json("POST", "/v1/library/nodes", "owner", { parent_id: page, title: "Welkomstmail" }) as { id: string };
+    await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+      values (${ids.t}, ${taak.id}, 1, 'published', ${sql.json({ text: "x" })}, ${ids.owner})`;
+    const p = await json("GET", `/v1/nodes/${taak.id}`, "owner") as { level: string; trail: { id: string; title: string; level: string }[] };
+    expect(p.level).toBe("Taak");
+    expect(p.trail.map((c) => `${c.level}: ${c.title}`)).toEqual(["Kast: Handboek", "Proces: Onboarding", "Taak: Welkomstmail"]);
+    const kids = await json("GET", `/v1/nodes?parent=${page}`, "owner") as { level: string }[];
+    expect(kids[0].level).toBe("Taak");
+    await sql`delete from gov_library.nodes where id = ${taak.id}`;
   });
 
   it("versies: bijdrager stelt voor, lezer ziet niets tot de eigenaar publiceert", async () => {
@@ -136,7 +154,7 @@ describe("Bibliotheekbeheer", () => {
   });
 
   it("verplaatsen naar de bovenste laag vereist node.own; andere tenant en module uit = 404", async () => {
-    expect((await call("PATCH", `/v1/library/nodes/${page}`, "owner", { parent_id: null, department_id: ids.root })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/nodes/${page}`, "owner", { parent_id: null, level_type_id: kast, department_id: ids.root })).status).toBe(200);
     expect((await call("PATCH", `/v1/library/nodes/${page}`, "other", { title: "Gekaapt" })).status).toBe(404);
     expect((await call("GET", `/v1/library/nodes/${page}/versions`, "other")).status).toBe(404);
     await setModule(ids.t, "gov_library", false);
