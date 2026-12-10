@@ -32,7 +32,10 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 .content { min-width: 0; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: var(--ns-space-16); height: 60px; padding: 0 var(--ns-space-48);
   border-bottom: var(--ns-hair); position: sticky; top: 0; background: var(--ns-paper); z-index: 2; }
-.crumbs > span + span::before { content: "/"; margin-right: var(--ns-space-8); color: var(--ns-slate-3); }
+.crumbs > span + span::before, .crumbs > a + span::before { content: "/"; margin-right: var(--ns-space-8); color: var(--ns-slate-3); }
+.crumbs a { color: inherit; }
+.crumbs a:hover { color: var(--ns-ink); }
+.crumb-level { color: var(--ns-slate-3); text-transform: uppercase; font-size: 10px; letter-spacing: .04em; }
 .crumbs .cur { color: var(--ns-ink); }
 .tools { display: flex; align-items: center; gap: var(--ns-space-12); }
 .bell { position: relative; }
@@ -124,10 +127,10 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
   .burger { display: inline-flex; padding: 0 var(--ns-space-8); flex-shrink: 0; }
   .navitem, .navitem.sub { height: 44px; }
   .top { padding: 0 var(--ns-space-12); gap: var(--ns-space-8); }
-  .crumbs { flex: 1; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
-  .crumbs > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .crumbs > span:not(.cur):not(:only-child) { display: none; }
-  .crumbs > span.cur::before { display: none; }
+  .top .crumbs { flex: 1; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+  .top .crumbs > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .crumbs > span:not(.cur):not(:only-child) { display: none; }
+  .top .crumbs > span.cur::before { display: none; }
   .tools { gap: var(--ns-space-8); flex-shrink: 0; }
   .menu > summary { max-width: 110px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 32px; }
   .menu-pop { max-width: calc(100vw - var(--ns-space-24)); }
