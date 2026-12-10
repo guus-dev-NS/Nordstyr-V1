@@ -16,8 +16,8 @@ const subjectLabel: Record<Subject, string> = { user: "Persoon", group: "Groep",
 const permLabel: Record<Perm, string> = { read: "Lezen", contribute: "Voorstellen doen", own: "Beheren" };
 const listOf = (d: Directory, t: Subject) => ({ user: d.users, group: d.groups, role: d.roles, department: d.departments })[t];
 
-export function Visibility({ id, onSaved }: { id: string; onSaved: () => void }) {
-  const [open, setOpen] = useState(false);
+export function Visibility({ id, inline, onSaved }: { id: string; inline?: boolean; onSaved: () => void }) {
+  const [open, setOpen] = useState(!!inline);
   const node = useApi<NodeCfg>(open ? `/v1/library/nodes/${id}` : null);
   const grants = useApi<Grant[]>(open ? `/v1/library/nodes/${id}/grants` : null);
   const audience = useApi<{ user_id: string; name: string; permission: Perm }[]>(open ? `/v1/library/nodes/${id}/audience` : null);
@@ -40,7 +40,7 @@ export function Visibility({ id, onSaved }: { id: string; onSaved: () => void })
   });
   const aud = audience.data ?? [];
   return (
-    <Card title="Zichtbaarheid" actions={<button className="btn btn-sm btn-quiet" onClick={() => setOpen(false)}>Sluiten</button>}>
+    <Card title="Zichtbaarheid" actions={inline ? undefined : <button className="btn btn-sm btn-quiet" onClick={() => setOpen(false)}>Sluiten</button>}>
       <ErrorNote error={error ?? node.error ?? grants.error ?? dir.error} />
       {n && d && (
         <div className="stack">

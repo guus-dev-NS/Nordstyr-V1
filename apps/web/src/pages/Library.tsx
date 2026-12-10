@@ -1,5 +1,5 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type Item, type Me, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
@@ -11,32 +11,38 @@ import { useApi } from "../useApi";
 export function Library({ id }: { id?: string }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
   const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/library/review-due");
+  const list = (
+    <Card title={id ? "Onderliggend" : "Kasten"}>
+      <ErrorNote error={children.error} />
+      {children.data?.length === 0 && <p className="muted">Nog niets zichtbaar.</p>}
+      <div className="list">{children.data?.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
+        <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span><span className="muted">›</span></a>)}</div>
+    </Card>);
   return (
     <>
-      {id ? <PageView id={id} onChange={children.reload} /> : <div className="head"><h1>Bibliotheek</h1></div>}
+      {id ? <PageView id={id} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
       {!id && !!due.data?.length && (
         <Card title="Review nodig">
           <div className="list">{due.data.map((d) => (
             <a key={d.id} href={`#/library/${d.id}`}><span>{d.title}</span><span className="tag tag-revise">verlopen</span></a>))}</div>
         </Card>
       )}
-      <Card title={id ? "Onderliggend" : "Kasten"}>
-        <ErrorNote error={children.error} />
-        {children.data?.length === 0 && <p className="muted">Nog niets zichtbaar.</p>}
-        <div className="list">{children.data?.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
-          <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span><span className="muted">›</span></a>)}</div>
-      </Card>
+      {!id && list}
       {!id && <NewNode parent={null} onDone={children.reload} />}
     </>
   );
 }
 
-function PageView({ id, onChange }: { id: string; onChange: () => void }) {
+type Tab = "inhoud" | "versies" | "bronnen" | "zichtbaarheid" | "instellingen";
+function PageView({ id, onChange, list }: { id: string; onChange: () => void; list: ReactNode }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
   const [tick, setTick] = useState(0);
+  const [tab, setTab] = useState<Tab>("inhoud");
   const p = page.data;
+  const own = !!me.data?.own;
   const reload = () => { page.reload(); setTick((t) => t + 1); };
+  const tabs: [Tab, string][] = [["inhoud", "Inhoud"], ["versies", "Versies"], ["bronnen", "Bronnen"], ["zichtbaarheid", "Zichtbaarheid"], ["instellingen", "Instellingen"]];
   return (
     <>
       <ErrorNote error={page.error} />
@@ -51,15 +57,24 @@ function PageView({ id, onChange }: { id: string; onChange: () => void }) {
               {p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
-          {p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>}
-          <Sources id={id} sources={p.sources ?? []} own={!!me.data?.own} onChange={reload} />
+          {/* Eigenaren beheren in tabbladen; wie alleen leest of bijdraagt ziet alleen de inhoud. */}
+          {own && <nav className="tabs" aria-label="Pagina">{tabs.map(([k, label]) =>
+            <button key={k} className="tab" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{label}</button>)}</nav>}
         </>
       )}
-      {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
-      {me.data?.own && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
-      {me.data?.own && <NewNode parent={id} onDone={onChange} />}
-      {me.data?.own && p && <NodeSettings id={id} onSaved={reload} />}
-      {me.data?.own && p && <Visibility id={id} onSaved={reload} />}
+      {(!own || tab === "inhoud") && (
+        <>
+          {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
+          {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
+          {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
+          {list}
+          {own && <NewNode parent={id} onDone={onChange} />}
+        </>
+      )}
+      {own && p && tab === "versies" && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
+      {own && p && tab === "bronnen" && <Sources id={id} sources={p.sources ?? []} own onChange={reload} />}
+      {own && p && tab === "zichtbaarheid" && <Visibility id={id} inline onSaved={reload} />}
+      {own && p && tab === "instellingen" && <NodeSettings id={id} inline onSaved={reload} />}
     </>
   );
 }
@@ -106,8 +121,8 @@ type Node = { id: string; title: string; parent_id: string | null; level_type_id
 type Owned = { id: string; title: string; parent_id: string | null };
 
 // Eigenaar: hernoemen, soort wijzigen, verplaatsen en verwijderen.
-function NodeSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
-  const [open, setOpen] = useState(false);
+function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; onSaved: () => void }) {
+  const [open, setOpen] = useState(!!inline);
   const node = useApi<Node>(open ? `/v1/library/nodes/${id}` : null);
   const owned = useApi<Owned[]>(open ? "/v1/library/owned-nodes" : null);
   const types = useApi<{ id: string; name: string }[]>(open ? "/v1/library/level-types" : null);
@@ -128,7 +143,7 @@ function NodeSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
     try {
       await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { title: f.title, level_type_id: f.type,
         ...((f.parent || null) !== n.parent_id ? { parent_id: f.parent || null } : {}) } });
-      setForm(null); setOpen(false); onSaved();
+      setForm(null); if (!inline) setOpen(false); onSaved();
     } catch (e) { setError(e as Error); }
   };
   const remove = async () => {
@@ -148,7 +163,7 @@ function NodeSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
             {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
           <div className="row">
             <button className="btn btn-primary" disabled={!f.title.trim()} onClick={save}>Opslaan</button>
-            <button className="btn btn-quiet" onClick={() => { setForm(null); setOpen(false); }}>Annuleren</button>
+            <button className="btn btn-quiet" onClick={() => { setForm(null); if (!inline) setOpen(false); }}>Annuleren</button>
             <span className="spacer" />
             {sure ? <><span className="muted">Ook alles hieronder wordt verwijderd.</span>
               <button className="btn btn-sm btn-primary" onClick={remove}>Definitief verwijderen</button>
