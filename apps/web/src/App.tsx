@@ -5,6 +5,7 @@ import { ApiError, type Me } from "./api";
 import { onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { ErrorNote } from "./components/ui";
 import { AiModel } from "./pages/AiModel";
+import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
@@ -71,8 +72,8 @@ function Shell() {
         <div className="navgrp">Deliver</div>
         <div className="navlist">{link("connect", "AI koppelen", section === "connect")}</div>
         <div className="navfoot">
-          {(can?.access_manage || can?.tenant_settings) &&
-            <div className="navlist">{link(can.access_manage ? "admin/users" : "admin/ai-model", "Instellingen", section === "admin")}</div>}
+          {(can?.access_manage || can?.tenant_settings || can?.audit_read) &&
+            <div className="navlist">{link(can.access_manage ? "admin/users" : can.tenant_settings ? "admin/ai-model" : "admin/audit", "Instellingen", section === "admin")}</div>}
           <span>{me.data?.display_name ?? me.data?.email}</span>
           <div className="row">
             <button className="btn btn-sm btn-quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Licht" : "Donker"}</button>
@@ -91,11 +92,13 @@ function Shell() {
             {tab("admin/roles", "Rollen en rechten", a === "roles")}
             {tab("admin/structure", "Organisatie", a === "structure")}</>}
           {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
+          {can?.audit_read && tab("admin/audit", "Audit trail", a === "audit")}
         </nav>}
         {section === "admin" && a === "users" && <Users id={b} />}
         {section === "admin" && a === "roles" && <Roles />}
         {section === "admin" && a === "structure" && <Structure />}
         {section === "admin" && a === "ai-model" && <AiModel />}
+        {section === "admin" && a === "audit" && <Audit />}
       </main>
     </div>
   );
