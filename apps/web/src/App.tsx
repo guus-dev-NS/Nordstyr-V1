@@ -12,6 +12,7 @@ import { Consent } from "./pages/Consent";
 import { Library } from "./pages/Library";
 import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
+import { Trust } from "./pages/Trust";
 import { Roles } from "./pages/Roles";
 import { Structure } from "./pages/Structure";
 import { Users } from "./pages/Users";
@@ -21,6 +22,8 @@ import { useApi } from "./useApi";
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => onSession(setSession), []);
+  // Trust center is openbaar: geen login nodig.
+  if (window.location.pathname === "/trust") return <Trust />;
   if (session === undefined) return null;
   if (!session) return <Login />;
   // Toestemming voor een AI-toepassing (OAuth via Supabase Auth): eigen pad, buiten de hash-router.
@@ -38,6 +41,7 @@ function Login() {
         {supabase
           ? <button className="btn btn-primary" onClick={() => signInWithMicrosoft()}>Inloggen met Microsoft</button>
           : <div className="notice notice-error">Configuratie ontbreekt: zet VITE_SUPABASE_URL en VITE_SUPABASE_PUBLISHABLE_KEY.</div>}
+        <a className="muted" href="/trust">Trust center</a>
       </div>
     </main>
   );
