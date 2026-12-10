@@ -124,7 +124,8 @@ library.delete("/nodes/:id", async (c) => {
 
 // Knopen waarvan deze gebruiker eigenaar is (doelen bij verplaatsen; de interface bouwt het pad uit parent_id).
 library.get("/owned-nodes", async (c) => reply(c, await run(c, (tx) =>
-  tx`select id, title, parent_id from gov_library.nodes where gov_library.can(id, 'own') order by title`)));
+  tx`select n.id, n.title, n.parent_id, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    where gov_library.can(n.id, 'own') order by n.title`)));
 
 // Eigen recht op een knoop (voor de interface: welke knoppen tonen).
 library.get("/nodes/:id/me", async (c) => {

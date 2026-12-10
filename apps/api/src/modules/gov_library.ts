@@ -7,9 +7,9 @@ export const govLibrary: GovernanceModule = {
   // Organisatiebrede kasten eerst: die gelden voor iedereen.
   // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant).
   list: (tx, parent) => (parent
-    ? tx`select n.id, n.title, l.name as level from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    ? tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
            where n.parent_id = ${parent} order by n.title`
-    : tx`select n.id, n.title, l.name as level, n.org_wide from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    : tx`select n.id, n.title, l.name as level, l.position, n.org_wide from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
            where n.parent_id is null or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id)
            order by n.org_wide desc, l.position, n.title`) as never,
 
@@ -27,13 +27,13 @@ export const govLibrary: GovernanceModule = {
       with recursive up as (
         select id, parent_id, title, level_type_id, 0 as d from gov_library.nodes where id = ${id}
         union all select n.id, n.parent_id, n.title, n.level_type_id, up.d + 1 from gov_library.nodes n join up on n.id = up.parent_id)
-      select up.id, up.title, l.name as level from up join gov_library.level_types l on l.id = up.level_type_id order by up.d desc`;
+      select up.id, up.title, l.name as level, l.position from up join gov_library.level_types l on l.id = up.level_type_id order by up.d desc`;
     const sources = await tx`select system, label, ref from gov_library.node_sources where node_id = ${id} order by created_at`;
     const [{ ow }] = await tx`
       with recursive up as (select id, parent_id, org_wide, inherit from gov_library.nodes where id = ${id}
         union all select n.id, n.parent_id, n.org_wide, n.inherit from gov_library.nodes n join up on n.id = up.parent_id and up.inherit)
       select coalesce(bool_or(org_wide), false) as ow from up`;
-    return { ...(p as object), level: trail[trail.length - 1]?.level ?? null, org_wide: ow,
+    return { ...(p as object), level: trail[trail.length - 1]?.level ?? null, position: trail[trail.length - 1]?.position ?? null, org_wide: ow,
       path: trail.map((r) => r.title as string), trail, sources } as never;
   },
 
