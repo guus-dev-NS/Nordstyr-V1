@@ -4,7 +4,7 @@ import { api } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
 
-type Provider = { id: string; label: string; default_model: string; models: { id: string; label: string }[]; available: boolean };
+type Provider = { id: string; label: string; default_model: string; models: { id: string; label: string }[]; missing: string[]; available: boolean };
 type State = { current: { provider: string; model: string } | null; active: string | null; providers: Provider[] };
 
 export function AiModel() {
@@ -48,7 +48,7 @@ export function AiModel() {
             : <input className="input" value={model} placeholder={chosen.default_model || "naam van het model of de deployment"}
                 onChange={(e) => setModel(e.target.value)} required={!chosen.default_model} />}
         </Field>}
-        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs: NordStyr beheert de sleutels, je hoeft er zelf geen in te vullen.</p>}
+        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; NordStyr beheert de sleutels als secret van de API. Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</p>}
         <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
       </form>}
     </Card>
