@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 export function useRoute(): string[] {
-  const get = () => (window.location.hash.replace(/^#\/?/, "") || "library").split("/").filter(Boolean);
+  const get = () => (window.location.hash.replace(/^#\/?/, "") || "home").split("/").filter(Boolean);
   const [parts, setParts] = useState(get);
   useEffect(() => {
     const on = () => setParts(get());

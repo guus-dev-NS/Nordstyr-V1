@@ -10,9 +10,9 @@ import { governanceFor } from "./modules/registry.js";
 
 export type Delivered = { id: string; version: number | null };
 
-export async function logDelivery(tx: Tx, id: Identity, tool: string, query: string | null, items: Delivered[]) {
+export async function logDelivery(tx: Tx, id: Identity, tool: string, query: string | null, items: Delivered[], channel: "mcp" | "api" = "mcp") {
   await tx`insert into app.deliveries (tenant_id, user_id, channel, client_id, tool, query, items)
-    values (${id.tenantId}, ${id.userId}, 'mcp', ${id.clientId ?? null}, ${tool}, ${query?.slice(0, 2000) ?? null},
+    values (${id.tenantId}, ${id.userId}, ${channel}, ${id.clientId ?? null}, ${tool}, ${query?.slice(0, 2000) ?? null},
             ${tx.json(items.slice(0, 200) as never)})`;
 }
 

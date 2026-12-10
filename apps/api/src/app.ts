@@ -8,6 +8,8 @@ import { audit } from "./audit.js";
 import { deliveries } from "./deliveries.js";
 import { settings } from "./settings.js";
 import { library } from "./modules/gov_library.routes.js";
+import { buildContext, MAX_CONTEXT_PAGES } from "./context.js";
+import { logDelivery } from "./deliveries.js";
 import { governanceFor } from "./modules/registry.js";
 
 type Env = { Variables: { identity: Identity } };
@@ -73,6 +75,18 @@ app.get("/v1/nodes", async (c) => {
   const parent = c.req.query("parent");
   if (parent && !UUID.test(parent)) return c.json([]);
   return c.json(await run(c, async (tx) => (await governanceFor(tx))?.list(tx, parent) ?? []));
+});
+// "Test de context" op de startpagina: dezelfde samenstelling als get_context, met de rechten van de gebruiker.
+// Wordt gelogd in het leveringslog (kanaal api, dus als "NordStyr-app").
+app.post("/v1/context-test", async (c) => {
+  const q = ((await c.req.json().catch(() => null)) as { question?: unknown } | null)?.question;
+  if (typeof q !== "string" || q.trim().length < 2 || q.length > 2000) return c.json({ error: "invalid" }, 400);
+  const id = c.get("identity");
+  return c.json(await run(c, async (tx) => {
+    const r = await buildContext(tx, q.trim(), MAX_CONTEXT_PAGES);
+    await logDelivery(tx, id, "get_context", q.trim(), [...r.guardrails, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "api");
+    return r;
+  }));
 });
 app.route("/v1/admin", admin);
 app.route("/v1/audit", audit);

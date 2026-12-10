@@ -9,6 +9,7 @@ import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
+import { Home } from "./pages/Home";
 import { Deliveries } from "./pages/Deliveries";
 import { Library } from "./pages/Library";
 import { Platform } from "./pages/Platform";
@@ -82,7 +83,7 @@ function Shell() {
   return (
     <div className="app">
       <nav className="nav" aria-label="Hoofdnavigatie">
-        <a className="brand" href="#/library" aria-label="NordStyr, naar de bibliotheek"><Logo /></a>
+        <a className="brand" href="#/home" aria-label="NordStyr, naar de startpagina"><Logo /></a>
         {/* Hoofdmenu volgt de drie pijlers (besluit Guus 9 dec 2026); beheer zit apart onder Instellingen. */}
         {PILLARS.map(g => (
           <div className="navgroup" key={g.id}>
@@ -114,6 +115,7 @@ function Shell() {
         </header>
         <main className="main">
           <ErrorNote error={me.error} />
+          {section === "home" && <Home />}
           {section === "library" && <Library id={a} />}
           {section === "connect" && <Connect />}
           {section === "deliveries" && <Deliveries />}
@@ -167,6 +169,7 @@ const PILLARS: { id: string; icon: string; items: [string, string][] }[] = [
   { id: "Deliver", icon: ICON.ask, items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
 ];
 function crumbsFor(section: string | undefined): string[] {
+  if (section === "home") return ["Start"];
   if (section === "admin") return ["Instellingen"];
   if (section === "platform") return ["Platform"];
   for (const g of PILLARS) { const it = g.items.find(([h]) => h === section); if (it) return [g.id, it[1]]; }

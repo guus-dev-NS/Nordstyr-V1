@@ -10,26 +10,12 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
+import { buildContext, MAX_CONTEXT_PAGES, MAX_GUARDRAILS, termsOf } from "./context.js";
 import { logDelivery } from "./deliveries.js";
-import type { Page } from "./modules/types.js";
 import { activeModules, governanceFor } from "./modules/registry.js";
 
+export { termsOf };
 const MAX_RESULTS = 10;
-const MAX_GUARDRAILS = 50;
-const MAX_CONTEXT_PAGES = 5;
-const MAX_CONTEXT_CHARS = 40_000;   // totale tekst per get_context: guardrails eerst, dan relevante pagina's
-const STOP = new Set(("de het een en van in op te dat die is voor met zijn er niet aan als bij ook om wat hoe wie waar " +
-  "welke wanneer moet mag kan wij we ik je jij u onze ons mijn the a an and or of to in on for with is are be how what " +
-  "who when where which do does can should our we").split(" "));
-
-/** Zoektermen uit een vraag: woorden van 3+ tekens zonder stopwoorden, maximaal 12. */
-export const termsOf = (q: string) =>
-  [...new Set(q.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].filter((w) => !STOP.has(w)).slice(0, 12);
-
-const textOf = (content: unknown) => {
-  const t = (content as { text?: unknown } | null)?.text;
-  return typeof t === "string" ? t : content == null ? "" : JSON.stringify(content);
-};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const notFound = { ...text({ error: "not_found" }), isError: true };
@@ -70,23 +56,9 @@ function buildServer(id: Identity) {
       "eerste stap; guardrails gaan vóór afdelingskennis. Noem bij je antwoord de titel en versie als bron.",
     inputSchema: { question: z.string().min(2).max(2000), max_pages: z.number().int().min(1).max(MAX_CONTEXT_PAGES).optional() },
   }, async ({ question, max_pages }) => text(await run(async (tx) => {
-    const gov = await governanceFor(tx);
-    if (!gov) return { question, guardrails: [], pages: [] };
-    let budget = MAX_CONTEXT_CHARS;
-    // Inhoud als tekst, binnen het budget; daarbuiten alleen id en titel (ophalen met get_page).
-    const shape = (p: Page) => {
-      const full = textOf(p.content);
-      const body = full.slice(0, Math.max(0, budget));
-      budget -= body.length;
-      return { id: p.id, title: p.title, path: p.path, owner: p.owner ?? null, version: p.version,
-        sources: p.sources ?? [], text: body, ...(body.length < full.length ? { truncated: true } : {}) };
-    };
-    const guardrails = (await gov.guardrails(tx, MAX_GUARDRAILS)).map(shape);
-    const pages = (await gov.relevant(tx, termsOf(question), max_pages ?? MAX_CONTEXT_PAGES, guardrails.map((g) => g.id))).map(shape);
-    await logDelivery(tx, id, "get_context", question, [...guardrails, ...pages].map((p) => ({ id: p.id, version: p.version })));
-    return { question, guardrails, pages,
-      note: pages.length ? "Organisatiebrede guardrails gaan vóór afdelingskennis. Bij 'truncated' de volledige tekst via get_page."
-        : "Geen goedgekeurde pagina's gevonden die bij deze vraag passen (of je mag ze niet lezen). Zeg dat eerlijk; verzin niets." };
+    const r = await buildContext(tx, question, max_pages ?? MAX_CONTEXT_PAGES);
+    await logDelivery(tx, id, "get_context", question, [...r.guardrails, ...r.pages].map((p) => ({ id: p.id, version: p.version })));
+    return r;
   })));
 
   server.registerTool("search_library", {
