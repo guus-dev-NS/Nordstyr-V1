@@ -19,6 +19,7 @@ export function Capture() {
   const options = useApi<Options>("/v1/library/import-options");
   const [node, setNode] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [over, setOver] = useState(false);
   const [structure, setStructure] = useState(true);
   const [split, setSplit] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -60,23 +61,32 @@ export function Capture() {
         <ErrorNote error={targets.error ?? error} />
         {targets.data && targets.data.length === 0
           ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de bibliotheek.</p>
-          : <form className="stack" onSubmit={submit}>
+          : <form className="stack import-form" onSubmit={submit}>
             <Field label="Pagina">
               <select className="input" value={node} onChange={(e) => setNode(e.target.value)} required>
                 <option value="">Kies een pagina</option>
                 {targets.data?.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
             </Field>
-            <Field label="Bestand (Word, PDF, Markdown of tekst)">
-              <input className="input" type="file" accept=".docx,.pdf,.md,.markdown,.txt" required
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            </Field>
+            <div className="field"><span>Bestand</span>
+              <label className="dropzone" data-over={over || undefined} data-filled={file ? "" : undefined}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+                onDrop={(e) => { e.preventDefault(); setOver(false); setFile(e.dataTransfer.files?.[0] ?? null); }}>
+                <input className="visually-hidden" type="file" accept=".docx,.pdf,.md,.markdown,.txt"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                {file
+                  ? <><strong>{file.name}</strong><span className="muted">{Math.max(1, Math.round(file.size / 1024))} KB · klik of sleep om te vervangen</span></>
+                  : <><strong>Sleep een bestand hierheen of klik om te kiezen</strong><span className="muted">Word, PDF, Markdown of tekst</span></>}
+              </label>
+            </div>
+            <div className="stack import-options">
             {canSplit && <label className="row"><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
               <span>Splitsen in {position === 2 ? "proces, taken en stappen" : "taken en stappen"} met volgorde, beslispunten en schema ({model})</span></label>}
             {model && !tree
               ? <label className="row"><input type="checkbox" checked={structure} onChange={(e) => setStructure(e.target.checked)} />
                   <span>Structureren met {model} (doel, stappen, rollen, uitzonderingen, open vragen)</span></label>
               : !model && <p className="muted">Er is geen taalmodel ingesteld: het document wordt alleen omgezet naar tekst.</p>}
+            </div>
             <div className="row"><button className="btn btn-primary" disabled={busy || !node || !file}>{busy ? (tree ? "Bezig met splitsen (kan een minuut duren)..." : "Bezig met importeren...") : "Importeren"}</button></div>
           </form>}
         {done && <div className="notice" role="status">Voorstel aangemaakt op {done.title}{done.detail ? `: ${done.detail}` : ""}.{" "}

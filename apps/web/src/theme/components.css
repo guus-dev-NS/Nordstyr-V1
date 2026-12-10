@@ -156,6 +156,20 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
   .tile-n { font-size: 32px; }
 }
 
+/* Importformulier (Capture): dropzone en opties */
+.import-form { max-width: 640px; gap: var(--ns-space-16); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ns-space-4); min-height: 112px; padding: var(--ns-space-16);
+  text-align: center; border: 1px dashed var(--ns-slate-3); border-radius: var(--ns-r-card); background: var(--ns-surface-solid); cursor: pointer;
+  transition: background var(--ns-fast), border-color var(--ns-fast); }
+.dropzone:hover, .dropzone[data-over] { background: var(--ns-mist); border-color: var(--ns-fjord-600); }
+.dropzone:focus-within { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
+.dropzone[data-filled] { border-style: solid; border-color: var(--ns-fjord-600); }
+.import-options { padding: var(--ns-space-12) var(--ns-space-16); border: var(--ns-hair); border-radius: var(--ns-r-ctl); gap: var(--ns-space-8); }
+.import-options label { align-items: flex-start; flex-wrap: nowrap; }
+.import-options input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
+.import-options p { margin: 0; }
+
 /* Pagina-inhoud (Markdown) en editor */
 .md { white-space: normal; }
 .md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
