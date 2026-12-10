@@ -12,7 +12,7 @@ import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
 import { buildContext, MAX_CONTEXT_PAGES, MAX_GUARDRAILS, termsOf } from "./context.js";
 import { logDelivery } from "./deliveries.js";
-import { activeModules, governanceFor } from "./modules/registry.js";
+import { activeModules, governanceFor, referenceFor } from "./modules/registry.js";
 
 export { termsOf };
 const MAX_RESULTS = 10;
@@ -30,7 +30,8 @@ function buildServer(id: Identity) {
   }, async ({ id: pageId }) => {
     if (!UUID.test(pageId)) return notFound;
     const page = await run(async (tx) => {
-      const p = await (await governanceFor(tx))?.get(tx, pageId);
+      // Bibliotheekpagina of onderwerp uit referentiedata (guardrails); beide alleen gepubliceerd.
+      const p = (await (await governanceFor(tx))?.get(tx, pageId)) ?? (await (await referenceFor(tx))?.get(tx, pageId));
       if (!p || p.version === null) return null;   // alleen goedgekeurde inhoud naar AI
       await logDelivery(tx, id, "get_page", null, [{ id: p.id, version: p.version }]);
       return p;
@@ -39,12 +40,12 @@ function buildServer(id: Identity) {
   });
 
   server.registerTool("get_guardrails", {
-    description: "Geeft de organisatiebrede kennis die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
-      "goedgekeurde pagina's en verwijzingen naar externe bronnen (PIM, DAM, brandbank). Haal dit eerst op als basiscontext; " +
+    description: "Geeft de referentiedata die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
+      "goedgekeurde onderwerpen en verwijzingen naar externe bronnen (PIM, DAM, brandbank). Haal dit eerst op als basiscontext; " +
       "het gaat vóór afdelingskennis.",
     inputSchema: {},
   }, async () => text(await run(async (tx) => {
-    const g = (await (await governanceFor(tx))?.guardrails(tx, MAX_GUARDRAILS)) ?? [];
+    const g = (await (await referenceFor(tx))?.guardrails(tx, MAX_GUARDRAILS)) ?? [];
     if (g.length) await logDelivery(tx, id, "get_guardrails", null, g.map((p) => ({ id: p.id, version: p.version })));
     return g;
   })));

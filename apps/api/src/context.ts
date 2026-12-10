@@ -1,7 +1,7 @@
 // Context voor een vraag: organisatiebrede guardrails eerst, daarna de meest relevante pagina's die de gebruiker
 // mag lezen. Gedeeld door de MCP-tool get_context en de "test de context"-knop op de startpagina.
 import type { Tx } from "./db.js";
-import { governanceFor } from "./modules/registry.js";
+import { governanceFor, referenceFor } from "./modules/registry.js";
 import type { Page } from "./modules/types.js";
 
 export const MAX_CONTEXT_PAGES = 5;
@@ -22,7 +22,7 @@ const textOf = (content: unknown) => {
 
 export async function buildContext(tx: Tx, question: string, maxPages: number) {
   const gov = await governanceFor(tx);
-  if (!gov) return { question, guardrails: [], pages: [] };
+  const ref = await referenceFor(tx);
   let budget = MAX_CONTEXT_CHARS;
   // Inhoud als tekst, binnen het budget; daarbuiten alleen id en titel (ophalen met get_page).
   const shape = (p: Page) => {
@@ -33,8 +33,9 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
       trail: p.trail?.map((c) => `${c.level}: ${c.title}`), owner: p.owner ?? null, version: p.version,
       sources: p.sources ?? [], text: body, ...(body.length < full.length ? { truncated: true } : {}) };
   };
-  const guardrails = (await gov.guardrails(tx, MAX_GUARDRAILS)).map(shape);
-  const pages = (await gov.relevant(tx, termsOf(question), maxPages, guardrails.map((g) => g.id))).map(shape);
+  // Guardrails uit referentiedata (los van de governance-module), daarna relevante bibliotheekpagina's.
+  const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
+  const pages = ((await gov?.relevant(tx, termsOf(question), maxPages, [])) ?? []).map(shape);
   return { question, guardrails, pages,
     note: pages.length ? "Organisatiebrede guardrails gaan vóór afdelingskennis. Bij 'truncated' de volledige tekst via get_page."
       : "Geen goedgekeurde pagina's gevonden die bij deze vraag passen (of je mag ze niet lezen). Zeg dat eerlijk; verzin niets." };

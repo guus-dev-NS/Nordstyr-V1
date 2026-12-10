@@ -6,7 +6,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { Identity } from "./auth.js";
 import { withContext, type Tx } from "./db.js";
-import { governanceFor } from "./modules/registry.js";
+import { governanceFor, referenceFor } from "./modules/registry.js";
 
 export type Delivered = { id: string; version: number | null };
 
@@ -49,7 +49,8 @@ deliveries.get("/", async (c: Context<Env>) => {
       order by d.id desc
       limit ${f.limit}`;
     const ids = [...new Set(rows.flatMap((r) => r.items.map((i) => i.id)))];
-    const titles = (await (await governanceFor(tx))?.titles(tx, ids)) ?? new Map<string, string>();
+    const titles = new Map([...((await (await governanceFor(tx))?.titles(tx, ids)) ?? []),
+      ...((await (await referenceFor(tx))?.titles(tx, ids)) ?? [])]);
     const all = (await tx`select app.has_permission('audit.read') as ok`)[0].ok as boolean;
     return { rows, titles, all };
   });

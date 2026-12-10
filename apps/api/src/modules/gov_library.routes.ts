@@ -67,10 +67,9 @@ const Node = z.object({
   inherit: z.boolean().optional(),
   visible_upward: z.boolean().optional(),
   review_days: z.int().min(1).max(3650).nullable().optional(),
-  org_wide: z.boolean().optional(),   // alleen bovenste laag; aanzetten vereist access.manage (database)
 });
 const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-  inherit, visible_upward, org_wide, extract(day from review_interval)::int as review_days`;
+  inherit, visible_upward, extract(day from review_interval)::int as review_days`;
 
 library.post("/nodes", async (c) => {
   const b = await body(c, Node);
@@ -78,14 +77,14 @@ library.post("/nodes", async (c) => {
   const d = b.data;
   return reply(c, await run(c, async (tx) => (await tx`
     insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-                                   inherit, visible_upward, review_interval, org_wide)
+                                   inherit, visible_upward, review_interval)
     values (app.current_tenant(), ${d.parent_id ?? null},
             coalesce(${d.level_type_id ?? null}::uuid, (select id from gov_library.level_types where position = coalesce(
               (select l.position + 1 from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
                 where n.id = ${d.parent_id ?? null}::uuid), 2))),
             ${d.title}, app.current_user_id(),
             ${d.department_id ?? null}, ${d.org_level_id ?? null}, ${d.inherit ?? true}, ${d.visible_upward ?? true},
-            ${d.review_days ?? null}::int * interval '1 day', ${d.org_wide ?? false})
+            ${d.review_days ?? null}::int * interval '1 day')
     returning ${nodeCols(tx)}`)[0]), 201);
 });
 
@@ -111,7 +110,6 @@ library.patch("/nodes/:id", async (c) => {
       org_level_id = case when ${has("org_level_id")} then ${d.org_level_id ?? null}::uuid else org_level_id end,
       inherit = coalesce(${d.inherit ?? null}::boolean, inherit),
       visible_upward = coalesce(${d.visible_upward ?? null}::boolean, visible_upward),
-      org_wide = coalesce(${d.org_wide ?? null}::boolean, org_wide),
       review_interval = case when ${has("review_days")} then ${d.review_days ?? null}::int * interval '1 day' else review_interval end
     where id = ${c.req.param("id")} returning ${nodeCols(tx)}`)[0]));
 });

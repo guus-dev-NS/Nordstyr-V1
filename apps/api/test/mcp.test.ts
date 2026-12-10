@@ -67,19 +67,22 @@ describe("MCP", () => {
     expect((await call(c, "search_library", { query: "Directie" })).data).toEqual([]);
   });
 
-  it("get_guardrails: organisatiebrede kennis met bronnen voor elke lezer, niet voor andere tenant", async () => {
-    const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 2`;
-    const [{ ow }] = await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, org_wide)
-      values (${ids.t}, ${kast}, 'Merk en tone of voice', ${ids.admin}, true) returning id as ow`;
-    await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+  it("get_guardrails: referentiedata met bronnen voor elke lezer, niet voor andere tenant", async () => {
+    const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
+      values (${ids.t}, 'Merk', 'brand', ${ids.admin}) returning id as cab`;
+    const [{ ow }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title)
+      values (${ids.t}, ${cab}, 'Merk en tone of voice') returning id as ow`;
+    await sql`insert into ref_data.item_versions (tenant_id, item_id, version, status, content, created_by)
       values (${ids.t}, ${ow}, 1, 'published', ${sql.json({ format: "markdown", text: "Altijd je, nooit u." })}, ${ids.admin})`;
-    await sql`insert into gov_library.node_sources (tenant_id, node_id, adapter, system, label, ref, created_by)
+    await sql`insert into ref_data.sources (tenant_id, item_id, adapter, system, label, ref, created_by)
       values (${ids.t}, ${ow}, 'link', 'Brandbank', 'Logo-richtlijnen', 'https://example.test/logo', ${ids.admin})`;
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
     const g = (await call(c, "get_guardrails", {})).data as { title: string; sources: { system: string }[] }[];
     expect(g.map((p) => p.title)).toEqual(["Merk en tone of voice"]);
     expect(g[0].sources[0].system).toBe("Brandbank");
-    expect((await call(c, "list_library", {})).data[0]).toMatchObject({ title: "Merk en tone of voice", org_wide: true });
+    expect(g[0]).toMatchObject({ path: ["Merk", "Merk en tone of voice"], version: 1 });
+    expect((await call(c, "get_page", { id: ow })).data).toMatchObject({ title: "Merk en tone of voice", version: 1 });
+    expect((await call(c, "list_library", {})).data.some((p: { title: string }) => p.title === "Merk en tone of voice")).toBe(false);
     const o = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
     expect((await call(o, "get_guardrails", {})).data).toEqual([]);
   });

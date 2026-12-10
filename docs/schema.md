@@ -24,6 +24,10 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | gov_library.version_sources | origineel importbestand bij een versie: file_name, mime, size, sha256, storage_path (`<tenant_id>/...` in privé bucket `imports`, EU); onveranderlijk; lezen = eigenaar of uploader | contribute (als zichzelf) |
 | gov_library.grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
 | gov_library.effective_access | user × node × permission, vooraf berekend; RLS op content leest alleen dit | alleen `gov_library.recompute_access` |
+| ref_data.cabinets | referentiekast: name, category (hr/legal/compliance/brand/other), owner | access.manage |
+| ref_data.items | onderwerp in kast; owner leeg = kasteigenaar | kasteigenaar of access.manage |
+| ref_data.item_versions | zoals node_versions; gepubliceerd leest iedereen, concept/voorstel alleen maker + eigenaar | iedereen draft/proposed; eigenaar publiceert/wijst af |
+| ref_data.sources | bron in ander systeem (adapter, system, label, ref) | eigenaar onderwerp |
 | audit_log | actor, action, object, before/after; append-only | alleen triggers |
 
 ## Functies
@@ -74,3 +78,7 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 
 ## Meldingen (10 dec 2026)
 - `app.notification_state`: per gebruiker "gezien tot" (eigen rij). De meldingen zelf worden niet opgeslagen maar afgeleid (API `/v1/library/notifications`, laatste 30 dagen): nieuw voorstel en verlopen review voor eigenaren, goedgekeurd/afgewezen voor de voorsteller. Titel alleen als de gebruiker de pagina mag lezen. `node_versions.decided_at` (trigger `set_decided_at`) = moment van publiceren/afwijzen. E-maildigest: nog niet.
+
+## Referentiedata (module ref_data, 10 dec 2026)
+- Vervangt organisatiebrede kasten (`org_wide`, verwijderd uit `gov_library.nodes`). Bedrijfsbrede kennis los van de governance-module; AI krijgt gepubliceerde onderwerpen als guardrails (`get_guardrails`, `get_context`).
+- `ref_data.owns_item(item)`, `ref_data.owns_cabinet(cab)`, `ref_data.next_version(item)`; `on_access_change` doet niets (rechten hangen niet af van rollen).

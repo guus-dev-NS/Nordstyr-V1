@@ -20,7 +20,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - `apps/web`: huisstijl alleen in `src/theme/tokens.css` (test weigert kleuren elders); data alleen via `src/api.ts`; `/trust` openbaar; `#/platform` alleen met claim `platform_admin`. Config `.env.local` (zie `.env.example`).
 
 ## Modulair (modulaire monoliet, geen microservices)
-- Kern = schema `app`. Modules: `governance` (`gov_library`), `identity` (sso_entra/google/saml), `connector`. Kern verwijst nooit naar een module; module met data = eigen schema, FK via `(tenant_id, id)`, levert `<schema>.on_access_change(tenant)`.
+- Kern = schema `app`. Modules: `governance` (`gov_library`), `reference` (`ref_data`, `modules/ref_data*.ts`, /v1/reference), `identity` (sso_entra/google/saml), `connector`. Kern verwijst nooit naar een module; module met data = eigen schema, FK via `(tenant_id, id)`, levert `<schema>.on_access_change(tenant)`.
 - Governance-API via `modules/types.ts` (`GovernanceModule`) + `modules/registry.ts`. Nieuwe module = rij in `app.modules` + adapter + tests.
 - Modules aan/uit, plan/limieten: alleen team NordStyr (`app.platform_*`, rol `nordstyr_platform`). Klanten lezen `app.tenant_modules` niet.
 
@@ -29,7 +29,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - Context per transactie via `app.set_context(tenant, user)`; zonder context nul rijen. Rechten: `app.has_permission(code, department)`; nieuwe code = rij in `app.permissions` + test.
 - Login: `app.custom_access_token_hook` zet tenant_id, app_user_id (en `platform_admin`); tenant via `app.tenant_identity_providers`, nooit via e-maildomein.
 - Onzichtbaar = 404, nooit 403. Beheerder is niet automatisch lezer.
-- Hybride second brain: sla op wat nergens anders thuis is; wat in systemen staat wordt gerefereerd (`gov_library.node_sources`), nooit gekopieerd. Kast `org_wide` (alleen access.manage) = guardrails voor iedereen.
+- Hybride second brain: sla op wat nergens anders thuis is; wat in systemen staat wordt gerefereerd (`node_sources`, `ref_data.sources`; adapter in `sources/registry.ts`, live ophalen = fase 2), nooit gekopieerd. Bedrijfsbrede kennis (HR, legal, compliance, merk) = module `ref_data` (Instellingen > Referentiedata, kast alleen access.manage, eigenaar publiceert, iedereen leest) = guardrails voor AI; niet in de bibliotheekladder.
 - AI-model: klant kiest model, alleen NordStyr-platformsleutels; model krijgt nooit directe DB-toegang, output alleen als voorstel.
 - Buiten scope v1: alternatieve bibliotheekweergaven (bijv. ISO).
 - Isolatie- en rechtentests nooit aanpassen om groen te worden; elke nieuwe tabel/actie breidt ze uit. Geen secrets in de repo.

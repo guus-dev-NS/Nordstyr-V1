@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 export PGOPTIONS="-c client_min_messages=warning"
 
 if [[ "${SKIP_MIGRATE:-0}" != "1" ]]; then
-  psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "drop schema if exists gov_library cascade; drop schema if exists app cascade" >/dev/null
+  psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "drop schema if exists ref_data cascade; drop schema if exists gov_library cascade; drop schema if exists app cascade" >/dev/null
   for f in supabase/migrations/*.sql; do
     psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null
   done
