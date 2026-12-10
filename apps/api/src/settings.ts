@@ -19,7 +19,7 @@ settings.use("*", async (c, next) => {
 
 // Beschikbaar = adapter bestaat en de sleutels staan in de omgeving (getest met een voorbeeldmodel).
 const providers = () => Object.entries(PROVIDERS).map(([id, p]) => ({
-  id, label: p.label, default_model: p.defaultModel, available: p.create(p.defaultModel || "model", process.env, fetch) !== null }));
+  id, label: p.label, default_model: p.defaultModel, models: p.models ?? [], available: p.create(p.defaultModel || "model", process.env, fetch) !== null }));
 
 settings.get("/ai-model", async (c) => {
   const cfg = await run(c, async (tx) => (await tx`select settings->'extraction' as cfg from app.tenants where id = app.current_tenant()`)[0].cfg) as ModelConfig;
