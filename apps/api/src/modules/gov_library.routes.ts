@@ -69,7 +69,7 @@ const Node = z.object({
   review_days: z.int().min(1).max(3650).nullable().optional(),
 });
 const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-  inherit, visible_upward, extract(day from review_interval)::int as review_days`;
+  inherit, visible_upward, extract(day from review_interval)::int as review_days, flow_kind, flow_lane`;
 
 library.post("/nodes", async (c) => {
   const b = await body(c, Node);
@@ -133,6 +133,101 @@ library.get("/nodes/:id/me", async (c) => {
       gov_library.can(${c.req.param("id")}, 'contribute') as contribute, gov_library.can(${c.req.param("id")}, 'own') as own`;
     return r.read || r.contribute || r.own ? r : null;
   }));
+});
+
+// ---------------------------------------------------------------------------
+// Procesvolgorde en beslispunten (besluiten Guus 10 dec 2026). Op een Proces (taken) en een Taak (stappen).
+// Lezen: wie de knoop mag lezen; onzichtbare onderdelen vallen weg en een tak springt eroverheen.
+// Wijzigen: 'own' op de ouder (het Proces voor taken), direct, zonder goedkeuring; audit via triggers.
+// ---------------------------------------------------------------------------
+const FlowKind = z.enum(["task", "decision"]);
+const FlowLane = z.enum(["main", "side"]);
+const BranchKind = z.enum(["next", "node", "end"]);
+const Label = z.string().trim().min(1).max(100);
+
+library.get("/nodes/:id/flow", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const id = c.req.param("id");
+  return reply(c, await run(c, async (tx) => {
+    const [n] = await tx`select n.id, n.title, l.name as level, l.position, gov_library.can(n.id, 'own') as can_edit
+      from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+      where n.id = ${id} and l.position in (3, 4)`;
+    if (!n) return null;
+    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, gov_library.readiness(n.id) as readiness
+      from gov_library.nodes n where n.parent_id = ${id} order by n.sort_key`;
+    const branches = await tx`select b.id, b.decision_id, b.label, b.kind, gov_library.visible_target(b.target_id) as target_id, b.end_label
+      from gov_library.flow_branches b join gov_library.nodes d on d.id = b.decision_id
+      where d.parent_id = ${id} order by b.sort_key`;
+    return { ...n, items: items.map((i) => ({ ...i, branches: i.flow_kind !== "decision" ? [] : branches
+      .filter((b) => b.decision_id === i.id)
+      .map(({ decision_id: _, ...b }) => (b.kind === "node" && !b.target_id ? { ...b, kind: "end", end_label: null } : b)) })) };
+  }));
+});
+
+// Volgorde (after: id van een broer/zus, null = vooraan), soort en baan van één onderdeel.
+library.patch("/nodes/:id/flow", async (c) => {
+  const b = await body(c, z.object({ after: uuid.nullable().optional(), flow_kind: FlowKind.optional(), flow_lane: FlowLane.optional() }));
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  return reply(c, await run(c, async (tx) => {
+    const [{ ok }] = await tx`select gov_library.set_flow(${c.req.param("id")}, ${"after" in d}, ${d.after ?? null}::uuid,
+      ${d.flow_kind ?? null}, ${d.flow_lane ?? null}) as ok`;
+    if (!ok) return null;
+    return (await tx`select n.id, n.flow_kind, n.flow_lane, p.prev as after from gov_library.nodes n
+      left join lateral (select s.id as prev from gov_library.nodes s where s.parent_id is not distinct from n.parent_id
+        and s.sort_key < n.sort_key order by s.sort_key desc limit 1) p on true
+      where n.id = ${c.req.param("id")}`)[0];
+  }));
+});
+
+const Branch = z.object({ label: Label, kind: BranchKind.default("next"), target_id: uuid.nullable().optional(),
+  end_label: Label.nullable().optional() });
+const branchCols = (tx: Tx) => tx`id, label, kind, target_id, end_label`;
+
+library.post("/nodes/:id/branches", async (c) => {
+  const b = await body(c, Branch);
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  return reply(c, await run(c, async (tx) => !(await tx`select gov_library.can_edit_flow(${c.req.param("id")}) as ok`)[0].ok ? null :
+    (await tx`insert into gov_library.flow_branches (tenant_id, decision_id, label, kind, target_id, end_label)
+    values (app.current_tenant(), ${c.req.param("id")}, ${d.label}, ${d.kind}, ${d.kind === "node" ? d.target_id ?? null : null},
+      ${d.kind === "end" ? d.end_label ?? null : null})
+    returning ${branchCols(tx)}`)[0]), 201);
+});
+
+// Wijzigen; after = andere tak van hetzelfde beslispunt (null = eerste) verplaatst de tak.
+library.patch("/nodes/:id/branches/:bid", async (c) => {
+  const b = await body(c, Branch.partial().extend({ after: uuid.nullable().optional() }));
+  if (!ids(c, "id", "bid") || !b.success) return c.json({ error: "invalid" }, 400);
+  const d = b.data;
+  const [id, bid] = [c.req.param("id"), c.req.param("bid")];
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can_edit_flow(${id}) as ok`)[0].ok) return null;
+    let key: string | null = null;
+    if ("after" in d) {
+      await tx`select pg_advisory_xact_lock(hashtext(${"branch:" + id}))`;
+      const lo = d.after ? (await tx`select sort_key from gov_library.flow_branches where id = ${d.after} and decision_id = ${id} and id <> ${bid}`)[0]?.sort_key : null;
+      if (d.after && !lo) return null;
+      const [{ k }] = await tx`select gov_library.key_between(${lo ?? null}, (select min(sort_key) from gov_library.flow_branches
+        where decision_id = ${id} and id <> ${bid} and (${lo ?? null}::text is null or sort_key > ${lo ?? null}::text collate "C"))) as k`;
+      key = k;
+    }
+    const kind = d.kind ?? null;
+    return (await tx`update gov_library.flow_branches set
+        label = coalesce(${d.label ?? null}, label),
+        kind = coalesce(${kind}, kind),
+        target_id = case when coalesce(${kind}, kind) <> 'node' then null when ${"target_id" in d} then ${d.target_id ?? null}::uuid else target_id end,
+        end_label = case when coalesce(${kind}, kind) <> 'end' then null when ${"end_label" in d} then ${d.end_label ?? null} else end_label end,
+        sort_key = coalesce(${key}, sort_key)
+      where id = ${bid} and decision_id = ${id} returning ${branchCols(tx)}`)[0];
+  }));
+});
+
+library.delete("/nodes/:id/branches/:bid", async (c) => {
+  if (!ids(c, "id", "bid")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.flow_branches where id = ${c.req.param("bid")}
+    and decision_id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
 });
 
 // ---------------------------------------------------------------------------

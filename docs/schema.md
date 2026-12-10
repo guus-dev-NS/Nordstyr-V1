@@ -19,7 +19,8 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | role_permissions | role × permission × scope (own_department, department_tree, organization) | access.manage |
 | user_roles | user × role × department (null = org) × org_level | access.manage |
 | gov_library.level_types | vaste ladder, position 1..5: Bibliotheek, Kast, Proces, Taak, Stap; per tenant automatisch (trigger op app.tenants) | alleen naam, access.manage |
-| gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval | own op parent (root: node.own in afdeling) |
+| gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval; `sort_key` (fractionele index, collatie C, volgorde van broers/zussen), `flow_kind` task/decision en `flow_lane` main/side (alleen Taak en Stap) | own op parent (root: node.own in afdeling) |
+| gov_library.flow_branches | takken van een beslispunt: label, kind (next = doorgaan, node = naar broer/zus `target_id`, end + `end_label`), sort_key | own op de ouder van het beslispunt (`can_edit_flow`) |
 | gov_library.node_versions | version, status (draft/proposed/published/superseded/rejected), content, note (voorsteller), review_note (afwijsreden) | contribute (concept), own (publiceren) |
 | gov_library.version_sources | origineel importbestand bij een versie: file_name, mime, size, sha256, storage_path (`<tenant_id>/...` in privé bucket `imports`, EU); onveranderlijk; lezen = eigenaar of uploader | contribute (als zichzelf) |
 | gov_library.grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
@@ -82,3 +83,10 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 ## Referentiedata (module ref_data, 10 dec 2026)
 - Vervangt organisatiebrede kasten (`org_wide`, verwijderd uit `gov_library.nodes`). Bedrijfsbrede kennis los van de governance-module; AI krijgt gepubliceerde onderwerpen als guardrails (`get_guardrails`, `get_context`).
 - `ref_data.owns_item(item)`, `ref_data.owns_cabinet(cab)`, `ref_data.next_version(item)`; `on_access_change` doet niets (rechten hangen niet af van rollen).
+
+## Procesvolgorde (10 dec 2026, stap 1 van 5)
+- Volgorde is de bron, het schema wordt afgeleid (geen x/y). Lijsten sorteren op `sort_key`. Nieuwe of verhuisde knoop komt achteraan.
+- `gov_library.set_flow(node, move, after, kind, lane)` (security definer): volgorde/soort/baan; vereist `own` op de ouder en zicht op de knoop, anders false (= 404). Onzichtbare broers/zussen houden hun plek.
+- `gov_library.readiness(node)`: ready (gepubliceerd) / waiting (voorstel) / gap; null als onzichtbaar. `gov_library.visible_target(target)`: doel van een tak of de eerstvolgende zichtbare erna (pijl springt over onzichtbaar).
+- Opruimen: doel verwijderd = tak wordt `next`; beslispunt terug naar taak of verhuisd = takken weg. Rechtenherberekening alleen bij zichtkolommen (niet bij volgorde).
+- API: `GET/PATCH /v1/library/nodes/:id/flow` (Proces of Taak), `POST/PATCH/DELETE /v1/library/nodes/:id/branches[/:bid]`.

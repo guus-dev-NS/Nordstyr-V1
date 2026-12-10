@@ -4,13 +4,13 @@ import type { GovernanceModule, Page } from "./types.js";
 export const govLibrary: GovernanceModule = {
   code: "gov_library",
 
-  // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant).
+  // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant). Volgorde = sort_key, niet de titel.
   list: (tx, parent) => (parent
     ? tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
-           where n.parent_id = ${parent} order by n.title`
+           where n.parent_id = ${parent} order by n.sort_key`
     : tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
            where n.parent_id is null or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id)
-           order by l.position, n.title`) as never,
+           order by l.position, n.sort_key`) as never,
 
   async get(tx, id) {
     // Pagina-type is het contract; de rij levert precies die kolommen.
