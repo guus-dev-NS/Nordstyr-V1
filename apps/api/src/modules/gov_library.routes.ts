@@ -6,6 +6,7 @@ import { z } from "zod";
 import { govLibrary } from "./gov_library.js";
 import { MAX_IMPORT_BYTES, toMarkdown } from "../capture/extract.js";
 import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model.js";
+import { ImportTreeSchema, toImportTree, treeStats } from "../capture/tree.js";
 import { fileStore, sha256Hex } from "../capture/store.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
@@ -316,12 +317,14 @@ library.post("/nodes/:id/import", async (c) => {
   if (!(file instanceof File)) return c.json({ error: "invalid" }, 400);
   if (file.size > MAX_IMPORT_BYTES) return c.json({ error: "too_large" }, 413);
   const ctx = await run(c, async (tx) => (await tx`select gov_library.can(${id}, 'contribute') as ok,
+    (select l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id where n.id = ${id}) as pos,
     (select settings->'extraction' from app.tenants where id = app.current_tenant()) as cfg`)[0]);
   if (!ctx?.ok) return c.json(notFound, 404);
   const name = file.name.slice(0, 200);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const r = await toMarkdown(name, bytes);
   if (!r.ok) return c.json({ error: r.error }, r.error === "unsupported" ? 415 : 422);
+  if (form?.get("mode") === "tree") return importTree(c, id, ctx.pos as number, ctx.cfg as ModelConfig, file, name, bytes, r.text);
   let text = r.text, note = `Geïmporteerd uit ${name}`;
   const model = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
   if (model) {
@@ -350,6 +353,77 @@ library.post("/nodes/:id/import", async (c) => {
     if (store && path) await store.remove(path);
     throw e;
   }
+});
+
+// Import als boom (mode=tree): het model splitst het document over Proces > Taak > Stap met volgorde en beslispunten.
+// Resultaat = één importvoorstel; niets in de bibliotheek tot de eigenaar het goedkeurt (gov_library.apply_import).
+// Doelpagina: Kast (proces wordt aangemaakt) of Proces (taken komen eronder). Geen model of mislukt = foutmelding,
+// geen stille terugval, zodat de gebruiker weet dat er niet gestructureerd is.
+async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelConfig, file: File, name: string, bytes: Uint8Array, text: string) {
+  if (pos !== 2 && pos !== 3) return c.json({ error: "level" }, 400);
+  const model = resolveModel(cfg);
+  if (!model) return c.json({ error: "no_model" }, 503);
+  let tree;
+  try {
+    tree = toImportTree(await model.extractProcess(text, name), pos);
+  } catch (e) {
+    console.error("procesextractie mislukt:", (e as Error).message);
+    return c.json({ error: "model_failed" }, 502);
+  }
+  const stats = treeStats(tree);
+  const store = fileStore();
+  const path = store ? `${c.get("identity").tenantId}/${crypto.randomUUID()}` : null;
+  const mime = (file.type || "application/octet-stream").slice(0, 200);
+  if (store && path) await store.put(path, bytes, mime);
+  try {
+    const sha = await sha256Hex(bytes);
+    return reply(c, await run(c, async (tx) => (await tx`insert into gov_library.import_proposals (tenant_id, parent_id, title, tree, note, model,
+        file_name, mime_type, size_bytes, sha256, storage_path, created_by)
+      values (app.current_tenant(), ${id}, ${tree.nodes[0].title}, ${tx.json(tree as never)},
+        ${`Geïmporteerd uit ${name}, gestructureerd met ${model.name}`}, ${model.name},
+        ${name}, ${mime}, ${bytes.length}, ${sha}, ${path}, app.current_user_id())
+      returning id, title, status`)[0]).then((p) => (p ? { ...p, ...stats } : p)) ?? null, 201);
+  } catch (e) {
+    if (store && path) await store.remove(path);
+    throw e;
+  }
+}
+
+const proposalCols = (tx: Tx) => tx`p.id, p.parent_id, n.title as parent_title, p.title, p.status, p.note, p.review_note, p.model,
+  p.file_name, p.root_ids, p.created_at, p.decided_at, u.email as created_by_email, gov_library.can(p.parent_id, 'own') as can_decide`;
+
+// Importvoorstellen: indiener ziet de eigen, eigenaar die op zijn pagina's (RLS). Standaard alleen open voorstellen.
+library.get("/import-proposals", async (c) => {
+  const status = c.req.query("status") ?? "proposed";
+  return reply(c, await run(c, (tx) => tx`select ${proposalCols(tx)} from gov_library.import_proposals p
+    join gov_library.nodes n on n.id = p.parent_id left join app.users u on u.id = p.created_by
+    where ${status === "all"} or p.status = ${status} order by p.created_at desc limit 100`));
+});
+library.get("/import-proposals/:id", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    const [p] = await tx`select ${proposalCols(tx)}, p.tree, p.applied_tree from gov_library.import_proposals p
+      join gov_library.nodes n on n.id = p.parent_id left join app.users u on u.id = p.created_by where p.id = ${c.req.param("id")}`;
+    return p ? { ...p, ...treeStats(p.tree as never) } : null;
+  }));
+});
+// Goedkeuren (eigenaar doelpagina), eventueel met aangepaste boom: alles in één transactie.
+library.post("/import-proposals/:id/apply", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const raw = await c.req.json().catch(() => ({})) as { tree?: unknown };
+  const t = raw?.tree === undefined ? null : ImportTreeSchema.safeParse(raw.tree);
+  if (t && !t.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => {
+    const [{ roots }] = await tx`select gov_library.apply_import(${c.req.param("id")}, ${t ? tx.json(t.data as never) : null}::jsonb) as roots`;
+    return roots ? { root_ids: roots } : null;
+  }));
+});
+library.post("/import-proposals/:id/reject", async (c) => {
+  const b = await body(c, z.object({ reason: z.string().trim().min(1).max(2000) }));
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => (await tx`update gov_library.import_proposals set status = 'rejected', review_note = ${b.data.reason}
+    where id = ${c.req.param("id")} and status = 'proposed' returning id, status`)[0]));
 });
 
 // Origineel bestand van een geïmporteerde versie: eigenaar of uploader (RLS op version_sources), anders 404.
