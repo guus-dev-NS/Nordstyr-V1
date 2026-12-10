@@ -57,6 +57,15 @@ function Shell() {
   const waiting = useApi<unknown[]>("/v1/library/proposals").data?.length ?? 0;
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
+  // Mobiel: hoofdmenu als lade; sluit bij elke navigatie en met Escape.
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { setNavOpen(false); }, [route.join("/")]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setNavOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [navOpen]);
   const [platform, setPlatform] = useState(false);
   useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
 
@@ -82,8 +91,8 @@ function Shell() {
   const settingsHome = can?.access_manage ? "admin/users" : can?.tenant_settings ? "admin/ai-model" : "admin/audit";
   const name = me.data?.display_name ?? me.data?.email;
   return (
-    <div className="app">
-      <nav className="nav" aria-label="Hoofdnavigatie">
+    <div className="app" data-nav={navOpen ? "open" : "closed"}>
+      <nav className="nav" id="hoofdnav" aria-label="Hoofdnavigatie">
         <a className="brand" href="#/home" aria-label="NordStyr, naar de startpagina"><Logo /></a>
         {/* Hoofdmenu volgt de drie pijlers (besluit Guus 9 dec 2026); beheer zit apart onder Instellingen. */}
         {PILLARS.map(g => (
@@ -98,8 +107,14 @@ function Shell() {
             link(settingsHome, "Instellingen", section === "admin", <Icon d={ICON.gear} />)}
         </div>
       </nav>
+      <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <div className="content">
         <header className="top">
+          <button className="btn btn-sm btn-quiet burger" onClick={() => setNavOpen(!navOpen)} aria-expanded={navOpen}
+            aria-controls="hoofdnav" aria-label={navOpen ? "Menu sluiten" : "Menu openen"}>
+            <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d={navOpen ? "M3.5 3.5l9 9M12.5 3.5l-9 9" : "M2.5 4.5h11M2.5 8h11M2.5 11.5h11"} /></svg>
+          </button>
           <div className="crumbs">{crumbsFor(section).map((c, i, all) =>
             <span key={i} className={i === all.length - 1 ? "cur" : undefined}>{c}</span>)}</div>
           <div className="tools">
