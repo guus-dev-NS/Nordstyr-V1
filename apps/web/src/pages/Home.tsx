@@ -45,14 +45,14 @@ function ContextTest() {
     </a>);
   return (
     <section className="stack">
-      <h1>Test de context voor een taak</h1>
-      <p className="muted">Zie welke goedgekeurde context jouw AI krijgt voor een taak, met jouw rechten. Je AI schrijft zelf het antwoord.</p>
+      <h2>Test de context voor een taak</h2>
+      <p className="muted">Zie welke goedgekeurde context jouw AI krijgt, met jouw rechten.</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <input className="input grow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
           placeholder="Beschrijf een taak, bijvoorbeeld: een klant meldt een beschadigd product" />
         <button className="btn btn-primary" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
       </form>
-      <div className="row">{CHIPS.map((c) => <button key={c} className="btn btn-sm btn-quiet" onClick={() => ask(c)}>{c}</button>)}</div>
+      <div className="row chips"><span className="muted">Probeer:</span>{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
       <ErrorNote error={error} />
       {res && (
         <Card title="Je AI zou dit krijgen">
@@ -94,8 +94,8 @@ function GovernTile() {
       {p.data?.slice(0, 3).map((x) => <a key={x.node_id} href={`#/proposals/${x.node_id}/${x.version}`}><span>{x.title}</span></a>)}
       {due > 0 && <a href="#/library"><span>{due} {due === 1 ? "pagina" : "pagina's"} toe aan review</span>
         <span className="tag tag-revise">{d.data?.[0]?.title}</span></a>}
-      {p.data && open === 0 && due === 0 && <span className="muted">Niets dat op jou wacht.</span>}
-    </div></Tile>;
+    </div>
+    {p.data && open === 0 && due === 0 && <span className="muted">Niets dat op jou wacht.</span>}</Tile>;
 }
 
 function DeliverTile() {
@@ -106,6 +106,6 @@ function DeliverTile() {
     <div className="list">
       {rows.slice(0, 3).map((r) => <a key={r.id} href="#/deliveries"><span>{r.query ?? "Pagina opgehaald"}
         <span className="muted"> · {r.client} · {when(r.at)}</span></span></a>)}
-      {d.data && rows.length === 0 && <span className="muted">Nog niets geleverd. <a href="#/connect">Koppel een AI</a>.</span>}
-    </div></Tile>;
+    </div>
+    {d.data && rows.length === 0 && <span className="muted">Nog niets geleverd. <a href="#/connect">Koppel een AI</a>.</span>}</Tile>;
 }

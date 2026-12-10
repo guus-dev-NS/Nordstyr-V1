@@ -15,7 +15,25 @@ const tableLabel: Record<string, string> = {
   "gov_library.level_types": "Indeling bibliotheek", "gov_library.nodes": "Bibliotheek: kasten en pagina's",
   "gov_library.node_versions": "Bibliotheek: versies", "gov_library.grants": "Bibliotheek: zichtbaarheid",
   "gov_library.version_sources": "Bibliotheek: importbestanden",
+  "app.deliveries": "Leveringslog", "app.notification_state": "Meldingen gezien",
 };
+const fieldLabel: Record<string, string> = {
+  name: "naam", position: "volgorde", title: "titel", status: "status", sort_key: "volgorde", owner_id: "eigenaar", department_id: "afdeling",
+  email: "e-mail", display_name: "naam", active: "actief", content: "inhoud", description: "omschrijving",
+};
+const fieldOf = (c: string) => fieldLabel[c] ?? c.replace(/_/g, " ");
+// Meerdere wijzigingen van dezelfde persoon aan hetzelfde onderdeel binnen enkele seconden = één handeling.
+type Group = { key: string; items: Item[]; changed: string[] };
+function group(items: Item[]): Group[] {
+  const out: Group[] = [];
+  for (const i of items) {
+    const g = out[out.length - 1], h = g?.items[0];
+    if (g && h && h.table === i.table && h.action === i.action && h.actor === i.actor && Math.abs(+new Date(h.at) - +new Date(i.at)) <= 3000) {
+      g.items.push(i); for (const c of i.changed) if (!g.changed.includes(c)) g.changed.push(c);
+    } else out.push({ key: i.id, items: [i], changed: [...i.changed] });
+  }
+  return out;
+}
 const actionLabel: Record<string, string> = { insert: "toegevoegd", update: "gewijzigd", delete: "verwijderd" };
 export const labelOf = (t: string) => tableLabel[t] ?? t;
 
@@ -57,20 +75,21 @@ export function Audit() {
       </Card>
       <Card>
         {first.data && !items.length && <p className="muted">Geen wijzigingen gevonden.</p>}
-        <table><tbody>{items.map((i) => (
-          <Fragment key={i.id}>
-            <tr onClick={() => setOpen(open === i.id ? null : i.id)} style={{ cursor: "pointer" }}>
+        <table><tbody>{group(items).map((g) => { const i = g.items[0]; return (
+          <Fragment key={g.key}>
+            <tr onClick={() => setOpen(open === g.key ? null : g.key)} style={{ cursor: "pointer" }}>
               <td className="mono muted">{new Date(i.at).toLocaleString("nl-NL")}</td>
-              <td>{labelOf(i.table)} <span className="muted">{actionLabel[i.action] ?? i.action}</span></td>
-              <td className="muted">{i.changed.length ? i.changed.join(", ") : ""}</td>
+              <td>{labelOf(i.table)} <span className="muted">{actionLabel[i.action] ?? i.action}</span>
+                {g.items.length > 1 && <> <span className="tag tag-line">{g.items.length}×</span></>}</td>
+              <td className="muted">{g.changed.map(fieldOf).join(", ")}</td>
               <td>{i.actor ?? <span className="muted">systeem</span>}</td>
             </tr>
-            {open === i.id && <tr><td colSpan={4}>
+            {open === g.key && g.items.map((x) => <tr key={x.id}><td colSpan={4}>
               <div className="grid2">
-                <div><div className="muted">Voor</div><pre className="codeblock">{i.before ? JSON.stringify(i.before, null, 2) : "—"}</pre></div>
-                <div><div className="muted">Na</div><pre className="codeblock">{i.after ? JSON.stringify(i.after, null, 2) : "—"}</pre></div>
-              </div></td></tr>}
-          </Fragment>))}</tbody></table>
+                <div><div className="muted">Voor</div><pre className="codeblock">{x.before ? JSON.stringify(x.before, null, 2) : "—"}</pre></div>
+                <div><div className="muted">Na</div><pre className="codeblock">{x.after ? JSON.stringify(x.after, null, 2) : "—"}</pre></div>
+              </div></td></tr>)}
+          </Fragment>); })}</tbody></table>
         {next && <div><button className="btn btn-quiet" onClick={loadMore}>Meer laden</button></div>}
       </Card>
     </>
