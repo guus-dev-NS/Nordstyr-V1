@@ -21,7 +21,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 
 ## Webapp
 - Huisstijl op één plek: `apps/web/src/theme/tokens.css` (kleuren, fonts, maten). `components.css` gebruikt alleen variabelen; een test weigert kleurwaarden buiten tokens.css.
-- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
+- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Openbaar zonder login: `/trust` (trust center, inhoud in `pages/Trust.tsx`, open punten `[invullen]`). Platformscherm `#/platform` alleen bij token-claim `platform_admin`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
 
 ## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
 - Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).
