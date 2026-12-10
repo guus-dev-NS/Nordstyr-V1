@@ -4,6 +4,7 @@ import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
 import { pgStatus } from "./errors.js";
 import { admin } from "./admin.js";
+import { settings } from "./settings.js";
 import { library } from "./modules/gov_library.routes.js";
 import { governanceFor } from "./modules/registry.js";
 
@@ -50,7 +51,7 @@ app.get("/v1/me", async (c) => {
       left join app.org_levels l on l.id = ur.org_level_id
       where ur.user_id = app.current_user_id()`;
     const [can] = await tx`select app.has_permission('access.manage') as access_manage,
-      app.has_permission('users.manage') as users_manage`;
+      app.has_permission('users.manage') as users_manage, app.has_permission('tenant.settings') as tenant_settings`;
     return { ...user, roles, can };
   });
   return c.json(me);
@@ -71,4 +72,5 @@ app.get("/v1/nodes", async (c) => {
   return c.json(await run(c, async (tx) => (await governanceFor(tx))?.list(tx, parent) ?? []));
 });
 app.route("/v1/admin", admin);
+app.route("/v1/settings", settings);
 app.route("/v1/library", library);

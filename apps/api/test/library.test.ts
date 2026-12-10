@@ -1,5 +1,5 @@
 // Bibliotheekbeheer: structuur, versies met goedkeuren, toekenningen, reviewcyclus. Rechten uit de database.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setModule, setup, teardown, token } from "./fixture.js";
 
 const { app } = await import("../src/app.js");
@@ -130,5 +130,78 @@ describe("Bibliotheekbeheer", () => {
     const rej = await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "te vaag" });
     expect(await rej.json()).toMatchObject({ status: "rejected", review_note: "te vaag" });
     expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/publish`, "owner")).status).toBe(404);
+  });
+
+  it("documentimport: bijdrager uploadt, wordt Markdown-voorstel; lezer en andere tenant niet", async () => {
+    const upload = (who: string, name: string, text: string, node = ids.open) => {
+      const form = new FormData(); form.append("file", new File([text], name));
+      return app.request(`/v1/library/nodes/${node}/import`, { method: "POST", headers: { authorization: `Bearer ${tk[who]}` }, body: form });
+    };
+    const targets = await json("GET", "/v1/library/contributable-nodes", "contrib") as { id: string }[];
+    expect(targets.map((n) => n.id)).toContain(ids.open);
+    expect(await json("GET", "/v1/library/contributable-nodes", "reader")).toEqual([]);
+    const r = await upload("contrib", "werkinstructie.md", "# Stap 1\n\nDoe dit.");
+    expect(r.status).toBe(201);
+    const { version, status } = await r.json();
+    expect(status).toBe("proposed");
+    const v = (await json("GET", `/v1/library/nodes/${ids.open}/versions`, "owner") as { version: number; content: unknown; note: string }[])
+      .find((x) => x.version === version);
+    expect(v).toMatchObject({ content: { format: "markdown", text: "# Stap 1\n\nDoe dit." }, note: "Geïmporteerd uit werkinstructie.md" });
+    expect((await upload("reader", "a.md", "x")).status).toBe(404);
+    expect((await upload("other", "a.md", "x")).status).toBe(404);
+    expect((await upload("contrib", "a.xlsx", "x")).status).toBe(415);
+    expect((await upload("contrib", "a.md", "  ")).status).toBe(422);
+    expect(await json("GET", "/v1/library/import-options", "contrib")).toMatchObject({ model: null });
+  });
+
+  it("documentimport met taalmodel: gestructureerd voorstel, bij fout terugval op omgezette tekst", async () => {
+    const upload = (name: string, text: string) => {
+      const form = new FormData(); form.append("file", new File([text], name));
+      return app.request(`/v1/library/nodes/${ids.open}/import`, { method: "POST", headers: { authorization: `Bearer ${tk.contrib}` }, body: form });
+    };
+    const ex = { title: "T", purpose: "Doel x", steps: [], roles: [], exceptions: [], open_questions: [] };
+    let status = 200;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(ex) } }] }), { status })));
+    process.env.MISTRAL_API_KEY = "test";
+    try {
+      expect(await json("GET", "/v1/library/import-options", "contrib")).toMatchObject({ model: "Mistral mistral-medium-latest" });
+      const latest = async () => (await json("GET", `/v1/library/nodes/${ids.open}/versions`, "owner") as { content: { text: string }; note: string }[])[0];
+      expect((await upload("p.md", "ruwe tekst")).status).toBe(201);
+      expect(await latest()).toMatchObject({ content: { text: "## Doel\n\nDoel x" }, note: "Geïmporteerd uit p.md, gestructureerd met Mistral mistral-medium-latest" });
+      status = 500;
+      expect((await upload("q.md", "ruwe tekst")).status).toBe(201);
+      expect(await latest()).toMatchObject({ content: { text: "ruwe tekst" }, note: "Geïmporteerd uit q.md (structureren mislukt, omgezet zonder taalmodel)" });
+      await sql`update app.tenants set settings = settings || '{"extraction":{"provider":"none"}}' where id = ${ids.t}`;
+      expect(await json("GET", "/v1/library/import-options", "contrib")).toMatchObject({ model: null });
+    } finally {
+      delete process.env.MISTRAL_API_KEY; vi.unstubAllGlobals();
+      await sql`update app.tenants set settings = settings - 'extraction' where id = ${ids.t}`;
+    }
+  });
+
+  it("documentimport bewaart het origineel: eigenaar en uploader downloaden, lezer en andere tenant niet", async () => {
+    const { memoryStore, setFileStore } = await import("../src/capture/store.js");
+    const store = memoryStore(); setFileStore(store);
+    try {
+      const form = new FormData(); form.append("file", new File(["# Bron"], "bron.md", { type: "text/markdown" }));
+      const r = await app.request(`/v1/library/nodes/${ids.open}/import`, { method: "POST", headers: { authorization: `Bearer ${tk.contrib}` }, body: form });
+      const { version } = await r.json();
+      const [row] = await sql`select tenant_id, storage_path, size_bytes, sha256 from gov_library.version_sources where node_id = ${ids.open} and version = ${version}`;
+      expect(row.storage_path.startsWith(`${ids.t}/`)).toBe(true);
+      expect(store.files.has(row.storage_path)).toBe(true);
+      expect(row.size_bytes).toBe(6);
+      const dl = (who: string) => app.request(`/v1/library/nodes/${ids.open}/versions/${version}/source`, { headers: { authorization: `Bearer ${tk[who]}` } });
+      const own = await dl("owner");
+      expect(own.status).toBe(200);
+      expect(await own.text()).toBe("# Bron");
+      expect(own.headers.get("content-disposition")).toContain("bron.md");
+      expect((await dl("contrib")).status).toBe(200);
+      expect((await dl("reader")).status).toBe(404);
+      expect((await dl("other")).status).toBe(404);
+      const list = await json("GET", `/v1/library/nodes/${ids.open}/versions`, "owner") as { version: number; source_name: string | null }[];
+      expect(list.find((x) => x.version === version)?.source_name).toBe("bron.md");
+      const [{ n }] = await sql`select count(*)::int as n from app.audit_log where object_table like '%version_sources'`;
+      expect(n).toBeGreaterThan(0);   // vastgelegd in de audit
+    } finally { setFileStore(undefined); }
   });
 });

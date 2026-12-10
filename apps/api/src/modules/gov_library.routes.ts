@@ -4,6 +4,9 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { govLibrary } from "./gov_library.js";
+import { MAX_IMPORT_BYTES, toMarkdown } from "../capture/extract.js";
+import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model.js";
+import { fileStore, sha256Hex } from "../capture/store.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
 
@@ -145,7 +148,9 @@ const Content = z.record(z.string(), z.unknown());
 library.get("/nodes/:id/versions", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
   const rows = await run(c, (tx) => tx`select v.version, v.status, v.content, v.created_at, u.display_name as created_by,
-      v.reviewed_at, v.note, v.review_note from gov_library.node_versions v left join app.users u on u.id = v.created_by
+      v.reviewed_at, v.note, v.review_note, s.file_name as source_name from gov_library.node_versions v
+      left join app.users u on u.id = v.created_by
+      left join gov_library.version_sources s on s.node_id = v.node_id and s.version = v.version
     where v.node_id = ${c.req.param("id")} order by v.version desc`);
   return rows?.length ? c.json(rows) : c.json(notFound, 404);
 });
@@ -167,6 +172,76 @@ library.patch("/nodes/:id/versions/:v", async (c) => {
     where node_id = ${c.req.param("id")} and version = ${v} and status in ('draft', 'proposed')
     returning version, status`)[0]));
 });
+
+// Documentimport (Capture): bestand wordt Markdown en een voorstel op deze pagina; de eigenaar beoordeelt.
+// Met een taalmodel (tenantconfig of standaard, zie capture/model.ts) en structure != "0" wordt het een gestructureerde procespagina;
+// mislukt dat, dan valt de import terug op de omgezette tekst. Het model draait buiten de transactie.
+// Het originele bestand gaat naar de opslag (prefix per tenant) en wordt als bron aan de versie gekoppeld.
+library.post("/nodes/:id/import", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const id = c.req.param("id");
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) return c.json({ error: "invalid" }, 400);
+  if (file.size > MAX_IMPORT_BYTES) return c.json({ error: "too_large" }, 413);
+  const ctx = await run(c, async (tx) => (await tx`select gov_library.can(${id}, 'contribute') as ok,
+    (select settings->'extraction' from app.tenants where id = app.current_tenant()) as cfg`)[0]);
+  if (!ctx?.ok) return c.json(notFound, 404);
+  const name = file.name.slice(0, 200);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const r = await toMarkdown(name, bytes);
+  if (!r.ok) return c.json({ error: r.error }, r.error === "unsupported" ? 415 : 422);
+  let text = r.text, note = `Geïmporteerd uit ${name}`;
+  const model = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
+  if (model) {
+    try {
+      const page = toMarkdownPage(await model.extract(r.text, name));
+      if (page) { text = page; note += `, gestructureerd met ${model.name}`; }
+    } catch (e) {
+      console.error("extractie mislukt:", (e as Error).message);
+      note += " (structureren mislukt, omgezet zonder taalmodel)";
+    }
+  }
+  const store = fileStore();
+  const path = store ? `${c.get("identity").tenantId}/${crypto.randomUUID()}` : null;
+  const mime = (file.type || "application/octet-stream").slice(0, 200);
+  if (store && path) await store.put(path, bytes, mime);
+  try {
+    const sha = await sha256Hex(bytes);
+    return reply(c, await run(c, async (tx) => {
+      const v = await govLibrary.addVersion(tx, id, { format: "markdown", text }, "proposed", note);
+      if (v && path) await tx`insert into gov_library.version_sources (tenant_id, node_id, version, file_name, mime_type, size_bytes, sha256, storage_path, created_by)
+        values (app.current_tenant(), ${id}, ${v.version}, ${name}, ${mime}, ${bytes.length}, ${sha}, ${path}, app.current_user_id())`;
+      if (!v && store && path) await store.remove(path);
+      return v;
+    }), 201);
+  } catch (e) {
+    if (store && path) await store.remove(path);
+    throw e;
+  }
+});
+
+// Origineel bestand van een geïmporteerde versie: eigenaar of uploader (RLS op version_sources), anders 404.
+library.get("/nodes/:id/versions/:v/source", async (c) => {
+  const v = Number(c.req.param("v"));
+  if (!ids(c, "id") || !Number.isInteger(v)) return c.json(notFound, 404);
+  const src = await run(c, async (tx) => (await tx`select file_name, mime_type, storage_path from gov_library.version_sources
+    where node_id = ${c.req.param("id")} and version = ${v}`)[0]);
+  const file = src ? await fileStore()?.get(src.storage_path) : null;
+  if (!src || !file) return c.json(notFound, 404);
+  return new Response(file.bytes as BodyInit, { headers: { "content-type": src.mime_type,
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(src.file_name)}`, "cache-control": "private, no-store" } });
+});
+
+// Importopties voor de webapp: welk taalmodel structureert (null = alleen omzetten).
+library.get("/import-options", async (c) => {
+  const cfg = await run(c, async (tx) => (await tx`select settings->'extraction' as cfg from app.tenants where id = app.current_tenant()`)[0]?.cfg);
+  return c.json({ model: resolveModel(cfg as ModelConfig)?.name ?? null, max_bytes: MAX_IMPORT_BYTES });
+});
+
+// Pagina's waarop deze gebruiker mag bijdragen (doel voor import), alfabetisch.
+library.get("/contributable-nodes", async (c) => reply(c, await run(c, (tx) =>
+  tx`select n.id, n.title from gov_library.nodes n where gov_library.can(n.id, 'contribute') order by n.title`)));
 
 // Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
 library.post("/nodes/:id/versions/:v/publish", async (c) => {

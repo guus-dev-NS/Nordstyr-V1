@@ -28,7 +28,7 @@ describe("API", () => {
     expect(res.status).toBe(200);
     const me = await res.json();
     expect(me.roles[0]).toMatchObject({ role: "Lezer", level: "Werknemer" });
-    expect(me.can).toEqual({ access_manage: false, users_manage: false });
+    expect(me.can).toEqual({ access_manage: false, users_manage: false, tenant_settings: false });
   });
 
   it("levert zichtbare pagina met gepubliceerde versie", async () => {
