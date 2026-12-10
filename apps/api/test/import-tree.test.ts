@@ -31,9 +31,13 @@ describe("boom uit modeluitvoer", () => {
     expect(by("d2").branches).toEqual([{ label: "Ja", kind: "node", target: "t6" }, { label: "Nee", kind: "next" }, { label: "Ja (2)", kind: "next" }]);
     expect(by("t3").lane).toBe("side");
     expect(by("t7").children!.map((s) => s.title)).toEqual(["Financiële stabiliteit", "Privacy (AVG)", "Informatiebeveiliging"]);
-    // gewone taak heeft geen takken; pas na alleen naar eerdere taken (geen kring, niet zichzelf)
+    // gewone taak heeft geen takken; pas na alleen binnen een tegelijk-groep (geen kring, niet zichzelf, niet overbodig)
     expect(by("t8").branches).toEqual([]);
-    expect(by("t8").depends_on).toEqual(["t7"]);
+    expect(by("t8").depends_on).toEqual([]);   // volgt al uit de volgorde
+    const par = structuredClone(modelOut);
+    Object.assign(par.tasks.find((x: { key: string }) => x.key === "t9"), { parallel_with_previous: true, depends_on: ["t8", "t1"] });
+    const t9 = toImportTree(validateTree(par), 3).nodes.find((x) => x.key === "t9")!;
+    expect(t9.depends_on).toEqual(["t8"]);   // alleen binnen de tegelijk-groep
     expect(by("t8").text).toContain("**Uitvoerder:** Inkoop");
     expect(by("t8").text).toContain("Legal");
     expect(by("d1").text).toContain("## Beslisregels");
@@ -118,7 +122,7 @@ describe("importvoorstel met boom", () => {
     expect(it2("Bedrag vanaf € 5.000?").branches.map((b) => `${b.label}:${b.kind}`)).toEqual(["Ja:node", "Nee:next", "Ja (2):next"]);
     expect(it2("Bedrag vanaf € 5.000?").branches[0].target_id).toBe(it2("Offertes vergelijken").id);
     expect(it2("Offertes vergelijken").flow_lane).toBe("side");
-    expect(it2("Bestellen").depends_on.map((d) => d.title)).toEqual(["Leverancier screenen"]);
+    expect(it2("Bestellen").depends_on).toEqual([]);
     expect(it2("Bestellen").readiness).toBe("ready");
     // stappen zonder tekst zijn een gat ("Beschrijf deze taak")
     const steps = await json("GET", `/v1/library/nodes/${it2("Leverancier screenen").id}/flow`, "owner") as Flow;

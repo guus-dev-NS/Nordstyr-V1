@@ -56,7 +56,9 @@ export function buildGraph(items: FlowItem[]): Graph {
     }
     return end();
   };
-  const afterSide = (i: number) => items[i + 1]?.flow_lane === "side" ? items[i + 1].id : nextMain(i);
+  // Na een zijtak: door naar de volgende zijtak alleen als die bij dezelfde tak hoort (geen eigen tak ernaartoe);
+  // een zijtak met een eigen tak is een alternatief en sluit dus weer aan op de hoofdlijn.
+  const afterSide = (i: number) => items[i + 1]?.flow_lane === "side" && !targeted.has(items[i + 1].id) ? items[i + 1].id : nextMain(i);
   const proceed = (it: FlowItem, i: number) => {
     const u = unitOf.get(it.id);
     if (u && u.members.length > 1) return u.exit;          // binnen een groep: naar de samenvoegbalk
@@ -90,9 +92,13 @@ export function buildGraph(items: FlowItem[]): Graph {
   });
 
   // Pas na: binnen dit schema een stippelpijl, van elders een verwijzing die opent waar het staat.
+  // Overbodig (en dus niet getekend): wachten op iets dat eerder in de volgorde staat en niet tegelijk loopt.
+  const pos = new Map(items.map((x, i) => [x.id, i]));
+  const implied = (from: string, to: string) => pos.get(from)! < pos.get(to)!
+    && !(unitOf.get(from) && unitOf.get(from) === unitOf.get(to) && unitOf.get(to)!.members.length > 1);
   for (const it of items) {
     for (const d of it.depends_on) {
-      if (known.has(d.node_id)) edge(d.node_id, it.id, "pas na", true);
+      if (known.has(d.node_id)) { if (!implied(d.node_id, it.id)) edge(d.node_id, it.id, "pas na", true); }
       else {
         const id = `stub:${d.node_id}`;
         if (!nodes.some((n) => n.id === id)) nodes.push({ id, kind: "stub", label: d.title, ref: d.node_id });
