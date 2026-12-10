@@ -69,6 +69,47 @@ export const govLibrary: GovernanceModule = {
     return pages;
   },
 
+  // Positie van een Taak/Stap in het proces als tekst. RLS verbergt onzichtbare buren, takken springen erover
+  // (visible_target), dus ook hier geldt: onzichtbaar bestaat niet. Alleen titels, geen inhoud van buren.
+  async processText(tx, ids) {
+    const out = new Map<string, string>();
+    for (const id of ids) {
+      const [n] = await tx`select n.id, n.title, n.parent_id, n.flow_kind, l.position, l.name as level, pl.name as parent_level, p.title as parent_title
+        from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+        join gov_library.nodes p on p.id = n.parent_id join gov_library.level_types pl on pl.id = p.level_type_id
+        where n.id = ${id} and l.position in (4, 5)`;
+      if (!n) continue;
+      const sib = await tx`select id, title, flow_kind, flow_parallel from gov_library.nodes where parent_id = ${n.parent_id} order by sort_key`;
+      const i = sib.findIndex((s) => s.id === id);
+      if (i < 0) continue;
+      let a = i; while (a > 0 && sib[a].flow_parallel) a--;                       // groep = reeks met 'tegelijk'
+      let b = i; while (b + 1 < sib.length && sib[b + 1].flow_parallel) b++;
+      const group = sib.slice(a, b + 1).filter((s) => s.id !== id).map((s) => s.title as string);
+      const lines = [`${n.level} ${i + 1} van ${sib.length} in ${String(n.parent_level).toLowerCase()} "${n.parent_title}".`];
+      // Vorige/volgende is een hele groep als die uit tegelijk lopende onderdelen bestaat.
+      let pa = a - 1; while (pa > 0 && sib[pa].flow_parallel) pa--;
+      let nb = b + 1; while (nb + 1 < sib.length && sib[nb + 1].flow_parallel) nb++;
+      const names = (x: number, y: number) => sib.slice(x, y + 1).map((s) => s.title).join(", ");
+      lines.push(a > 0 ? `Daarvoor: ${names(pa, a - 1)}.` : "Dit is het eerste onderdeel.");
+      lines.push(b + 1 < sib.length ? `Daarna: ${names(b + 1, nb)}.` : "Dit is het laatste onderdeel.");
+      if (group.length) lines.push(`Loopt tegelijk met: ${group.join(", ")}.`);
+      const deps = await tx`select a.title from gov_library.flow_dependencies d join gov_library.nodes a on a.id = d.after_id
+        where d.node_id = ${id} order by a.title`;
+      if (deps.length) lines.push(`Pas na: ${deps.map((d) => d.title).join(", ")}.`);
+      if (n.flow_kind === "decision") {
+        const br = await tx`select b.label, b.kind, b.end_label, t.title as target from gov_library.flow_branches b
+          left join gov_library.nodes t on t.id = gov_library.visible_target(b.target_id) where b.decision_id = ${id} order by b.sort_key`;
+        if (br.length) lines.push("Dit is een beslispunt. " + br.map((x) => `Bij "${x.label}": ` + (x.kind === "end" || (x.kind === "node" && !x.target)
+          ? `einde${x.end_label ? ` (${x.end_label})` : ""}` : x.kind === "node" ? x.target : `door naar ${b + 1 < sib.length ? names(b + 1, nb) : "einde"}`) + ".").join(" "));
+      }
+      const inc = await tx`select d.title as decision, b.label from gov_library.flow_branches b join gov_library.nodes d on d.id = b.decision_id
+        where b.kind = 'node' and gov_library.visible_target(b.target_id) = ${id} order by d.title, b.sort_key`;
+      if (inc.length) lines.push(`Bereikt via beslispunt: ${inc.map((x) => `${x.decision} (${x.label})`).join(", ")}.`);
+      out.set(id, lines.join(" "));
+    }
+    return out;
+  },
+
   async titles(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select id, title from gov_library.nodes where id = any(${ids}::uuid[])`;

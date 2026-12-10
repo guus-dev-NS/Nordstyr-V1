@@ -78,6 +78,50 @@ describe("get_context", () => {
   });
 });
 
+describe("get_context: procespositie", () => {
+  const api = async (method: string, path: string, body?: unknown) => (await app.request(path, { method,
+    headers: { authorization: `Bearer ${await token({ tenant_id: ids.t, app_user_id: ids.owner })}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) })).json();
+  it("Taak levert positie, vorige/volgende, tegelijk, pas na en beslispunt als tekst; onzichtbare buren ontbreken", async () => {
+    const proc = (await api("POST", "/v1/library/nodes", { parent_id: ids.open, title: "Retourproces" })).id;
+    const t: Record<string, string> = {};
+    for (const x of ["Registreren", "Beoordelen", "Fotografeerzaken", "Terugbetalen", "Geheimcheck"])
+      t[x] = (await api("POST", "/v1/library/nodes", { parent_id: proc, title: x })).id;
+    const [{ l1 }] = await sql`select id as l1 from app.org_levels where tenant_id = ${ids.t} and rank = 1`;
+    await api("PATCH", `/v1/library/nodes/${t.Geheimcheck}`, { org_level_id: l1, visible_upward: false });
+    await api("PATCH", `/v1/library/nodes/${t.Fotografeerzaken}/flow`, { after: t.Beoordelen, flow_parallel: true });
+    await api("PATCH", `/v1/library/nodes/${t.Terugbetalen}/flow`, { after: t.Fotografeerzaken });
+    await api("PATCH", `/v1/library/nodes/${t.Geheimcheck}/flow`, { after: t.Registreren });
+    await api("PATCH", `/v1/library/nodes/${t.Beoordelen}/flow`, { flow_kind: "decision" });
+    await api("POST", `/v1/library/nodes/${t.Beoordelen}/branches`, { label: "Akkoord" });
+    await api("POST", `/v1/library/nodes/${t.Beoordelen}/branches`, { label: "Afgekeurd", kind: "end", end_label: "Geweigerd" });
+    await api("POST", `/v1/library/nodes/${t.Terugbetalen}/dependencies`, { after_id: t.Registreren });
+    for (const x of ["Beoordelen", "Terugbetalen", "Geheimcheck"]) {
+      const [{ id: v }] = await sql`select ${t[x]}::uuid as id`;
+      await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+        values (${ids.t}, ${v}, 1, 'published', ${sql.json({ format: "markdown", text: `retourzending ${x}` })}, ${ids.owner})`;
+    }
+    const lees = async (who: string) => (await call(await connect({ tenant_id: ids.t, app_user_id: ids[who] }), "get_context",
+      { question: "retourzending beoordelen terugbetalen geheimcheck" })).pages as { title: string; process?: string }[];
+    const pages = await lees("owner");
+    const by = (t2: string) => pages.find((p) => p.title === t2)!.process!;
+    expect(by("Beoordelen")).toContain('Taak 3 van 5 in proces "Retourproces"');
+    expect(by("Beoordelen")).toContain("Daarvoor: Geheimcheck.");
+    expect(by("Beoordelen")).toContain("Loopt tegelijk met: Fotografeerzaken.");
+    expect(by("Beoordelen")).toContain("beslispunt");
+    expect(by("Beoordelen")).toContain('"Afgekeurd": einde (Geweigerd)');
+    expect(by("Terugbetalen")).toContain("Pas na: Registreren.");
+    expect(by("Terugbetalen")).toContain("Daarvoor: Beoordelen, Fotografeerzaken.");
+    expect(by("Terugbetalen")).toContain("laatste onderdeel");
+    // Lezer (Werknemer) ziet Geheimcheck niet: nergens genoemd, telling zonder.
+    const rl = await lees("reader");
+    expect(rl.find((p) => p.title === "Geheimcheck")).toBeUndefined();
+    const txt = rl.map((p) => p.process ?? "").join(" ");
+    expect(txt).not.toContain("Geheimcheck");
+    await sql`delete from app.deliveries where tenant_id = ${ids.t} and query like 'retourzending%'`;   // leveringslog-tests hieronder blijven schoon
+  });
+});
+
 describe("Leveringslog", () => {
   it("lezer ziet eigen leveringen met AI-toepassing, vraag en titels", async () => {
     const r = await deliveries(ids.t, ids.reader);
