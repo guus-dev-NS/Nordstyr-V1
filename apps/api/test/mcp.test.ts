@@ -35,7 +35,7 @@ describe("MCP", () => {
 
   it("biedt lezende tools plus voorstellen (nooit publiceren)", async () => {
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
-    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_guardrails", "get_page", "list_library", "propose_change", "search_library"]);
+    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_context", "get_guardrails", "get_page", "list_library", "propose_change", "search_library"]);
   });
 
   it("list_library toont zichtbare structuur, onzichtbaar niet", async () => {

@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 
-export type Identity = { tenantId: string; userId: string };
+/** clientId = OAuth-client (AI-toepassing) uit het token; ontbreekt bij een gewone sessie. */
+export type Identity = { tenantId: string; userId: string; clientId?: string };
 /** Token van team NordStyr. Platformrechten worden daarnaast altijd in de database gecontroleerd. */
 export type PlatformIdentity = { authUserId: string };
 
@@ -31,7 +32,9 @@ export async function verifyToken(token: string): Promise<Identity | null> {
   const payload = await verify(token);
   if (!payload) return null;
   const tenantId = payload.tenant_id, userId = payload.app_user_id;
-  return typeof tenantId === "string" && typeof userId === "string" ? { tenantId, userId } : null;
+  if (typeof tenantId !== "string" || typeof userId !== "string") return null;
+  const clientId = typeof payload.client_id === "string" && /^[0-9a-f-]{36}$/i.test(payload.client_id) ? payload.client_id : undefined;
+  return clientId ? { tenantId, userId, clientId } : { tenantId, userId };
 }
 
 export async function verifyPlatformToken(token: string): Promise<PlatformIdentity | null> {

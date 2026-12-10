@@ -5,6 +5,7 @@ import { withContext } from "./db.js";
 import { pgStatus } from "./errors.js";
 import { admin } from "./admin.js";
 import { audit } from "./audit.js";
+import { deliveries } from "./deliveries.js";
 import { settings } from "./settings.js";
 import { library } from "./modules/gov_library.routes.js";
 import { governanceFor } from "./modules/registry.js";
@@ -75,5 +76,6 @@ app.get("/v1/nodes", async (c) => {
 });
 app.route("/v1/admin", admin);
 app.route("/v1/audit", audit);
+app.route("/v1/deliveries", deliveries);
 app.route("/v1/settings", settings);
 app.route("/v1/library", library);

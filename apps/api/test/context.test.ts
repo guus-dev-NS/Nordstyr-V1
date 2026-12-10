@@ -1,0 +1,108 @@
+// get_context (guardrails eerst, dan relevante zichtbare pagina's) en het leveringslog (/v1/deliveries).
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setup, teardown, token } from "./fixture.js";
+
+const { mcp, termsOf } = await import("../src/mcp.js");
+const { app } = await import("../src/app.js");
+const { sql } = await import("../src/db.js");
+
+let ids: Record<string, string> = {};
+const CLIENT = "6f1c2d3e-4b5a-4c6d-8e7f-001122334455";
+
+async function connect(claims: Record<string, unknown>) {
+  const bearer = await token(claims);
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL("http://mcp.test/mcp"), {
+    requestInit: { headers: { authorization: `Bearer ${bearer}` } },
+    fetch: async (url, init) => mcp.request(new Request(url, init)),
+  }));
+  return client;
+}
+const call = async (c: Client, name: string, args: Record<string, unknown>) => {
+  const r = await c.callTool({ name, arguments: args }) as { content: { text: string }[] };
+  return JSON.parse(r.content[0].text);
+};
+const deliveries = async (t: string, u: string, qs = "") =>
+  (await app.request(`/v1/deliveries${qs}`, { headers: { authorization: `Bearer ${await token({ tenant_id: t, app_user_id: u })}` } })).json();
+
+beforeAll(async () => {
+  ids = await setup();
+  const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 1`;
+  const [{ root }] = await sql`select id as root from app.departments where tenant_id = ${ids.t} and parent_id is null`;
+  const add = async (title: string, text: string, extra: { org_wide?: boolean; node?: string } = {}) => {
+    const node = extra.node ?? (await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_wide)
+      values (${ids.t}, ${kast}, ${title}, ${ids.owner}, ${extra.org_wide ? null : root}, ${extra.org_wide ?? false}) returning id`)[0].id;
+    await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+      values (${ids.t}, ${node}, 1, 'published', ${sql.json({ format: "markdown", text })}, ${ids.owner})`;
+    return node as string;
+  };
+  ids.code = await add("Gedragscode", "Wees eerlijk en snel naar klanten.", { org_wide: true });
+  ids.proc = await add("Klachtenproces", "Reageer binnen twee werkdagen op een klacht.");
+  await add("Directie", "Klacht over de directie: vertrouwelijk.", { node: ids.geheim });
+});
+afterAll(async () => { await teardown(ids); });
+
+describe("get_context", () => {
+  it("zoektermen zonder stopwoorden", () => {
+    expect(termsOf("Hoe handelen we een klacht af?")).toEqual(["handelen", "klacht"]);
+  });
+
+  it("guardrails eerst, dan relevante zichtbare pagina's; afgeschermd niet", async () => {
+    const c = await connect({ tenant_id: ids.t, app_user_id: ids.reader, client_id: CLIENT });
+    const r = await call(c, "get_context", { question: "Hoe handelen we een klacht af?" });
+    expect(r.guardrails.map((p: { title: string }) => p.title)).toEqual(["Gedragscode"]);
+    expect(r.guardrails[0].text).toContain("eerlijk");
+    expect(r.pages.map((p: { title: string }) => p.title)).toEqual(["Klachtenproces"]);
+    expect(r.pages[0]).toMatchObject({ version: 1, path: ["Klachtenproces"], text: expect.stringContaining("twee werkdagen") });
+  });
+
+  it("niets passends: geen pagina's en een eerlijke melding", async () => {
+    const c = await connect({ tenant_id: ids.t, app_user_id: ids.reader });
+    const r = await call(c, "get_context", { question: "vakantiedagen opnemen" });
+    expect(r.pages).toEqual([]);
+    expect(r.note).toContain("verzin niets");
+  });
+
+  it("andere tenant krijgt niets", async () => {
+    const c = await connect({ tenant_id: ids.t2, app_user_id: ids.other });
+    const r = await call(c, "get_context", { question: "klacht gedragscode" });
+    expect([...r.guardrails, ...r.pages]).toEqual([]);
+  });
+});
+
+describe("Leveringslog", () => {
+  it("lezer ziet eigen leveringen met AI-toepassing, vraag en titels", async () => {
+    const r = await deliveries(ids.t, ids.reader);
+    expect(r.scope).toBe("own");
+    const ctx = r.items.find((i: { tool: string; query: string }) => i.tool === "get_context" && i.query?.includes("klacht"));
+    expect(ctx.client).toBe("Onbekende AI-toepassing");   // lokaal geen auth.oauth_clients: id wel, naam niet
+    expect(ctx.items.map((i: { title: string }) => i.title)).toEqual(["Gedragscode", "Klachtenproces"]);
+    expect(r.items.every((i: { user_id: string }) => i.user_id === ids.reader)).toBe(true);
+  });
+
+  it("get_page wordt ook gelogd", async () => {
+    const c = await connect({ tenant_id: ids.t, app_user_id: ids.reader });
+    await call(c, "get_page", { id: ids.proc });
+    const r = await deliveries(ids.t, ids.reader, "?client=app");
+    expect(r.items[0]).toMatchObject({ tool: "get_page", client: "NordStyr-app", items: [{ id: ids.proc, version: 1 }] });
+  });
+
+  it("zonder audit.read geen leveringen van anderen; met audit.read wel; andere tenant niets", async () => {
+    expect((await deliveries(ids.t, ids.owner)).items).toEqual([]);
+    const all = await deliveries(ids.t, ids.admin);
+    expect(all.scope).toBe("organization");
+    expect(all.items.some((i: { user_id: string }) => i.user_id === ids.reader)).toBe(true);
+    // Andere tenant ziet alleen zijn eigen (lege) vraag, niets van tenant t.
+    expect((await deliveries(ids.t2, ids.other)).items.map((i: { user_id: string }) => i.user_id)).toEqual([ids.other]);
+  });
+
+  it("beheerder ziet geen titels van pagina's die hij zelf niet mag lezen", async () => {
+    await sql`insert into app.deliveries (tenant_id, user_id, tool, items)
+      values (${ids.t}, ${ids.owner}, 'get_page', ${sql.json([{ id: ids.geheim, version: 1 }])})`;
+    const all = await deliveries(ids.t, ids.admin);
+    const row = all.items.find((i: { user_id: string }) => i.user_id === ids.owner);
+    expect(row.items[0].title).toBeNull();
+  });
+});

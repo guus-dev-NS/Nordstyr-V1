@@ -1,5 +1,5 @@
 // Governance-module 'gov_library': kasten, boeken, pagina's (schema gov_library).
-import type { GovernanceModule } from "./types.js";
+import type { GovernanceModule, Page } from "./types.js";
 
 export const govLibrary: GovernanceModule = {
   code: "gov_library",
@@ -67,6 +67,29 @@ export const govLibrary: GovernanceModule = {
       order by ow.path
       limit ${limit}`;
     return rows as never;
+  },
+
+  async relevant(tx, terms, limit, exclude) {
+    if (!terms.length) return [];
+    // Score: treffer in titel telt 3, in inhoud 1, per zoekterm. Fase 2 vervangt dit door hybride zoeken + reranker.
+    const pats = terms.map((t) => `%${t.replace(/[\\%_]/g, (m) => "\\" + m)}%`);
+    const top = await tx`
+      select n.id from gov_library.nodes n
+      join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      cross join lateral (select sum((case when n.title ilike p then 3 else 0 end) + (case when v.content::text ilike p then 1 else 0 end)) as score
+                          from unnest(${pats}::text[]) p) s
+      where s.score > 0 and not (n.id = any(${exclude}::uuid[]))
+      order by s.score desc, n.title
+      limit ${limit}`;
+    const pages: Page[] = [];
+    for (const { id } of top) { const p = await this.get(tx, id as string); if (p) pages.push(p); }
+    return pages;
+  },
+
+  async titles(tx, ids) {
+    if (!ids.length) return new Map();
+    const rows = await tx`select id, title from gov_library.nodes where id = any(${ids}::uuid[])`;
+    return new Map(rows.map((r) => [r.id as string, r.title as string]));
   },
 
   // effective_access is leesbaar voor access.manage, knopen alleen met eigen leesrecht (beheerder is geen

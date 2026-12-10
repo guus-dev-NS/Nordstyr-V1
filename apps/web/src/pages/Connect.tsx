@@ -24,7 +24,7 @@ export function Connect() {
             <li>Open Claude (web of desktop), ga naar Instellingen en dan Connectors.</li>
             <li>Kies "Aangepaste connector toevoegen", naam <b>NordStyr</b>, en plak de koppel-URL.</li>
             <li>Klik op Verbinden, log in met Microsoft en kies Toestaan.</li>
-            <li>Vraag in een chat bijvoorbeeld: "Zoek in NordStyr hoe onze onboarding werkt."</li>
+            <li>Vraag in een chat bijvoorbeeld: "Hoe werkt onze onboarding? Gebruik NordStyr."</li>
           </ol>
           <p className="muted">Bij Claude Team of Enterprise voegt een eigenaar de connector toe voor de organisatie.</p>
         </Card>
@@ -38,8 +38,17 @@ export function Connect() {
             <li>Gebruik Copilot Chat in agentmodus; de NordStyr-tools staan in de lijst.</li>
           </ol>
         </Card>
+        <Card title="Microsoft Copilot Studio">
+          <ol className="steps">
+            <li>Open je agent in Copilot Studio, ga naar Tools, kies "Add a tool", "New tool" en dan "Model Context Protocol".</li>
+            <li>Naam <b>NordStyr</b>, beschrijving "Goedgekeurde bedrijfskennis: processen, beleid en guardrails", en plak de koppel-URL.</li>
+            <li>Authenticatie: OAuth 2.0, type "Dynamic discovery". Kies Create en daarna Next.</li>
+            <li>Maak een verbinding, log in met Microsoft, kies Toestaan en dan "Add to agent".</li>
+          </ol>
+          <p className="muted">Nog in test. Werkt het niet, laat het ons weten.</p>
+        </Card>
       </div>
-      <p className="muted">Andere toepassingen die MCP met OAuth ondersteunen (zoals Copilot Studio) werken met dezelfde URL. Die zijn nog niet door ons getest.</p>
+      <p className="muted">Andere toepassingen die MCP met OAuth ondersteunen werken met dezelfde URL. Wat er aan elke toepassing geleverd is, zie je in het <a href="#/deliveries">leveringslog</a>.</p>
     </>
   );
 }

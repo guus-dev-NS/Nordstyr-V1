@@ -9,6 +9,7 @@ import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
+import { Deliveries } from "./pages/Deliveries";
 import { Library } from "./pages/Library";
 import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
@@ -83,7 +84,8 @@ function Shell() {
         <div className="navlist">{link("proposals", "Voorstellen", section === "proposals")}
           {link("library", "Bibliotheek", section === "library")}</div>
         <div className="navgrp">Deliver</div>
-        <div className="navlist">{link("connect", "AI koppelen", section === "connect")}</div>
+        <div className="navlist">{link("connect", "AI koppelen", section === "connect")}
+          {link("deliveries", "Leveringslog", section === "deliveries")}</div>
         <div className="navfoot">
           {platform && <div className="navlist">{link("platform", "Platform", section === "platform")}</div>}
           {(can?.access_manage || can?.tenant_settings || can?.audit_read) &&
@@ -99,6 +101,7 @@ function Shell() {
         <ErrorNote error={me.error} />
         {section === "library" && <Library id={a} />}
         {section === "connect" && <Connect />}
+        {section === "deliveries" && <Deliveries />}
         {section === "proposals" && <Proposals node={a} version={b} />}
         {section === "capture" && <Capture />}
         {section === "platform" && platform && <Platform id={a} />}
