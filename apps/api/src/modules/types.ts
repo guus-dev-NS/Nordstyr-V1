@@ -6,7 +6,7 @@ export type Item = { id: string; title: string; level?: string | null; position?
 /** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };
-export type Page = Item & { version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
+export type Page = Item & { process?: string; version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 
 /** Governance-module: hoe een klant processen en kennis vastlegt (bibliotheek nu; ISO, SQEME later). */
 export interface GovernanceModule {
@@ -23,6 +23,8 @@ export interface GovernanceModule {
   /** Meest relevante goedgekeurde pagina's voor een vraag (zoektermen), met inhoud, pad en eigenaar; zonder
    *  de ids in `exclude` (bijv. guardrails die al geleverd zijn). Alleen wat de gebruiker mag lezen. */
   relevant(tx: Tx, terms: string[], limit: number, exclude: string[]): Promise<Page[]>;
+  /** Positie in het proces als leesbare tekst, per Taak/Stap-id (andere ids ontbreken). Alleen zichtbare buren. */
+  processText?(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** Titels van items die de gebruiker mag zien; onzichtbare ids ontbreken in het resultaat. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de

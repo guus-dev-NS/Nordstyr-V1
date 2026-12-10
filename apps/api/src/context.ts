@@ -31,11 +31,14 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
     budget -= body.length;
     return { id: p.id, title: p.title, level: p.level ?? null, path: p.path,
       trail: p.trail?.map((c) => `${c.level}: ${c.title}`), owner: p.owner ?? null, version: p.version,
-      sources: p.sources ?? [], text: body, ...(body.length < full.length ? { truncated: true } : {}) };
+      sources: p.sources ?? [], ...(p.process ? { process: p.process } : {}), text: body, ...(body.length < full.length ? { truncated: true } : {}) };
   };
   // Guardrails uit referentiedata (los van de governance-module), daarna relevante bibliotheekpagina's.
   const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
-  const pages = ((await gov?.relevant(tx, termsOf(question), maxPages, [])) ?? []).map(shape);
+  const found = (await gov?.relevant(tx, termsOf(question), maxPages, [])) ?? [];
+  // Taak/Stap: positie in het proces (volgorde, tegelijk, pas na, beslispunten) als tekst erbij.
+  const flow = (await gov?.processText?.(tx, found.filter((p) => (p.position ?? 0) >= 4).map((p) => p.id))) ?? new Map<string, string>();
+  const pages = found.map((p) => shape({ ...p, process: flow.get(p.id) }));
   return { question, guardrails, pages,
     note: pages.length ? "Organisatiebrede guardrails gaan vóór afdelingskennis. Bij 'truncated' de volledige tekst via get_page."
       : "Geen goedgekeurde pagina's gevonden die bij deze vraag passen (of je mag ze niet lezen). Zeg dat eerlijk; verzin niets." };
