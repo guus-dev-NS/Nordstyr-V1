@@ -51,6 +51,8 @@ function Login() {
 function Shell() {
   const route = useRoute();
   const me = useApi<Me>("/v1/me");
+  // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
+  const waiting = useApi<unknown[]>("/v1/library/proposals").data?.length ?? 0;
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
   const [platform, setPlatform] = useState(false);
@@ -69,8 +71,6 @@ function Shell() {
   }
   const [section, a, b] = route;
   const can = me.data?.can;
-  // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
-  const waiting = useApi<unknown[]>("/v1/library/proposals").data?.length ?? 0;
   const link = (href: string, label: string, active: boolean, icon?: ReactNode) =>
     <a className={icon ? "navitem" : "navitem sub"} href={`#/${href}`} aria-current={active ? "page" : undefined}>
       {icon ? <span className="l">{icon}{label}</span> : label}

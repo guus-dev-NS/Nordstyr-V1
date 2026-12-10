@@ -229,11 +229,11 @@ function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void
     <Card title={parent ? "Onderdeel toevoegen" : "Kast toevoegen"}>
       <ErrorNote error={error} />
       <div className="row">
-        <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label="Soort">
-          {types.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-        {!parent && <select className="input" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Afdeling">
+        <Field label="Soort"><select className="input" value={type} onChange={(e) => setType(e.target.value)}>
+          {types.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+        {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          {orgWide && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select>}
+          {orgWide && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select></Field>}
         <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
       </div>
