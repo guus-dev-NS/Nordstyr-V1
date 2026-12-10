@@ -131,20 +131,22 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
   );
 }
 
-type AiRow = { tenant_id: string; daily_tenant: number; daily_user_max: number; used_today: string | number; used_30d: string | number; blocked_30d: string | number };
+type AiRow = { tenant_id: string; daily_tenant: number; daily_user_max: number; used_today: string | number; used_30d: string | number; blocked_30d: string | number; rate_user_min: number; rate_tenant_min: number };
 
 /** AI-plafonds per klant: totaal per dag en maximum per gebruiker (de klantbeheerder kiest daaronder). Alleen aantallen, nooit inhoud. */
 function AiLimits({ tenantId }: { tenantId: string }) {
   const ai = useApi<AiRow[]>("/platform/ai");
   const row = ai.data?.find((r) => r.tenant_id === tenantId);
-  const [f, setF] = useState({ tenant: "", user: "" });
+  const [f, setF] = useState({ tenant: "", user: "", rUser: "", rTenant: "" });
   const [error, setError] = useState<Error | null>(null);
   const [saved, setSaved] = useState(false);
-  useEffect(() => { if (row) setF({ tenant: String(row.daily_tenant), user: String(row.daily_user_max) }); }, [row?.daily_tenant, row?.daily_user_max]);
+  useEffect(() => { if (row) setF({ tenant: String(row.daily_tenant), user: String(row.daily_user_max), rUser: String(row.rate_user_min), rTenant: String(row.rate_tenant_min) }); },
+    [row?.daily_tenant, row?.daily_user_max, row?.rate_user_min, row?.rate_tenant_min]);
   async function save() {
     setError(null); setSaved(false);
     try {
       await api(`/platform/tenants/${tenantId}/ai-limits`, { method: "PUT", body: { daily_tenant: Number(f.tenant), daily_user_max: Number(f.user) } });
+      await api(`/platform/tenants/${tenantId}/rate-limits`, { method: "PUT", body: { per_user_min: Number(f.rUser), per_tenant_min: Number(f.rTenant) } });
       setSaved(true); ai.reload();
     } catch (e) { setError(e as Error); }
   }
@@ -155,7 +157,11 @@ function AiLimits({ tenantId }: { tenantId: string }) {
       <div className="row">
         <Field label="Per dag, hele organisatie"><input className="input" type="number" min={0} value={f.tenant} onChange={(e) => setF({ ...f, tenant: e.target.value })} /></Field>
         <Field label="Max. per gebruiker per dag"><input className="input" type="number" min={0} value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} /></Field>
-        <button className="btn btn-secondary" disabled={f.tenant === "" || f.user === ""} onClick={save}>Opslaan</button>
+      </div>
+      <div className="row">
+        <Field label="Verzoeken per minuut, per gebruiker"><input className="input" type="number" min={1} value={f.rUser} onChange={(e) => setF({ ...f, rUser: e.target.value })} /></Field>
+        <Field label="Verzoeken per minuut, hele organisatie"><input className="input" type="number" min={1} value={f.rTenant} onChange={(e) => setF({ ...f, rTenant: e.target.value })} /></Field>
+        <button className="btn btn-secondary" disabled={Object.values(f).some((v) => v === "")} onClick={save}>Opslaan</button>
         {saved && <span className="muted">Opgeslagen.</span>}
       </div>
     </Card>

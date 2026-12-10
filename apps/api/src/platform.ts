@@ -117,6 +117,17 @@ platform.put("/platform/tenants/:id/ai-limits", async (c) => {
   }));
 });
 
+// Verzoeklimiet per minuut (alle API- en MCP-routes): per gebruiker en per tenant. Standaard 180 en 1200.
+platform.put("/platform/tenants/:id/rate-limits", async (c) => {
+  const body = z.object({ per_user_min: z.int().min(1).max(100000), per_tenant_min: z.int().min(1).max(1000000) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await asPlatform(c.get("authUserId"), async (tx) => {
+    await tx`select app.platform_set_rate_limits(${c.req.param("id")}, ${body.data.per_user_min}, ${body.data.per_tenant_min})`;
+    return { ok: true };
+  }));
+});
+
 platform.get("/platform/tenants/:id/export", async (c) =>
   reply(c, await asPlatform(c.get("authUserId"), async (tx) =>
     (await tx`select app.platform_export_tenant(${c.req.param("id")}) as e`)[0].e)));

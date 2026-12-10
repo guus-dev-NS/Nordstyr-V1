@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
+import { rateBody, rateLimit } from "./rate.js";
 import { pgStatus } from "./errors.js";
 import { admin } from "./admin.js";
 import { audit } from "./audit.js";
@@ -31,6 +32,8 @@ app.use("/v1/*", async (c, next) => {
   const identity = token ? await verifyToken(token) : null;
   if (!identity) return c.json({ error: "unauthorized" }, 401);
   c.set("identity", identity);
+  const blocked = await rateLimit(identity);
+  if (blocked) return c.json(rateBody(blocked), 429, { "Retry-After": String(blocked.retryAfter) });
   await next();
 });
 

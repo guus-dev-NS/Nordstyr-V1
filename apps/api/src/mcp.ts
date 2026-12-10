@@ -10,6 +10,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
+import { rateBody, rateLimit } from "./rate.js";
 import { buildContext, MAX_CONTEXT_PAGES, MAX_GUARDRAILS, termsOf } from "./context.js";
 import { logDelivery } from "./deliveries.js";
 import { activeModules, governanceFor, referenceFor } from "./modules/registry.js";
@@ -113,6 +114,8 @@ mcp.all("/mcp", async (c) => {
       "WWW-Authenticate": `Bearer resource_metadata="${resourceMetadataUrl()}"`,
     });
   }
+  const blocked = await rateLimit(identity).catch(() => null);
+  if (blocked) return c.json(rateBody(blocked), 429, { "Retry-After": String(blocked.retryAfter) });
   // Connector staat uit voor deze tenant: doen alsof hij niet bestaat.
   const enabled = await withContext(identity.tenantId, identity.userId, async (tx) => (await activeModules(tx)).has("connector_mcp"))
     .catch(() => null);
