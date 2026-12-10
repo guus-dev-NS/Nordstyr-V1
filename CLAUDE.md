@@ -1,50 +1,41 @@
 # NordStyr v1
 
-Multi-tenant SaaS: goedgekeurde bedrijfskennis (bibliotheek) die via MCP als context naar AI-toepassingen gaat.
-Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1mwf9co4zjAGLfqymV) en afwijkingenregister.
+Multi-tenant SaaS: goedgekeurde bedrijfskennis (bibliotheek) gaat via MCP als context naar AI-toepassingen.
+Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1mwf9co4zjAGLfqymV) + afwijkingenregister.
 
-## Stack
-- Postgres 17 op Supabase (EU, Frankfurt), project-ref `ykrxrlifqhyobglcrseh`. Code blijft Postgres-puur.
-- TypeScript-monorepo (pnpm): `apps/api` Hono (API + MCP + platform), `apps/web` Vite + React SPA (headless: praat alleen met de API).
+## Stack en hosting
+- Postgres 17 op Supabase (EU Frankfurt), ref `ykrxrlifqhyobglcrseh`. SQL blijft Postgres-puur.
+- pnpm-monorepo: `apps/api` Hono (API + MCP + platform), `apps/web` Vite + React SPA (headless, alleen via API).
+- API = Supabase Edge Function `api` (`src/edge.ts`, `build:edge`, deploy `.github/workflows/deploy-api.yml` bij merge). Edge-secrets: `WEB_ORIGIN`, `MCP_PUBLIC_URL`, `EXTRACTION_PROVIDER`/`EXTRACTION_MODEL`, per aanbieder `MISTRAL_API_KEY`, `AZURE_OPENAI_*`, `OPENAI_COMPAT_*`.
+- Web = Cloudflare Workers static assets (`wrangler.jsonc`, `npx wrangler deploy`): https://nordstyr-v1.guus-ca4.workers.dev
+- Tussenhosting; eindhost na pilots. Draagbaar: `src/main.ts` = enige samenstelling, `src/server.ts` = zelfde API op Node.
 
-## Mappen
-- `supabase/migrations/` SQL-migraties, enige plek voor schemawijzigingen. Nooit handwerk in het dashboard.
-- `supabase/tests/*.test.sql` pgTAP-tests: isolatie, rechtenmatrix, schema-lint. Blokkerend in CI.
-- `docs/schema.md` korte schema-samenvatting. Lees dit, niet alle migraties.
-- `scripts/db-test.sh` migraties op lege db + alle tests (`DATABASE_URL` verplicht).
-- `apps/api` Hono-API: `src/auth.ts` (JWT → tenant_id/app_user_id), `src/db.ts` (`withContext`), `src/app.ts` (routes), `src/mcp.ts` (MCP-server op /mcp: `get_context` (guardrails eerst, dan relevante pagina's), lezen + `propose_change`, dat nooit publiceert; elke levering gelogd via `src/deliveries.ts` in `app.deliveries`, scherm Deliver > Leveringslog), `src/admin.ts` (rollenbouwer-API /v1/admin, access.manage), `src/platform.ts` (platform-API voor team NordStyr), `src/settings.ts` (tenantinstellingen, o.a. AI-model), `src/capture/` (documentimport: `extract.ts` omzetten naar Markdown, `model.ts` taalmodel-adapters; nieuw model = entry in `PROVIDERS`; `store.ts` opslag origineel, Supabase Storage via `SUPABASE_SECRET_KEYS`), `src/modules/` (adapters; `gov_library.routes.ts` = bibliotheekbeheer op /v1/library). Tests: `pnpm --filter @nordstyr/api test` na db-test.sh.
+## Commando's
+- DB: `scripts/db-test.sh` (migraties op lege db + pgTAP; `DATABASE_URL` verplicht). Eén test: `scripts/db-test.sh supabase/tests/<file>` (+ `SKIP_MIGRATE=1` als migraties gelijk bleven).
+- API-tests na db-test: `pnpm --filter @nordstyr/api test`. Alles: `pnpm test`, `pnpm typecheck`. Web build: `pnpm --filter @nordstyr/web build`.
 
-## Hosting (tussenoplossing, besluit Guus 9 dec 2026; eindhost na pilots)
-- API = Supabase Edge Function `api` (`apps/api/src/edge.ts`, gebundeld door `build:edge`, deploy via `.github/workflows/deploy-api.yml` met repo-secret `SUPABASE_ACCESS_TOKEN`). URL: `https://ykrxrlifqhyobglcrseh.supabase.co/functions/v1/api`. Edge-secrets: `WEB_ORIGIN`, `MCP_PUBLIC_URL`, optioneel per taalmodel-aanbieder (`MISTRAL_API_KEY`, `AZURE_OPENAI_ENDPOINT`/`AZURE_OPENAI_API_KEY`, `OPENAI_COMPAT_BASE_URL`/`OPENAI_COMPAT_API_KEY`) en standaard `EXTRACTION_PROVIDER`/`EXTRACTION_MODEL`.
-- Webapp = Cloudflare Workers static assets (`wrangler.jsonc`, build `pnpm --filter @nordstyr/web build`, deploy `npx wrangler deploy`). URL: `https://nordstyr-v1.guus-ca4.workers.dev`.
-- Draagbaar: `src/main.ts` is de enige samenstelling; `src/server.ts` draait dezelfde API op Node.
+## Waar staat wat
+- `supabase/migrations/` enige plek voor schemawijzigingen. `supabase/tests/*.test.sql` isolatie, rechtenmatrix, schema-lint (blokkerend in CI). `docs/schema.md` schema-samenvatting: lees dit, niet alle migraties.
+- `apps/api/src`: `auth.ts` (JWT → tenant/app_user), `db.ts` (`withContext`), `app.ts` (routes), `admin.ts` (rollenbouwer /v1/admin), `platform.ts` (team NordStyr), `settings.ts` (tenantinstellingen o.a. AI-model), `deliveries.ts` (leveringslog), `mcp.ts` (/mcp: `get_context`, `get_guardrails`, lezen, `propose_change` publiceert nooit), `capture/` (import: `extract.ts`, `model.ts` adapters, nieuw model = entry in `PROVIDERS`, `store.ts` origineel in Storage), `sources/registry.ts` (externe bronnen), `modules/` (`gov_library.routes.ts` = /v1/library).
+- `apps/web`: huisstijl alleen in `src/theme/tokens.css` (test weigert kleuren elders); data alleen via `src/api.ts`; `/trust` openbaar; `#/platform` alleen met claim `platform_admin`. Config `.env.local` (zie `.env.example`).
 
-## Webapp
-- Huisstijl op één plek: `apps/web/src/theme/tokens.css` (kleuren, fonts, maten). `components.css` gebruikt alleen variabelen; een test weigert kleurwaarden buiten tokens.css.
-- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Openbaar zonder login: `/trust` (trust center, inhoud in `pages/Trust.tsx`, open punten `[invullen]`). Platformscherm `#/platform` alleen bij token-claim `platform_admin`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
-
-## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
-- Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).
-- Modules: `governance` (nu `gov_library`, later ISO/SQEME), `identity` (sso_entra/google/saml), `connector` (connector_mcp).
-- De kern verwijst nooit naar een module. Een module met data krijgt een eigen schema, verwijst via `(tenant_id, id)` naar de kern en levert `<schema>.on_access_change(tenant)`.
-- API: governance via `apps/api/src/modules/types.ts` (`GovernanceModule`), keuze in `modules/registry.ts`. Nieuwe module = catalogusrij in `app.modules` + adapter + tests.
-- Modules aan/uit en plan/limieten: alleen team NordStyr (`app.platform_*`, rol `nordstyr_platform`, `/platform/*`). Klanten kunnen `app.tenant_modules` niet lezen.
+## Modulair (modulaire monoliet, geen microservices)
+- Kern = schema `app`. Modules: `governance` (`gov_library`), `identity` (sso_entra/google/saml), `connector`. Kern verwijst nooit naar een module; module met data = eigen schema, FK via `(tenant_id, id)`, levert `<schema>.on_access_change(tenant)`.
+- Governance-API via `modules/types.ts` (`GovernanceModule`) + `modules/registry.ts`. Nieuwe module = rij in `app.modules` + adapter + tests.
+- Modules aan/uit, plan/limieten: alleen team NordStyr (`app.platform_*`, rol `nordstyr_platform`). Klanten lezen `app.tenant_modules` niet.
 
 ## Regels (niet onderhandelbaar)
-- Alle tabellen in schema `app` of een moduleschema (niet ontsloten via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, audit-trigger `app.audit_row()`.
-- Cross-tenant verwijzingen onmogelijk: samengestelde FK's `(tenant_id, x_id)`.
-- Context per transactie via `app.set_context(tenant, user)`; zonder context nul rijen.
-- Rechten: `app.has_permission(code, department)`. Nieuwe rechtcode = rij in `app.permissions` + test.
-- Login: `app.custom_access_token_hook` zet tenant_id + app_user_id (en `platform_admin` voor team NordStyr) in het token; tenant via `app.tenant_identity_providers` (Entra tid, Google hd, SAML-provider), nooit via e-maildomein.
+- Tabellen alleen in `app` of een moduleschema (niet via Data API). Elke tabel: `tenant_id not null`, RLS `enable` + `force`, policies `to nordstyr_user`, trigger `app.audit_row()`. Cross-tenant FK's onmogelijk: `(tenant_id, x_id)`.
+- Context per transactie via `app.set_context(tenant, user)`; zonder context nul rijen. Rechten: `app.has_permission(code, department)`; nieuwe code = rij in `app.permissions` + test.
+- Login: `app.custom_access_token_hook` zet tenant_id, app_user_id (en `platform_admin`); tenant via `app.tenant_identity_providers`, nooit via e-maildomein.
 - Onzichtbaar = 404, nooit 403. Beheerder is niet automatisch lezer.
-- Buiten scope v1: alternatieve weergaven van de bibliotheek (bijv. ISO).
-- Hybride second brain (besluit Guus 10 dec 2026): NordStyr slaat op wat nergens anders een thuis heeft; wat al in systemen staat wordt gerefereerd (`gov_library.node_sources`, adapter = connectormodule, `apps/api/src/sources/registry.ts`), nooit gekopieerd. Organisatiebrede kast (`org_wide`, alleen access.manage) = guardrails voor iedereen, via MCP `get_guardrails`.
-- Tests voor isolatie en rechten nooit aanpassen om groen te worden. Elke nieuwe tabel/actie breidt ze uit.
-- Geen secrets in de repo. Migraties op het remote project alleen na akkoord van Guus.
+- Hybride second brain: sla op wat nergens anders thuis is; wat in systemen staat wordt gerefereerd (`gov_library.node_sources`), nooit gekopieerd. Kast `org_wide` (alleen access.manage) = guardrails voor iedereen.
+- AI-model: klant kiest model, alleen NordStyr-platformsleutels; model krijgt nooit directe DB-toegang, output alleen als voorstel.
+- Buiten scope v1: alternatieve bibliotheekweergaven (bijv. ISO).
+- Isolatie- en rechtentests nooit aanpassen om groen te worden; elke nieuwe tabel/actie breidt ze uit. Geen secrets in de repo.
+- Remote migraties: alleen na akkoord van Guus; de Supabase GitHub-integratie past ze toe bij merge naar main (production branch = main). Nooit handmatig of via `apply_migration`. Versie in bestandsnaam uniek en nieuwer dan de laatste remote.
 
 ## Werkwijze (token-zuinig)
-- Lees gericht: `grep`/regelbereik, geen hele bestanden als het niet hoeft.
-- Lees NIET: het HTML-prototype (300 KB, alleen grep op een scherm), `.claude/skills/**/references` tenzij nodig, lockfiles.
-- Kleine PR's, één onderwerp. Na een falende test alleen die test opnieuw: `scripts/db-test.sh supabase/tests/<file>` (met `SKIP_MIGRATE=1` als migraties niet veranderden).
-- Supabase-vragen: skill `supabase` (in `.claude/skills`), Postgres/RLS-performance: `supabase-postgres-best-practices`.
-- Remote migraties: de Supabase GitHub-integratie past nieuwe migraties toe bij merge naar main (sinds 9 dec 2026; production branch in Supabase = `main`, gecorrigeerd 10 dec). Nooit handmatig of via `apply_migration` toepassen. Bestandsnaam-versie moet uniek en nieuwer zijn dan de laatste in `supabase_migrations.schema_migrations`.
+- Eén onderwerp per thread en per PR; klein houden.
+- Lees gericht (`grep`, regelbereik). Lees NIET: HTML-prototype (alleen grep), `.claude/skills/**/references` tenzij nodig, lockfiles.
+- Skills: `supabase`, `supabase-postgres-best-practices` (in `.claude/skills`).
