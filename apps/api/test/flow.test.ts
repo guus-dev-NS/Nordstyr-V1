@@ -11,7 +11,8 @@ const call = async (method: string, path: string, who: string, body?: unknown) =
   app.request(path, { method, headers: { authorization: `Bearer ${tk[who]}`, "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body) });
 const json = async (method: string, path: string, who: string, body?: unknown) => (await call(method, path, who, body)).json();
-type Flow = { can_edit: boolean; items: { id: string; title: string; flow_kind: string; readiness: string;
+type Flow = { can_edit: boolean; items: { id: string; title: string; flow_kind: string; readiness: string; flow_parallel: boolean;
+  depends_on: { id: string; node_id: string; title: string }[];
   branches: { id: string; label: string; kind: string; target_id: string | null; end_label: string | null }[] }[] };
 
 const n: Record<string, string> = {};
@@ -68,9 +69,41 @@ describe("Procesvolgorde en beslispunten", () => {
     expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "reader", { after: null })).status).toBe(404);
   });
 
+  it("tegelijk en pas na: over processen heen, kring = 400, onzichtbaar = weg", async () => {
+    n.proc2 = (await json("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, title: "Leveranciers" })).id;
+    n.E = (await json("POST", "/v1/library/nodes", "owner", { parent_id: n.proc2, title: "E" })).id;
+    const p = await json("PATCH", `/v1/library/nodes/${n.C}/flow`, "owner", { flow_parallel: true });
+    expect(p.flow_parallel).toBe(true);
+    expect((await call("PATCH", `/v1/library/nodes/${n.proc}/flow`, "owner", { flow_parallel: true })).status).toBe(400);
+    const dep = await json("POST", `/v1/library/nodes/${n.C}/dependencies`, "owner", { after_id: n.E });
+    expect(dep.node_id).toBe(n.E);
+    expect((await call("POST", `/v1/library/nodes/${n.C}/dependencies`, "owner", { after_id: n.E })).status).toBe(409);
+    expect((await call("POST", `/v1/library/nodes/${n.A}/dependencies`, "owner", { after_id: n.D })).status).toBe(201);
+    const cyc = await call("POST", `/v1/library/nodes/${n.E}/dependencies`, "owner", { after_id: n.C });
+    expect(cyc.status).toBe(400);
+    expect((await cyc.json()).message).toContain("kring");
+    const f = await json("GET", `/v1/library/nodes/${n.proc}/flow`, "owner") as Flow;
+    const c = f.items.find((i) => i.id === n.C)!;
+    expect(c.flow_parallel).toBe(true);
+    expect(c.depends_on).toEqual([{ id: dep.id, node_id: n.E, title: "E" }]);
+    const e = await json("GET", `/v1/library/nodes/${n.E}/dependencies`, "owner");
+    expect(e.needed_by.map((x: { node_id: string }) => x.node_id)).toEqual([n.C]);
+    expect(e.can_edit).toBe(true);
+    // Lezer: A pas na D (onzichtbaar) valt weg; wijzigen = 404.
+    const fr = await json("GET", `/v1/library/nodes/${n.proc}/flow`, "reader") as Flow;
+    expect(fr.items.find((i) => i.id === n.A)!.depends_on).toEqual([]);
+    expect(JSON.stringify(fr)).not.toContain(n.D);
+    expect((await call("GET", `/v1/library/nodes/${n.D}/dependencies`, "reader")).status).toBe(404);
+    expect((await call("POST", `/v1/library/nodes/${n.A}/dependencies`, "reader", { after_id: n.E })).status).toBe(404);
+    expect((await call("DELETE", `/v1/library/nodes/${n.C}/dependencies/${dep.id}`, "reader")).status).toBe(404);
+    expect((await call("DELETE", `/v1/library/nodes/${n.C}/dependencies/${dep.id}`, "owner")).status).toBe(204);
+  });
+
   it("andere tenant ziet en raakt niets", async () => {
     expect((await call("GET", `/v1/library/nodes/${n.proc}/flow`, "other")).status).toBe(404);
     expect((await call("PATCH", `/v1/library/nodes/${n.A}/flow`, "other", { after: null })).status).toBe(404);
     expect((await call("POST", `/v1/library/nodes/${n.B}/branches`, "other", { label: "X" })).status).toBe(404);
+    expect((await call("GET", `/v1/library/nodes/${n.A}/dependencies`, "other")).status).toBe(404);
+    expect((await call("POST", `/v1/library/nodes/${n.A}/dependencies`, "other", { after_id: n.B })).status).toBe(404);
   });
 });
