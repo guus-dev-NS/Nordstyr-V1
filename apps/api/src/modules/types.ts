@@ -21,6 +21,11 @@ export interface GovernanceModule {
   /** Organisatiebrede kennis (HR, legal, compliance, brand) die voor elk proces geldt: goedgekeurde pagina's
    *  die de gebruiker mag lezen, met externe bronnen. Basiscontext voor AI, gaat vóór afdelingskennis. */
   guardrails(tx: Tx, limit: number): Promise<Page[]>;
+  /** Meest relevante goedgekeurde pagina's voor een vraag (zoektermen), met inhoud, pad en eigenaar; zonder
+   *  de ids in `exclude` (bijv. guardrails die al geleverd zijn). Alleen wat de gebruiker mag lezen. */
+  relevant(tx: Tx, terms: string[], limit: number, exclude: string[]): Promise<Page[]>;
+  /** Titels van items die de gebruiker mag zien; onzichtbare ids ontbreken in het resultaat. */
+  titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;

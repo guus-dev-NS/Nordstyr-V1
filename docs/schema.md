@@ -61,3 +61,7 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 - `gov_library.node_sources`: verwijzing (adapter, system, label, ref) naar PIM/DAM/HR/legal zonder inhoud op te slaan. Lezen = leesrecht op knoop, schrijven = eigenaar. Adapter = connectormodule (`src_link`, standaard aan); registry `apps/api/src/sources/registry.ts`.
 - MCP `get_guardrails`: organisatiebrede goedgekeurde pagina's + bronnen als basiscontext; list_library zet ze bovenaan.
 - Principe hybride second brain (Guus 10 dec): NordStyr slaat op wat nergens anders een thuis heeft, verwijst naar wat al in systemen staat; één gecontroleerde laag naar AI.
+
+## Contextlevering en leveringslog (10 dec 2026)
+- `app.deliveries`: append-only log per MCP-levering: user, client_id (OAuth-client uit token), client_name (trigger leest `auth.oauth_clients`), tool, query, items `[{id, version}]` (geen inhoud, geen FK naar module). Lezen = eigen rijen of `audit.read`; insert alleen als jezelf; geen update/delete. API `/v1/deliveries` (+ `/facets`): titels via `GovernanceModule.titles`, dus alleen voor wie de pagina mag lezen.
+- MCP `get_context(question, max_pages)`: guardrails eerst, dan `GovernanceModule.relevant` (termen uit de vraag, titel telt 3, inhoud 1; Fase 2: hybride zoeken + reranker), budget 40k tekens. get_context, get_page en get_guardrails loggen in dezelfde transactie.
