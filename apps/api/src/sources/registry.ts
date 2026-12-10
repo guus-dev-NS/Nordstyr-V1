@@ -1,4 +1,4 @@
-// Bronadapters: een knoop verwijst naar kennis in een ander systeem (PIM, DAM, brandbank, HR, legal) zonder
+// Bronadapters: een onderwerp in referentiedata (of een bibliotheekpagina) verwijst naar kennis in een ander systeem (PIM, DAM, brandbank, HR, legal) zonder
 // de inhoud op te slaan. Elke adapter hoort bij een connectormodule in app.modules die team NordStyr per
 // tenant aan- of uitzet. Nu alleen 'link' (verwijzing); systeemkoppelingen met live ophalen volgen in fase 2.
 export interface SourceAdapter {
@@ -8,6 +8,9 @@ export interface SourceAdapter {
   module: string;
   /** Controleert en normaliseert de verwijzing; null = ongeldig. */
   normalize(ref: string): string | null;
+  /** Fase 2: haalt actuele data uit het bronsysteem (PIM, DAM, HR) voor levering aan AI, met de tenantconfig
+   *  van de connectormodule. Ontbreekt = alleen verwijzing. Referentiedata (ref_data.sources) gebruikt dit. */
+  fetch?(ref: string, config: Record<string, unknown>): Promise<{ text: string; fetched_at: string } | null>;
 }
 
 const link: SourceAdapter = {

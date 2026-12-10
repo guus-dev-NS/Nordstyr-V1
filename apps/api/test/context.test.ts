@@ -31,14 +31,20 @@ beforeAll(async () => {
   ids = await setup();
   const [{ kast }] = await sql`select id as kast from gov_library.level_types where tenant_id = ${ids.t} and position = 2`;
   const [{ root }] = await sql`select id as root from app.departments where tenant_id = ${ids.t} and parent_id is null`;
-  const add = async (title: string, text: string, extra: { org_wide?: boolean; node?: string } = {}) => {
-    const node = extra.node ?? (await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id, org_wide)
-      values (${ids.t}, ${kast}, ${title}, ${ids.owner}, ${extra.org_wide ? null : root}, ${extra.org_wide ?? false}) returning id`)[0].id;
+  const add = async (title: string, text: string, extra: { node?: string } = {}) => {
+    const node = extra.node ?? (await sql`insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id)
+      values (${ids.t}, ${kast}, ${title}, ${ids.owner}, ${root}) returning id`)[0].id;
     await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
       values (${ids.t}, ${node}, 1, 'published', ${sql.json({ format: "markdown", text })}, ${ids.owner})`;
     return node as string;
   };
-  ids.code = await add("Gedragscode", "Wees eerlijk en snel naar klanten.", { org_wide: true });
+  // Guardrail uit referentiedata (module ref_data), los van de bibliotheek.
+  const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
+    values (${ids.t}, 'HR', 'hr', ${ids.admin}) returning id as cab`;
+  const [{ item }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title) values (${ids.t}, ${cab}, 'Gedragscode') returning id as item`;
+  await sql`insert into ref_data.item_versions (tenant_id, item_id, version, status, content, created_by)
+    values (${ids.t}, ${item}, 1, 'published', ${sql.json({ format: "markdown", text: "Wees eerlijk en snel naar klanten." })}, ${ids.admin})`;
+  ids.code = item as string;
   ids.proc = await add("Klachtenproces", "Reageer binnen twee werkdagen op een klacht.");
   await add("Directie", "Klacht over de directie: vertrouwelijk.", { node: ids.geheim });
 });

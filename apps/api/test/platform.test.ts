@@ -45,7 +45,7 @@ describe("Platform-API", () => {
     expect((await call("POST", `/platform/tenants/${created}/identity-providers`, tk, { kind: "entra", ref })).status).toBe(409);
     const list = await (await call("GET", "/platform/tenants", tk)).json();
     expect(list.find((t: { id: string }) => t.id === created)).toMatchObject({
-      plan: "standard", limits: { max_users: 25 }, modules: ["connector_mcp", "src_link", "sso_entra"] });
+      plan: "standard", limits: { max_users: 25 }, modules: ["connector_mcp", "ref_data", "src_link", "sso_entra"] });
   });
 
   it("weigert een onbekende module", async () => {

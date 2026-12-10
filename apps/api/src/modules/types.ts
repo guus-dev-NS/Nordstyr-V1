@@ -2,7 +2,7 @@
 // Een module krijgt altijd een transactie met de RLS-context van de gebruiker; rechten regelt de database.
 import type { Tx } from "../db.js";
 
-export type Item = { id: string; title: string; level?: string | null; position?: number | null; org_wide?: boolean };
+export type Item = { id: string; title: string; level?: string | null; position?: number | null };
 /** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };
@@ -20,9 +20,6 @@ export interface GovernanceModule {
   /** Nieuwe versie als concept of voorstel (nooit gepubliceerd). Null als de gebruiker niet mag bijdragen (wordt 404). */
   addVersion(tx: Tx, id: string, content: Record<string, unknown>, status: "draft" | "proposed", note?: string | null):
     Promise<{ version: number; status: string } | null>;
-  /** Organisatiebrede kennis (HR, legal, compliance, brand) die voor elk proces geldt: goedgekeurde pagina's
-   *  die de gebruiker mag lezen, met externe bronnen. Basiscontext voor AI, gaat vóór afdelingskennis. */
-  guardrails(tx: Tx, limit: number): Promise<Page[]>;
   /** Meest relevante goedgekeurde pagina's voor een vraag (zoektermen), met inhoud, pad en eigenaar; zonder
    *  de ids in `exclude` (bijv. guardrails die al geleverd zijn). Alleen wat de gebruiker mag lezen. */
   relevant(tx: Tx, terms: string[], limit: number, exclude: string[]): Promise<Page[]>;
@@ -31,4 +28,16 @@ export interface GovernanceModule {
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;
+}
+
+/** Referentiedata-module: bedrijfsbrede kennis (HR, legal, compliance, merk) los van de governance-module.
+ *  Geldt voor elk proces en gaat als guardrails vóór afdelingskennis naar AI. Alleen gepubliceerde inhoud. */
+export interface ReferenceModule {
+  code: string;
+  /** Gepubliceerde onderwerpen met inhoud, pad (kast > onderwerp), eigenaar en bronnen. */
+  guardrails(tx: Tx, limit: number): Promise<Page[]>;
+  /** Eén gepubliceerd onderwerp, of null (wordt 404). */
+  get(tx: Tx, id: string): Promise<Page | null>;
+  /** Titels van onderwerpen; onbekende ids ontbreken. */
+  titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
 }

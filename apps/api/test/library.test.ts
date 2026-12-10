@@ -130,19 +130,12 @@ describe("Bibliotheekbeheer", () => {
     if (other.status === 200) expect(((await other.json()) as { users: { id: string }[] }).users.some((u) => u.id === ids.reader)).toBe(false);
   });
 
-  it("organisatiebreed: alleen access.manage maakt het; lezer ziet het bovenaan met bronverwijzing", async () => {
-    expect((await call("POST", "/v1/library/nodes", "owner", { level_type_id: kast, title: "Beleid", org_wide: true })).status).toBe(404);
-    const r = await call("POST", "/v1/library/nodes", "admin", { level_type_id: kast, title: "Organisatiebreed", org_wide: true });
-    expect(r.status).toBe(201);
-    const ow = (await r.json()).id as string;
-    expect((await call("POST", `/v1/library/nodes/${ow}/sources`, "admin", { system: "Akeneo", label: "Productdata", ref: "http://pim.test" })).status).toBe(400);
-    expect((await call("POST", `/v1/library/nodes/${ow}/sources`, "admin", { system: "Akeneo", label: "Productdata", ref: "https://pim.test/x" })).status).toBe(201);
-    expect((await call("POST", `/v1/library/nodes/${ow}/sources`, "reader", { system: "X", label: "Y", ref: "https://x.test" })).status).toBe(404);
-    const roots = await json("GET", "/v1/nodes", "reader") as { id: string; org_wide: boolean }[];
-    expect(roots[0]).toMatchObject({ id: ow, org_wide: true });
-    expect((await json("GET", `/v1/library/nodes/${ow}/sources`, "reader")).length).toBe(1);
-    expect((await call("GET", `/v1/library/nodes/${ow}/sources`, "other")).status).toBe(404);
-    expect((await call("PATCH", `/v1/library/nodes/${ids.open}`, "owner", { org_wide: true })).status).toBe(404);
+  it("bronverwijzing bij een pagina: alleen https, alleen eigenaar, andere tenant 404", async () => {
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/sources`, "owner", { system: "Akeneo", label: "Productdata", ref: "http://pim.test" })).status).toBe(400);
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/sources`, "owner", { system: "Akeneo", label: "Productdata", ref: "https://pim.test/x" })).status).toBe(201);
+    expect((await call("POST", `/v1/library/nodes/${ids.open}/sources`, "reader", { system: "X", label: "Y", ref: "https://x.test" })).status).toBe(404);
+    expect((await json("GET", `/v1/library/nodes/${ids.open}/sources`, "reader")).length).toBe(1);
+    expect((await call("GET", `/v1/library/nodes/${ids.open}/sources`, "other")).status).toBe(404);
   });
 
   it("reviewcyclus: verlopen review verschijnt bij de eigenaar en verdwijnt na bevestigen", async () => {
