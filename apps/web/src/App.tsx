@@ -135,7 +135,7 @@ function Shell() {
         <main className="main">
           <ErrorNote error={me.error} />
           {section === "home" && <Home />}
-          {section === "library" && <Library id={a} />}
+          {section === "library" && <Library id={a} describe={b === "beschrijf"} />}
           {section === "connect" && <Connect />}
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
