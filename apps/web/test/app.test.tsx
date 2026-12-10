@@ -1,7 +1,7 @@
 // Rooktest van de shell met gemockte login en API, plus de huisstijlregel: kleuren alleen in tokens.css.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let session: unknown = null;
@@ -43,7 +43,8 @@ describe("App", () => {
     session = { access_token: "tk" }; mockApi(true);
     render(<App />);
     expect(await screen.findByText("Handboek")).toBeTruthy();
-    for (const g of ["Capture", "Govern", "Deliver"]) expect(screen.getByText(g)).toBeTruthy();
+    const nav = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
+    for (const g of ["Capture", "Govern", "Deliver"]) expect(nav.getByText(g)).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Instellingen" })).toBeTruthy();
   });
 
