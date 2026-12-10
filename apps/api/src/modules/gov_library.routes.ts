@@ -446,7 +446,13 @@ library.get("/import-options", async (c) => {
 
 // Pagina's waarop deze gebruiker mag bijdragen (doel voor import), alfabetisch.
 library.get("/contributable-nodes", async (c) => reply(c, await run(c, (tx) =>
-  tx`select n.id, n.title, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+  tx`with recursive up as (
+      select n.id as start, n.parent_id, array[]::text[] as path from gov_library.nodes n where gov_library.can(n.id, 'contribute')
+      union all
+      select up.start, p.parent_id, p.title || up.path from up join gov_library.nodes p on p.id = up.parent_id)
+    -- pad tot zover zichtbaar (RLS); bovenaan eerst
+    select n.id, n.title, l.position, (select path from up where up.start = n.id order by cardinality(path) desc limit 1) as path
+    from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
     where gov_library.can(n.id, 'contribute') order by n.title`)));
 
 // Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.

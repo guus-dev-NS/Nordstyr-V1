@@ -15,7 +15,7 @@ const errors: Record<string, string> = {
 };
 
 export function Capture() {
-  const targets = useApi<Item[]>("/v1/library/contributable-nodes");
+  const targets = useApi<(Item & { path?: string[] })[]>("/v1/library/contributable-nodes");
   const options = useApi<Options>("/v1/library/import-options");
   const [node, setNode] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -25,9 +25,13 @@ export function Capture() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [done, setDone] = useState<{ href: string; title: string; detail?: string } | null>(null);
-  const position = targets.data?.find((t) => t.id === node)?.position;
-  const canSplit = !!options.data?.model && (position === 2 || position === 3);
-  const tree = canSplit && split;
+  // Splitsen = een heel proces in een kast (alleen kasten). Anders: aanvullen op een bestaande pagina, met pad.
+  const tree = !!options.data?.model && split;
+  const kasten = targets.data?.filter((t) => t.position === 2) ?? [];
+  const pages = (targets.data ?? []).map((t) => ({ ...t, label: [...(t.path ?? []), t.title].join(" › ") }))
+    .sort((a, b) => a.label.localeCompare(b.label, "nl"));
+  const choices = tree ? kasten.map((t) => ({ ...t, label: t.title })) : pages;
+  const pick = (v: boolean) => { setSplit(v); setNode(""); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,12 +66,20 @@ export function Capture() {
         {targets.data && targets.data.length === 0
           ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de bibliotheek.</p>
           : <form className="stack import-form" onSubmit={submit}>
-            <Field label="Pagina">
+            {options.data?.model && <div className="row" role="radiogroup" aria-label="Wat wil je importeren?">
+              <label className="check"><input type="radio" name="mode" checked={split} onChange={() => pick(true)} />
+                <span>Nieuw proces (wordt proces, taken, stappen en schema)</span></label>
+              <label className="check"><input type="radio" name="mode" checked={!split} onChange={() => pick(false)} />
+                <span>Bestaande pagina aanvullen</span></label>
+            </div>}
+            <Field label={tree ? "In welke kast?" : "Welke pagina?"}>
               <select className="input" value={node} onChange={(e) => setNode(e.target.value)} required>
-                <option value="">Kies een pagina</option>
-                {targets.data?.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                <option value="">{tree ? "Kies een kast" : "Kies een pagina"}</option>
+                {choices.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </Field>
+            {tree && kasten.length === 0 && targets.data && <p className="muted">Je mag nog in geen enkele kast bijdragen. Vraag de eigenaar van een kast om bijdragerecht.</p>}
+            {tree && <p className="muted">{options.data?.model} splitst het document. De eigenaar van de kast ziet het voorstel en keurt het in één keer goed.</p>}
             <div className="field"><span>Bestand</span>
               <label className="dropzone" data-over={over || undefined} data-filled={file ? "" : undefined}
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -80,8 +92,6 @@ export function Capture() {
               </label>
             </div>
             <div className="stack import-options">
-            {canSplit && <label className="row"><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
-              <span>Splitsen in {position === 2 ? "proces, taken en stappen" : "taken en stappen"} met volgorde, beslispunten en schema ({model})</span></label>}
             {model && !tree
               ? <label className="row"><input type="checkbox" checked={structure} onChange={(e) => setStructure(e.target.checked)} />
                   <span>Structureren met {model} (doel, stappen, rollen, uitzonderingen, open vragen)</span></label>
