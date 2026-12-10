@@ -10,7 +10,7 @@ type Directory = { users: Opt[]; groups: Opt[]; roles: Opt[]; departments: Opt[]
 type Grant = { id: string; subject_type: Subject; subject_id: string; permission: Perm; min_level_rank: number | null };
 type Subject = "user" | "group" | "role" | "department";
 type Perm = "read" | "contribute" | "own";
-type NodeCfg = { owner_user_id: string; org_wide: boolean; inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
+type NodeCfg = { owner_user_id: string; inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
 
 const subjectLabel: Record<Subject, string> = { user: "Persoon", group: "Groep", role: "Rol", department: "Afdeling" };
 const permLabel: Record<Perm, string> = { read: "Lezen", contribute: "Voorstellen doen", own: "Beheren" };
@@ -49,9 +49,8 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
             await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { owner_user_id: e.target.value } }); window.location.reload();
           })}>
             {d.users.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
-          {n.org_wide && <p className="muted">Organisatiebreed: iedereen met leesrecht in de bibliotheek leest dit, in elke afdeling. Geef elk onderwerp een eigen eigenaar.</p>}
           <div className="row">
-            {!n.org_wide && <Field label="Afdeling"><select className="input" value={n.department_id ?? ""} onChange={(e) => patch({ department_id: e.target.value || null })}>
+            {<Field label="Afdeling"><select className="input" value={n.department_id ?? ""} onChange={(e) => patch({ department_id: e.target.value || null })}>
               {n.parent_id && <option value="">Erft van boven</option>}
               {d.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>}
             <Field label="Niveau (en hoger)"><select className="input" value={n.org_level_id ?? ""} onChange={(e) => patch({ org_level_id: e.target.value || null })}>

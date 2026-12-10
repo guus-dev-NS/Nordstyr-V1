@@ -1,0 +1,206 @@
+// Instellingen > Referentiedata (module ref_data): bedrijfsbrede kennis (HR, legal, compliance, merk) die als guardrails
+// voor elk proces geldt. Beheerder maakt referentiekasten en wijst een eigenaar aan; eigenaar beheert onderwerpen,
+// publiceert en legt bronnen vast; iedereen leest gepubliceerde inhoud en kan een voorstel doen. Rechten: de API.
+import { useState } from "react";
+import { api } from "../api";
+import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
+import { contentText, Editor, Markdown, toContent } from "../components/editor";
+import { useApi } from "../useApi";
+
+type Category = "hr" | "legal" | "compliance" | "brand" | "other";
+const CATEGORY: Record<Category, string> = { hr: "HR", legal: "Legal", compliance: "Compliance", brand: "Merk en huisstijl", other: "Overig" };
+type Cabinet = { id: string; name: string; category: Category; description: string | null; owner_user_id: string; owner: string | null; owns: boolean; items: number };
+type ItemRow = { id: string; title: string; owner: string | null; owns: boolean; published_version: number | null; proposals: number };
+type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded" | "rejected"; content: Record<string, unknown>;
+  note: string | null; review_note: string | null; created_at: string; created_by: string | null };
+type Source = { id: string; system: string; label: string; ref: string };
+type Detail = { id: string; title: string; cabinet_id: string; cabinet: string; owner: string | null; owns: boolean; versions: Version[]; sources: Source[] };
+type User = { id: string; email: string; display_name: string | null; status: string };
+
+export function Reference({ cabinet, item }: { cabinet?: string; item?: string }) {
+  if (cabinet === "item" && item) return <ItemView id={item} />;
+  if (cabinet) return <CabinetView id={cabinet} />;
+  return <Cabinets />;
+}
+
+function Cabinets() {
+  const s = useApi<{ can_manage: boolean; cabinets: Cabinet[] }>("/v1/reference/cabinets");
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="stack">
+      <Card title="Referentiedata" actions={s.data?.can_manage && !adding &&
+        <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Referentiekast toevoegen</button>}>
+        <p className="muted">Kennis die voor de hele organisatie geldt, zoals HR-beleid, juridische kaders, compliance en huisstijl.
+          Iedereen leest de goedgekeurde inhoud; AI-toepassingen krijgen dit als guardrails vóór afdelingskennis.</p>
+        <ErrorNote error={s.error} />
+        {adding && <CabinetForm onDone={() => { setAdding(false); s.reload(); }} />}
+        {s.data && (s.data.cabinets.length === 0
+          ? <p className="muted">Nog geen referentiekasten.</p>
+          : <div className="list">{s.data.cabinets.map((c) =>
+              <a key={c.id} href={`#/admin/reference/${c.id}`}>
+                <span>{c.name} <span className="tag tag-plain">{CATEGORY[c.category]}</span></span>
+                <span className="muted">{c.items} {c.items === 1 ? "onderwerp" : "onderwerpen"} · {c.owner ?? "geen eigenaar"} ›</span>
+              </a>)}</div>)}
+      </Card>
+    </div>
+  );
+}
+
+function CabinetForm({ initial, onDone }: { initial?: Cabinet; onDone: () => void }) {
+  const users = useApi<User[]>("/v1/admin/users");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [category, setCategory] = useState<Category>(initial?.category ?? "hr");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [owner, setOwner] = useState(initial?.owner_user_id ?? "");
+  const [error, setError] = useState<Error | null>(null);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setError(null);
+    const body = { name, category, description: description || null, owner_user_id: owner };
+    try {
+      await api(initial ? `/v1/reference/cabinets/${initial.id}` : "/v1/reference/cabinets", { method: initial ? "PATCH" : "POST", body });
+      onDone();
+    } catch (err) { setError(err as Error); }
+  }
+  return (
+    <form className="stack" onSubmit={save}>
+      <ErrorNote error={error ?? users.error} />
+      <Field label="Naam"><input className="input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} /></Field>
+      <Field label="Soort">
+        <select className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+          {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </Field>
+      <Field label="Omschrijving"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} /></Field>
+      <Field label="Eigenaar">
+        <select className="input" value={owner} onChange={(e) => setOwner(e.target.value)} required>
+          <option value="">Kies een eigenaar</option>
+          {users.data?.filter((u) => u.status === "active").map((u) => <option key={u.id} value={u.id}>{u.display_name ?? u.email}</option>)}
+        </select>
+      </Field>
+      <div className="row"><button className="btn btn-primary">Opslaan</button>
+        <button type="button" className="btn btn-secondary" onClick={onDone}>Annuleren</button></div>
+    </form>
+  );
+}
+
+function CabinetView({ id }: { id: string }) {
+  const s = useApi<{ cabinet: Cabinet & { can_edit: boolean }; items: ItemRow[] }>(`/v1/reference/cabinets/${id}/items`);
+  const list = useApi<{ can_manage: boolean; cabinets: Cabinet[] }>("/v1/reference/cabinets");
+  const [title, setTitle] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const cab = s.data?.cabinet;
+  const full = list.data?.cabinets.find((c) => c.id === id);
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setError(null);
+    try { await api(`/v1/reference/cabinets/${id}/items`, { method: "POST", body: { title } }); setTitle(""); s.reload(); }
+    catch (err) { setError(err as Error); }
+  }
+  async function remove() {
+    try { await api(`/v1/reference/cabinets/${id}`, { method: "DELETE" }); location.hash = "#/admin/reference"; }
+    catch (err) { setError(err as Error); }
+  }
+  return (
+    <div className="stack">
+      <div className="crumbs"><a href="#/admin/reference">Referentiedata</a><span className="cur">{cab?.name ?? "…"}</span></div>
+      <ErrorNote error={s.error ?? error} />
+      {cab && <Card title={cab.name} actions={list.data?.can_manage && !editing && <div className="row">
+          <button className="btn btn-sm btn-secondary" onClick={() => setEditing(true)}>Wijzigen</button>
+          {sure ? <><span className="muted">Alle onderwerpen gaan mee.</span>
+            <button className="btn btn-sm btn-primary" onClick={remove}>Definitief verwijderen</button>
+            <button className="btn btn-sm btn-quiet" onClick={() => setSure(false)}>Nee</button></>
+            : <button className="btn btn-sm btn-quiet" onClick={() => setSure(true)}>Verwijderen</button>}</div>}>
+        {editing && full ? <CabinetForm initial={full} onDone={() => { setEditing(false); s.reload(); list.reload(); }} />
+          : <p className="muted">{CATEGORY[cab.category]}{cab.description ? ` · ${cab.description}` : ""}{full?.owner ? ` · eigenaar ${full.owner}` : ""}</p>}
+        {s.data!.items.length === 0 ? <p className="muted">Nog geen onderwerpen.</p>
+          : <div className="list">{s.data!.items.map((i) =>
+              <a key={i.id} href={`#/admin/reference/item/${i.id}`}>
+                <span>{i.title}</span>
+                <span className="row">{i.proposals > 0 && i.owns && <span className="tag tag-revise">{i.proposals} voorstel</span>}
+                  {i.published_version ? <span className="muted">v{i.published_version}</span> : <span className="tag tag-line">Nog niet goedgekeurd</span>}
+                  <span className="muted">›</span></span>
+              </a>)}</div>}
+        {cab.can_edit && <form className="row" onSubmit={add}>
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nieuw onderwerp, bijv. Verlofregeling" required maxLength={200} />
+          <button className="btn btn-primary">Toevoegen</button></form>}
+      </Card>}
+    </div>
+  );
+}
+
+function ItemView({ id }: { id: string }) {
+  const s = useApi<Detail>(`/v1/reference/items/${id}`);
+  const [text, setText] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [rejecting, setRejecting] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
+  const [src, setSrc] = useState({ system: "", label: "", ref: "" });
+  const [error, setError] = useState<Error | null>(null);
+  const d = s.data;
+  const published = d?.versions.find((v) => v.status === "published");
+  const open = d?.versions.filter((v) => v.status === "draft" || v.status === "proposed") ?? [];
+  const act = async (fn: () => Promise<unknown>) => { setError(null); try { await fn(); s.reload(); } catch (err) { setError(err as Error); } };
+
+  const save = (status: "draft" | "proposed") => act(async () => {
+    await api(`/v1/reference/items/${id}/versions`, { method: "POST", body: { content: toContent(text ?? ""), status, note: note || null } });
+    setText(null); setNote("");
+  });
+  return (
+    <div className="stack">
+      <div className="crumbs"><a href="#/admin/reference">Referentiedata</a>
+        {d && <a href={`#/admin/reference/${d.cabinet_id}`}>{d.cabinet}</a>}<span className="cur">{d?.title ?? "…"}</span></div>
+      <ErrorNote error={s.error ?? error} />
+      {d && <>
+        <Card title={d.title} actions={text === null &&
+          <button className="btn btn-sm btn-secondary" onClick={() => setText(published ? contentText(published.content) : "")}>
+            {d.owns ? "Bewerken" : "Wijziging voorstellen"}</button>}>
+          <p className="muted">Eigenaar {d.owner ?? "onbekend"}{published ? ` · goedgekeurde versie ${published.version}` : ""}</p>
+          {text !== null ? <div className="stack">
+              <Editor value={text} onChange={setText} />
+              {!d.owns && <Field label="Toelichting voor de eigenaar"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} /></Field>}
+              <div className="row">
+                {d.owns ? <button className="btn btn-primary" onClick={() => save("draft")}>Opslaan als concept</button>
+                  : <button className="btn btn-primary" onClick={() => save("proposed")}>Voorstel indienen</button>}
+                <button className="btn btn-secondary" onClick={() => setText(null)}>Annuleren</button></div>
+            </div>
+            : published ? <Markdown text={contentText(published.content)} /> : <p className="muted">Er is nog geen goedgekeurde versie.</p>}
+        </Card>
+
+        {open.length > 0 && <Card title={d.owns ? "Te beoordelen" : "Jouw concepten en voorstellen"}>
+          <div className="stack">{open.map((v) =>
+            <div key={v.version} className="stack">
+              <div className="row"><span>Versie {v.version} <StatusTag status={v.status} /></span>
+                <span className="muted">{v.created_by ?? ""}{v.note ? ` · ${v.note}` : ""}</span></div>
+              <Markdown text={contentText(v.content)} />
+              {d.owns && <div className="row">
+                <button className="btn btn-sm btn-primary" onClick={() => act(() => api(`/v1/reference/items/${id}/versions/${v.version}/publish`, { method: "POST" }))}>Goedkeuren en publiceren</button>
+                {v.status === "proposed" && (rejecting === v.version ? <>
+                  <input className="input" placeholder="Reden van afwijzen" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
+                  <button className="btn btn-sm btn-secondary" disabled={!reason.trim()} onClick={() => act(async () => {
+                    await api(`/v1/reference/items/${id}/versions/${v.version}/reject`, { method: "POST", body: { reason } });
+                    setRejecting(null); setReason(""); })}>Afwijzen</button></>
+                  : <button className="btn btn-sm btn-secondary" onClick={() => setRejecting(v.version)}>Afwijzen…</button>)}
+              </div>}
+            </div>)}</div>
+        </Card>}
+
+        <Card title="Bronnen in andere systemen">
+          <p className="muted">Verwijzing naar de plek waar dit beheerd wordt (bijv. PIM, DAM, HR-systeem). Live ophalen uit die systemen volgt later.</p>
+          {d.sources.length === 0 ? <p className="muted">Geen bronnen.</p>
+            : <div className="list">{d.sources.map((x) => <div key={x.id} className="row">
+                <a href={x.ref} target="_blank" rel="noreferrer">{x.label}</a><span className="tag tag-plain">{x.system}</span><span className="spacer" />
+                {d.owns && <button className="btn btn-sm btn-quiet" onClick={() => act(() => api(`/v1/reference/items/${id}/sources/${x.id}`, { method: "DELETE" }))}>Verwijderen</button>}
+              </div>)}</div>}
+          {d.owns && <form className="row" onSubmit={(e) => { e.preventDefault(); act(async () => {
+              await api(`/v1/reference/items/${id}/sources`, { method: "POST", body: src }); setSrc({ system: "", label: "", ref: "" }); }); }}>
+            <input className="input" placeholder="Systeem, bijv. Bynder" value={src.system} onChange={(e) => setSrc({ ...src, system: e.target.value })} required maxLength={100} />
+            <input className="input" placeholder="Omschrijving" value={src.label} onChange={(e) => setSrc({ ...src, label: e.target.value })} required maxLength={200} />
+            <input className="input" placeholder="https://…" value={src.ref} onChange={(e) => setSrc({ ...src, ref: e.target.value })} required type="url" />
+            <button className="btn btn-secondary">Toevoegen</button>
+          </form>}
+        </Card>
+      </>}
+    </div>
+  );
+}

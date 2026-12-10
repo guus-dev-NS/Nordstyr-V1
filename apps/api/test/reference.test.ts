@@ -29,6 +29,8 @@ describe("Referentiedata", () => {
     expect(r.status).toBe(201);
     cab = (await r.json()).id;
     expect((await call("POST", "/v1/reference/cabinets", "admin", { name: "HR", owner_user_id: ids.owner })).status).toBe(409);
+    expect((await json("GET", "/v1/me", "owner")).can.reference_owner).toBe(true);
+    expect((await json("GET", "/v1/me", "reader")).can.reference_owner).toBe(false);
     const list = await json("GET", "/v1/reference/cabinets", "reader");
     expect(list).toMatchObject({ can_manage: false, cabinets: [{ name: "HR", category: "hr", owns: false, items: 0 }] });
   });

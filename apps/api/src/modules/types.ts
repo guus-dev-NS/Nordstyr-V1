@@ -38,6 +38,8 @@ export interface ReferenceModule {
   guardrails(tx: Tx, limit: number): Promise<Page[]>;
   /** Eén gepubliceerd onderwerp, of null (wordt 404). */
   get(tx: Tx, id: string): Promise<Page | null>;
+  /** Is de gebruiker eigenaar van een referentiekast of onderwerp (beheert dan onder Instellingen)? */
+  owns(tx: Tx): Promise<boolean>;
   /** Titels van onderwerpen; onbekende ids ontbreken. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
 }

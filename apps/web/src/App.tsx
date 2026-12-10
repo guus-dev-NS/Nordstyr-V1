@@ -17,6 +17,7 @@ import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
 import { Trust } from "./pages/Trust";
 import { Roles } from "./pages/Roles";
+import { Reference } from "./pages/Reference";
 import { Structure } from "./pages/Structure";
 import { Users } from "./pages/Users";
 import { useRoute } from "./router";
@@ -88,7 +89,7 @@ function Shell() {
       {href === "proposals" && waiting > 0 && <span className="count" aria-label={`${waiting} wachten op beoordeling`}>{waiting}</span>}</a>;
   const tab = (href: string, label: string, active: boolean) =>
     <a className="tab" href={`#/${href}`} aria-current={active ? "page" : undefined}>{label}</a>;
-  const settingsHome = can?.access_manage ? "admin/users" : can?.tenant_settings ? "admin/ai-model" : "admin/audit";
+  const settingsHome = can?.access_manage ? "admin/users" : can?.tenant_settings ? "admin/ai-model" : can?.audit_read ? "admin/audit" : "admin/reference";
   const name = me.data?.display_name ?? me.data?.email;
   return (
     <div className="app" data-nav={navOpen ? "open" : "closed"}>
@@ -103,7 +104,8 @@ function Shell() {
         ))}
         <div className="navfoot">
           {platform && link("platform", "Platform", section === "platform", <Icon d={ICON.lock} />)}
-          {(can?.access_manage || can?.tenant_settings || can?.audit_read) &&
+          {/* Eigenaren van referentiedata beheren hun onderwerpen onder Instellingen, ook zonder beheerrechten. */}
+          {(can?.access_manage || can?.tenant_settings || can?.audit_read || can?.reference_owner) &&
             link(settingsHome, "Instellingen", section === "admin", <Icon d={ICON.gear} />)}
         </div>
       </nav>
@@ -145,12 +147,14 @@ function Shell() {
               {can?.access_manage && <>{tab("admin/users", "Gebruikers", a === "users")}
                 {tab("admin/roles", "Rollen en rechten", a === "roles")}
                 {tab("admin/structure", "Organisatie", a === "structure")}</>}
+              {tab("admin/reference", "Referentiedata", a === "reference")}
               {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
               {can?.audit_read && tab("admin/audit", "Audit trail", a === "audit")}
             </nav>
             {a === "users" && <Users id={b} />}
             {a === "roles" && <Roles />}
             {a === "structure" && <Structure />}
+            {a === "reference" && <Reference cabinet={b} item={route[3]} />}
             {a === "ai-model" && <AiModel />}
             {a === "audit" && <Audit />}
           </div>}

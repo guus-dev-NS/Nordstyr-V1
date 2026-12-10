@@ -33,8 +33,8 @@ export async function download(path: string, fileName: string) {
 }
 
 export type Me = { id: string; email: string; display_name: string | null; roles: { role: string; department: string | null; level: string | null }[];
-  can: { access_manage: boolean; users_manage: boolean; tenant_settings?: boolean; audit_read?: boolean } };
-export type Item = { id: string; title: string; level?: string | null; position?: number; org_wide?: boolean };
+  can: { access_manage: boolean; users_manage: boolean; tenant_settings?: boolean; audit_read?: boolean; reference_owner?: boolean } };
+export type Item = { id: string; title: string; level?: string | null; position?: number };
 /** Kruimelpad: van boven naar beneden, tot zover de gebruiker mag zien. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 /** Vaste ladder: 1 Bibliotheek, 2 Kast, 3 Proces, 4 Taak, 5 Stap (namen per tenant). */
