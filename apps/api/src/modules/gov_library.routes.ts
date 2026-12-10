@@ -9,6 +9,7 @@ import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model
 import { fileStore, sha256Hex } from "../capture/store.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
+import { SOURCE_ADAPTERS } from "../sources/registry.js";
 
 type Env = { Variables: { identity: Identity } };
 export const library = new Hono<Env>();
@@ -77,9 +78,10 @@ const Node = z.object({
   inherit: z.boolean().optional(),
   visible_upward: z.boolean().optional(),
   review_days: z.int().min(1).max(3650).nullable().optional(),
+  org_wide: z.boolean().optional(),   // alleen bovenste laag; aanzetten vereist access.manage (database)
 });
 const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-  inherit, visible_upward, extract(day from review_interval)::int as review_days`;
+  inherit, visible_upward, org_wide, extract(day from review_interval)::int as review_days`;
 
 library.post("/nodes", async (c) => {
   const b = await body(c, Node);
@@ -87,10 +89,10 @@ library.post("/nodes", async (c) => {
   const d = b.data;
   return reply(c, await run(c, async (tx) => (await tx`
     insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-                                   inherit, visible_upward, review_interval)
+                                   inherit, visible_upward, review_interval, org_wide)
     values (app.current_tenant(), ${d.parent_id ?? null}, ${d.level_type_id}, ${d.title}, app.current_user_id(),
             ${d.department_id ?? null}, ${d.org_level_id ?? null}, ${d.inherit ?? true}, ${d.visible_upward ?? true},
-            ${d.review_days ?? null}::int * interval '1 day')
+            ${d.review_days ?? null}::int * interval '1 day', ${d.org_wide ?? false})
     returning ${nodeCols(tx)}`)[0]), 201);
 });
 
@@ -116,6 +118,7 @@ library.patch("/nodes/:id", async (c) => {
       org_level_id = case when ${has("org_level_id")} then ${d.org_level_id ?? null}::uuid else org_level_id end,
       inherit = coalesce(${d.inherit ?? null}::boolean, inherit),
       visible_upward = coalesce(${d.visible_upward ?? null}::boolean, visible_upward),
+      org_wide = coalesce(${d.org_wide ?? null}::boolean, org_wide),
       review_interval = case when ${has("review_days")} then ${d.review_days ?? null}::int * interval '1 day' else review_interval end
     where id = ${c.req.param("id")} returning ${nodeCols(tx)}`)[0]));
 });
@@ -327,6 +330,73 @@ library.post("/nodes/:id/grants", async (c) => {
     values (app.current_tenant(), ${c.req.param("id")}, ${d.subject_type}, ${d.subject_id}, ${d.permission}, ${d.min_level_rank ?? null})
     returning id, subject_type, subject_id, permission, min_level_rank`)[0]), 201);
 });
+// ---------------------------------------------------------------------------
+// Externe bronnen: verwijzing naar PIM, DAM, brandbank, HR- of legal-systeem, zonder inhoud op te slaan.
+// Lezen met leesrecht op de knoop, vastleggen alleen door de eigenaar. Adapter = connectormodule.
+// ---------------------------------------------------------------------------
+const NewSource = z.object({ adapter: z.string().default("link"), system: z.string().trim().min(1).max(100),
+  label: z.string().trim().min(1).max(200), ref: z.string().trim().min(1).max(2000) });
+
+library.get("/source-adapters", async (c) => reply(c, await run(c, async (tx) => {
+  const out = [];
+  for (const a of Object.values(SOURCE_ADAPTERS))
+    if ((await tx`select app.module_enabled(${a.module}) as on`)[0].on) out.push({ code: a.code });
+  return out;
+})));
+library.get("/nodes/:id/sources", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'read') as ok`)[0].ok) return null;
+    return tx`select id, adapter, system, label, ref, created_at from gov_library.node_sources
+      where node_id = ${c.req.param("id")} order by created_at`;
+  }));
+});
+library.post("/nodes/:id/sources", async (c) => {
+  const b = await body(c, NewSource);
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const adapter = SOURCE_ADAPTERS[b.data.adapter];
+  const ref = adapter?.normalize(b.data.ref);
+  if (!adapter || !ref) return c.json({ error: "invalid", message: "Ongeldige verwijzing (alleen https-links)." }, 400);
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select app.module_enabled(${adapter.module}) as on`)[0].on) return null;
+    return (await tx`insert into gov_library.node_sources (tenant_id, node_id, adapter, system, label, ref, created_by)
+      values (app.current_tenant(), ${c.req.param("id")}, ${adapter.code}, ${b.data.system}, ${b.data.label}, ${ref}, app.current_user_id())
+      returning id, adapter, system, label, ref, created_at`)[0];
+  }), 201);
+});
+library.delete("/nodes/:id/sources/:sid", async (c) => {
+  if (!ids(c, "id", "sid")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.node_sources where id = ${c.req.param("sid")}
+    and node_id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
+
+// Wie kan deze knoop nu lezen, bijdragen of beheren (uit effective_access). Alleen eigenaar of access.manage.
+library.get("/nodes/:id/audience", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  return reply(c, await run(c, async (tx) => {
+    // access.manage ziet effective_access van de hele tenant; een knoop van een andere tenant bestaat daar niet.
+    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') or (app.has_permission('access.manage') and exists
+      (select 1 from gov_library.effective_access where node_id = ${c.req.param("id")})) as ok`)[0].ok) return null;
+    return tx`select user_id, name, permission from gov_library.node_audience(${c.req.param("id")})`;
+  }));
+});
+
+// Keuzelijsten om zichtbaarheid toe te kennen: personen, groepen, rollen, afdelingen, niveaus.
+// Alleen voor wie ergens eigenaar is of access.manage heeft; anders 404.
+library.get("/directory", async (c) => reply(c, await run(c, async (tx) => {
+  const [{ ok }] = await tx`select app.has_permission('access.manage') or exists (select 1 from gov_library.effective_access
+    where user_id = app.current_user_id() and permission = 'own') as ok`;
+  if (!ok) return null;
+  const [users, groups, roles, departments, levels] = await Promise.all([
+    tx`select id, coalesce(display_name, email) as name from app.users where status = 'active' order by 2`,
+    tx`select id, name from app.groups order by name`,
+    tx`select id, name from app.roles order by name`,
+    tx`select id, name, parent_id from app.departments order by name`,
+    tx`select id, name, rank from app.org_levels order by rank`]);
+  return { users, groups, roles, departments, levels };
+})));
+
 library.delete("/nodes/:id/grants/:gid", async (c) => {
   if (!ids(c, "id", "gid")) return c.json(notFound, 404);
   const r = await run(c, (tx) => tx`delete from gov_library.grants where id = ${c.req.param("gid")}

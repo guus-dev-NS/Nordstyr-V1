@@ -8,7 +8,7 @@ let session: unknown = null;
 vi.mock("../src/auth", () => ({
   supabase: {}, signInWithMicrosoft: vi.fn(), signOut: vi.fn(),
   onSession: (cb: (s: unknown) => void) => { cb(session); return () => {}; },
-  accessToken: async () => "tk",
+  accessToken: async () => "tk", isPlatformAdmin: async () => false,
 }));
 
 const meFor = (admin: boolean) => ({ id: "u", email: "a@b.test", display_name: "Guus", roles: [],
@@ -24,6 +24,15 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const { App } = await import("../src/App");
 
 describe("App", () => {
+  it("trust center is openbaar, zonder inloggen", () => {
+    session = null;
+    window.history.pushState({}, "", "/trust");
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Trust center" })).toBeTruthy();
+    expect(screen.getByText("Hosting en subverwerkers")).toBeTruthy();
+    window.history.pushState({}, "", "/");
+  });
+
   it("zonder sessie: inlogscherm met Microsoft", () => {
     session = null;
     render(<App />);

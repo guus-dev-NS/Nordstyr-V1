@@ -33,9 +33,10 @@ export async function download(path: string, fileName: string) {
 }
 
 export type Me = { id: string; email: string; display_name: string | null; roles: { role: string; department: string | null; level: string | null }[];
-  can: { access_manage: boolean; users_manage: boolean; tenant_settings?: boolean } };
-export type Item = { id: string; title: string };
-export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[] };
+  can: { access_manage: boolean; users_manage: boolean; tenant_settings?: boolean; audit_read?: boolean } };
+export type Item = { id: string; title: string; org_wide?: boolean };
+export type Source = { id?: string; system: string; label: string; ref: string };
+export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[]; sources?: Source[] };
 export type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded" | "rejected"; content: Record<string, unknown>;
   note?: string | null; review_note?: string | null; source_name?: string | null;
   created_at: string; created_by: string | null };

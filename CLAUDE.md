@@ -21,7 +21,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 
 ## Webapp
 - Huisstijl op één plek: `apps/web/src/theme/tokens.css` (kleuren, fonts, maten). `components.css` gebruikt alleen variabelen; een test weigert kleurwaarden buiten tokens.css.
-- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
+- Login via Supabase Auth (Entra); data alleen via `apps/web/src/api.ts`. Openbaar zonder login: `/trust` (trust center, inhoud in `pages/Trust.tsx`, open punten `[invullen]`). Platformscherm `#/platform` alleen bij token-claim `platform_admin`. Config in `.env.local` (zie `.env.example`), API-CORS via `WEB_ORIGIN`.
 
 ## Modulair (besluit Guus 6 dec 2026: modulaire monoliet, geen microservices)
 - Kern = schema `app` (tenants, gebruikers, afdelingen, rollen, rechten, audit, modules, platform).
@@ -38,6 +38,7 @@ Bron van waarheid voor keuzes: technisch ontwikkelplan (claude.ai artifact 5eyc1
 - Login: `app.custom_access_token_hook` zet tenant_id + app_user_id (en `platform_admin` voor team NordStyr) in het token; tenant via `app.tenant_identity_providers` (Entra tid, Google hd, SAML-provider), nooit via e-maildomein.
 - Onzichtbaar = 404, nooit 403. Beheerder is niet automatisch lezer.
 - Buiten scope v1: alternatieve weergaven van de bibliotheek (bijv. ISO).
+- Hybride second brain (besluit Guus 10 dec 2026): NordStyr slaat op wat nergens anders een thuis heeft; wat al in systemen staat wordt gerefereerd (`gov_library.node_sources`, adapter = connectormodule, `apps/api/src/sources/registry.ts`), nooit gekopieerd. Organisatiebrede kast (`org_wide`, alleen access.manage) = guardrails voor iedereen, via MCP `get_guardrails`.
 - Tests voor isolatie en rechten nooit aanpassen om groen te worden. Elke nieuwe tabel/actie breidt ze uit.
 - Geen secrets in de repo. Migraties op het remote project alleen na akkoord van Guus.
 

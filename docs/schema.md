@@ -50,3 +50,14 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 - `app.notify_access_change(tenant)` roept `<schema>.on_access_change` aan van elke ingeschakelde module (statement-triggers op rollen, afdelingen, niveaus, groepen, gebruikers).
 - Platform (execute alleen `nordstyr_platform`): `platform_set_module`, `platform_add_identity_provider`, `platform_set_plan`, `platform_set_status`, `platform_list_tenants`, `platform_export_tenant` (alle schema's), `platform_delete_tenant` (alleen gepauzeerd + naam als bevestiging; wist ook audit-log).
 - Versies (9 dec): bijdrager wijzigt alleen draft/proposed; gepubliceerd is onveranderlijk behalve -> superseded en reviewed_at/by; superseded is definitief (trigger `gov_library.versions_immutable`). Naar de bovenste laag verplaatsen vereist `node.own` in de afdeling.
+
+## Pilotblokkers (10 dec 2026)
+- Audit trail: `/v1/audit` (filters table/actor/object/from/to, cursor `before` = id, `format=csv`), recht `audit.read`. Inhoudsvelden van moduletabellen (content, title, note, ...) worden afgeschermd.
+- `gov_library.node_audience(node)`: wie leest/draagt bij/beheert nu (eigenaar of access.manage). API `/v1/library/nodes/:id/audience`, keuzelijsten `/v1/library/directory`.
+- `app.platform_list_modules()` (nordstyr_platform); platform-API `/platform/modules`, `POST /platform/tenants/:id/identity-providers`.
+
+## Organisatiebrede kennis en externe bronnen (10 dec 2026)
+- `gov_library.nodes.org_wide`: alleen bovenste laag, geen afdeling nodig; aan/uit alleen met access.manage (trigger `org_wide_guard` + insert-policy). `recompute_access` geeft iedereen met een node.*-rol leesrecht op de subboom (via_org), begrensd door inherit=false en een niveau op de knoop. Eigenaar per onderwerp via owner_user_id.
+- `gov_library.node_sources`: verwijzing (adapter, system, label, ref) naar PIM/DAM/HR/legal zonder inhoud op te slaan. Lezen = leesrecht op knoop, schrijven = eigenaar. Adapter = connectormodule (`src_link`, standaard aan); registry `apps/api/src/sources/registry.ts`.
+- MCP `get_guardrails`: organisatiebrede goedgekeurde pagina's + bronnen als basiscontext; list_library zet ze bovenaan.
+- Principe hybride second brain (Guus 10 dec): NordStyr slaat op wat nergens anders een thuis heeft, verwijst naar wat al in systemen staat; één gecontroleerde laag naar AI.

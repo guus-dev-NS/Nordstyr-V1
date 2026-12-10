@@ -14,7 +14,7 @@ select id as eigenaar from app.roles where tenant_id = :'t' and name = 'Eigenaar
 
 -- Standaardmodules en IdP
 select is(array(select module_code::text from app.tenant_modules where tenant_id = :'t' and enabled order by 1),
-  array['connector_mcp', 'gov_library', 'sso_entra'], 'nieuwe tenant: bibliotheek, MCP en eigen SSO aan');
+  array['connector_mcp', 'gov_library', 'src_link', 'sso_entra'], 'nieuwe tenant: bibliotheek, MCP, bronverwijzing en eigen SSO aan');
 select is((select count(*) from app.tenant_identity_providers where tenant_id = :'t' and kind = 'entra' and ref = 'tid-acme'),
   1::bigint, 'Entra-tid staat in tenant_identity_providers');
 select throws_ok(format('select app.create_tenant(%L, %L, null, %L, %L)', 'Kaper', 'x@kaper.test', 'entra', 'tid-acme'),

@@ -1,9 +1,10 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
 import { useState } from "react";
-import { api, type Item, type MyRight, type Page, type Version } from "../api";
+import { api, type Item, type Me, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
+import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 
 
@@ -22,7 +23,8 @@ export function Library({ id }: { id?: string }) {
       <Card title={id ? "Onderliggend" : "Kasten"}>
         <ErrorNote error={children.error} />
         {children.data?.length === 0 && <p className="muted">Nog niets zichtbaar.</p>}
-        <div className="list">{children.data?.map((n) => <a key={n.id} href={`#/library/${n.id}`}>{n.title}<span className="muted">›</span></a>)}</div>
+        <div className="list">{children.data?.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
+          <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span><span className="muted">›</span></a>)}</div>
       </Card>
       {!id && <NewNode parent={null} onDone={children.reload} />}
     </>
@@ -45,16 +47,19 @@ function PageView({ id, onChange }: { id: string; onChange: () => void }) {
             <h1>{p.title}</h1>
             <div className="row">
               {p.version ? <span className="tag tag-ok">v{p.version} goedgekeurd</span> : <span className="tag tag-line">nog niet goedgekeurd</span>}
+              {p.org_wide && <span className="tag tag-ai">organisatiebreed</span>}
               {p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
           {p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>}
+          <Sources id={id} sources={p.sources ?? []} own={!!me.data?.own} onChange={reload} />
         </>
       )}
       {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
       {me.data?.own && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
       {me.data?.own && <NewNode parent={id} onDone={onChange} />}
       {me.data?.own && p && <NodeSettings id={id} onSaved={reload} />}
+      {me.data?.own && p && <Visibility id={id} onSaved={reload} />}
     </>
   );
 }
@@ -180,7 +185,11 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
   );
 }
 
+const ORG = "__org";
 function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void }) {
+  // Organisatiebrede kast (HR, legal, compliance, merk): hangt aan geen afdeling; alleen voor access.manage.
+  const me = useApi<Me>(parent ? null : "/v1/me");
+  const orgWide = !!me.data?.can.access_manage;
   const types = useApi<{ id: string; name: string; position: number }[]>("/v1/library/level-types");
   // Een kast hoort bij een afdeling waarin je eigenaar (node.own) bent; daaronder erft het van de bovenliggende laag.
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
@@ -191,13 +200,13 @@ function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void
   if (!types.data) return null;
   if (!types.data.length) return parent ? null : (
     <Card title="Kast toevoegen"><p className="muted">De bibliotheek heeft nog geen indeling. Een beheerder legt die vast onder Organisatie, bij Indeling bibliotheek.</p></Card>);
-  if (!parent && depts.data && !depts.data.length) return (
+  if (!parent && depts.data && !depts.data.length && !orgWide) return (
     <Card title="Kast toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
   if (!parent && !depts.data) return null;
   const create = async () => {
     try {
       const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, level_type_id: type || types.data![0].id, title,
-        ...(parent ? {} : { department_id: dept || depts.data![0].id }) } });
+        ...(parent ? {} : (dept || depts.data![0]?.id || ORG) === ORG ? { org_wide: true } : { department_id: dept || depts.data![0].id }) } });
       setTitle(""); onDone(); go(`library/${n.id}`);
     } catch (e) { setError(e as Error); }
   };
@@ -208,10 +217,38 @@ function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void
         <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label="Soort">
           {types.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         {!parent && <select className="input" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Afdeling">
-          {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}
+          {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          {orgWide && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select>}
         <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
       </div>
+    </Card>
+  );
+}
+
+// Externe bronnen: verwijzingen naar PIM, DAM, brandbank, HR- of legal-systeem. Inhoud blijft in dat systeem.
+function Sources({ id, sources, own, onChange }: { id: string; sources: Source[]; own: boolean; onChange: () => void }) {
+  const list = useApi<(Source & { id: string })[]>(own ? `/v1/library/nodes/${id}/sources` : null);
+  const [f, setF] = useState({ system: "", label: "", ref: "" });
+  const [error, setError] = useState<Error | null>(null);
+  const items = own ? list.data ?? [] : sources;
+  if (!own && !items.length) return null;
+  const act = async (fn: () => Promise<unknown>) => { setError(null); try { await fn(); list.reload(); onChange(); } catch (e) { setError(e as Error); } };
+  return (
+    <Card title="Externe bronnen">
+      <ErrorNote error={error ?? list.error} />
+      {own && !items.length && <p className="muted">Verwijs naar kennis die in een ander systeem staat (bijv. PIM, DAM of brandbank). NordStyr slaat die inhoud niet op; de AI krijgt de verwijzing mee.</p>}
+      <div className="list">{items.map((s, i) => (
+        <div key={s.id ?? i} className="row"><a href={s.ref} target="_blank" rel="noreferrer">{s.label}</a>
+          <span className="tag tag-plain">{s.system}</span><span className="spacer" />
+          {own && s.id && <button className="btn btn-sm btn-quiet" onClick={() => act(() => api(`/v1/library/nodes/${id}/sources/${s.id}`, { method: "DELETE" }))}>Verwijderen</button>}</div>))}</div>
+      {own && <div className="row">
+        <input className="input" aria-label="Systeem" placeholder="Systeem (bijv. Akeneo)" value={f.system} onChange={(e) => setF({ ...f, system: e.target.value })} />
+        <input className="input" aria-label="Omschrijving" placeholder="Omschrijving" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
+        <input className="input" aria-label="Link" placeholder="https://..." value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
+        <button className="btn btn-secondary" disabled={!f.system.trim() || !f.label.trim() || !f.ref.trim()} onClick={() => act(async () => {
+          await api(`/v1/library/nodes/${id}/sources`, { method: "POST", body: { adapter: "link", ...f } }); setF({ system: "", label: "", ref: "" });
+        })}>Toevoegen</button></div>}
     </Card>
   );
 }

@@ -23,3 +23,11 @@ export function onSession(cb: (s: Session | null) => void): () => void {
 export async function accessToken(): Promise<string | null> {
   return (await supabase?.auth.getSession())?.data.session?.access_token ?? null;
 }
+
+/** Team NordStyr: claim platform_admin uit de token-hook. Alleen voor de navigatie; de API controleert zelf. */
+export async function isPlatformAdmin(): Promise<boolean> {
+  const t = await accessToken();
+  if (!t) return false;
+  try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).platform_admin === true; }
+  catch { return false; }
+}
