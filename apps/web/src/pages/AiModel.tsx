@@ -7,7 +7,42 @@ import { useApi } from "../useApi";
 type Provider = { id: string; label: string; default_model: string; models: { id: string; label: string }[]; missing: string[]; available: boolean };
 type State = { current: { provider: string; model: string } | null; active: string | null; providers: Provider[] };
 
+type Limits = { tenant_used: number; tenant_limit: number; user_used: number; user_limit: number; user_limit_max: number; user_limit_set: number | null };
+
 export function AiModel() {
+  return <div className="stack"><ModelCard /><LimitsCard /></div>;
+}
+
+/** Limiet per gebruiker: binnen het maximum dat team NordStyr voor deze organisatie toestaat. */
+function LimitsCard() {
+  const s = useApi<Limits>("/v1/settings/ai-limits");
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<Error | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { if (s.data) setValue(String(s.data.user_limit)); }, [s.data]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setError(null); setSaved(false);
+    try { await api("/v1/settings/ai-limits", { method: "PUT", body: { user_limit: Number(value) } }); setSaved(true); s.reload(); }
+    catch (err) { setError(err as Error); }
+  }
+  const d = s.data;
+  return (
+    <Card title="AI-gebruik en limieten">
+      <p className="muted">Elke aanroep van het taalmodel telt mee, per kalenderdag. Als het limiet bereikt is, krijgt de gebruiker een melding en wordt er geen aanroep gedaan.</p>
+      <ErrorNote error={s.error ?? error} />
+      {d && <form className="stack" onSubmit={save}>
+        <p>Vandaag organisatie: <strong>{d.tenant_used} van {d.tenant_limit}</strong> aanroepen. Jij: <strong>{d.user_used} van {d.user_limit}</strong>.</p>
+        <Field label={`Limiet per gebruiker per dag (maximaal ${d.user_limit_max})`}>
+          <input className="input" type="number" min={0} max={d.user_limit_max} value={value} onChange={(e) => setValue(e.target.value)} required />
+        </Field>
+        <p className="muted">Het maximum per gebruiker en het totaal van de organisatie stelt NordStyr in.</p>
+        <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
+      </form>}
+    </Card>
+  );
+}
+
+function ModelCard() {
   const s = useApi<State>("/v1/settings/ai-model");
   const [provider, setProvider] = useState("default");
   const [model, setModel] = useState("");

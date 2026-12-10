@@ -1,6 +1,6 @@
 // Platformbeheer voor team NordStyr: pilotklant aansluiten (tenant + eerste beheerder + Entra-koppeling),
 // modules, plan en limieten, pauzeren, exporteren en wissen. Klanten zien dit scherm en de API niet.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, download } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { go } from "../router";
@@ -87,6 +87,7 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
             body: { plan: plan.plan, limits: plan.max ? { max_users: Number(plan.max) } : {} } }), "Plan opgeslagen.")}>Opslaan</button>
         </div>
       </Card>
+      <AiLimits tenantId={t.id} />
       <Card title="Modules">
         {modules.data && [...new Set(modules.data.map((m) => m.kind))].map((kind) => [kind, modules.data!.filter((m) => m.kind === kind)] as const).map(([kind, ms]) => (
           <div key={kind} className="stack">
@@ -127,5 +128,36 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
           </div>)}
       </Card>
     </div>
+  );
+}
+
+type AiRow = { tenant_id: string; daily_tenant: number; daily_user_max: number; used_today: string | number; used_30d: string | number; blocked_30d: string | number };
+
+/** AI-plafonds per klant: totaal per dag en maximum per gebruiker (de klantbeheerder kiest daaronder). Alleen aantallen, nooit inhoud. */
+function AiLimits({ tenantId }: { tenantId: string }) {
+  const ai = useApi<AiRow[]>("/platform/ai");
+  const row = ai.data?.find((r) => r.tenant_id === tenantId);
+  const [f, setF] = useState({ tenant: "", user: "" });
+  const [error, setError] = useState<Error | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { if (row) setF({ tenant: String(row.daily_tenant), user: String(row.daily_user_max) }); }, [row?.daily_tenant, row?.daily_user_max]);
+  async function save() {
+    setError(null); setSaved(false);
+    try {
+      await api(`/platform/tenants/${tenantId}/ai-limits`, { method: "PUT", body: { daily_tenant: Number(f.tenant), daily_user_max: Number(f.user) } });
+      setSaved(true); ai.reload();
+    } catch (e) { setError(e as Error); }
+  }
+  return (
+    <Card title="AI-limieten">
+      <ErrorNote error={ai.error ?? error} />
+      {row && <p className="muted">Vandaag {Number(row.used_today)} aanroepen · laatste 30 dagen {Number(row.used_30d)} (geblokkeerd: {Number(row.blocked_30d)})</p>}
+      <div className="row">
+        <Field label="Per dag, hele organisatie"><input className="input" type="number" min={0} value={f.tenant} onChange={(e) => setF({ ...f, tenant: e.target.value })} /></Field>
+        <Field label="Max. per gebruiker per dag"><input className="input" type="number" min={0} value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} /></Field>
+        <button className="btn btn-secondary" disabled={f.tenant === "" || f.user === ""} onClick={save}>Opslaan</button>
+        {saved && <span className="muted">Opgeslagen.</span>}
+      </div>
+    </Card>
   );
 }
