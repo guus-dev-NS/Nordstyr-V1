@@ -180,10 +180,13 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 /* Startpagina */
 .home .grow { flex: 1; min-width: 220px; }
 .home-sub { margin-top: var(--ns-space-16); }
-.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ns-space-24); }
+.glance { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ns-space-24); }
 .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ns-space-8); }
 .tile .list { align-self: stretch; }
-.tile .btn { margin-top: auto; }
+.tile .btn { margin-top: var(--ns-space-8); }
+.chips { gap: var(--ns-space-4) var(--ns-space-12); }
+.chip { background: none; border: 0; padding: 0; cursor: pointer; color: var(--ns-muted); text-decoration: underline; text-underline-offset: 3px; }
+.chip:hover { color: var(--ns-ink); }
 .tile-n { font-size: 40px; line-height: 1; font-weight: 600; }
 
 /* Procesvolgorde: lijst met slepen, pijltjes en opties */
