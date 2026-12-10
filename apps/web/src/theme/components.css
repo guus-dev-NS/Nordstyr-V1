@@ -169,6 +169,7 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .import-options label { align-items: flex-start; flex-wrap: nowrap; }
 .import-options input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
 .import-options p { margin: 0; }
+.import-options:empty { display: none; }
 
 /* Pagina-inhoud (Markdown) en editor */
 .md { white-space: normal; }
