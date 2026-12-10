@@ -35,6 +35,17 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 .crumbs > span + span::before { content: "/"; margin-right: var(--ns-space-8); color: var(--ns-slate-3); }
 .crumbs .cur { color: var(--ns-ink); }
 .tools { display: flex; align-items: center; gap: var(--ns-space-12); }
+.bell { position: relative; }
+.bell-btn { display: inline-flex; align-items: center; gap: var(--ns-space-4); }
+.bell-btn svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.bell-pop { position: absolute; right: 0; top: calc(100% + var(--ns-space-8)); width: min(380px, 90vw); max-height: 70vh; overflow-y: auto;
+  padding: var(--ns-space-8); background: var(--ns-surface-solid); z-index: 3; }
+.bell-pop p { padding: var(--ns-space-8); margin: 0; }
+.bell-pop ul { list-style: none; margin: 0; padding: 0; }
+.bell-pop li > a, .bell-pop li > div { display: flex; flex-direction: column; gap: 2px; padding: var(--ns-space-8) var(--ns-space-12);
+  border-radius: var(--ns-r-tag); color: var(--ns-ink); text-decoration: none; }
+.bell-pop li > a:hover { background: var(--ns-mist); }
+.bell-pop li.unread > a, .bell-pop li.unread > div { border-left: 2px solid var(--ns-fjord-600); }
 .menu { position: relative; }
 .menu > summary { list-style: none; }
 .menu > summary::-webkit-details-marker { display: none; }
