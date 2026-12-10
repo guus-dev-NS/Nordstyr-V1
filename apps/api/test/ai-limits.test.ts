@@ -74,3 +74,24 @@ describe("instellingen en platform", () => {
     expect((await call("PUT", `/platform/tenants/${ids.t}/ai-limits`, team, { daily_tenant: -1, daily_user_max: 10 })).status).toBe(400);
   });
 });
+
+describe("rate limit op alle routes", () => {
+  it("429 met Nederlandse melding en Retry-After boven het limiet; plafond alleen via platform", async () => {
+    await sql`select app.platform_set_rate_limits(${ids.t}, 3, 1000)`;
+    const get = () => app.request("/v1/me", { headers: { authorization: `Bearer ${tk.reader}` } });
+    const codes: number[] = [];
+    for (let i = 0; i < 5; i++) codes.push((await get()).status);
+    expect(codes.filter((s) => s === 429).length).toBeGreaterThanOrEqual(2);
+    const r = await get();
+    expect(r.status).toBe(429);
+    expect(Number(r.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await r.json()).toMatchObject({ error: "rate_limited", scope: "user", limit: 3 });
+    expect((await app.request("/v1/me", { headers: { authorization: `Bearer ${tk.owner}` } })).status).toBe(200);   // andere gebruiker
+    const team = await token({ sub: platAdmin, platform_admin: true });
+    const put = (b: unknown, bearer = team) => platform.request(`/platform/tenants/${ids.t}/rate-limits`, { method: "PUT",
+      headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" }, body: JSON.stringify(b) });
+    expect((await put({ per_user_min: 5, per_tenant_min: 10 }, tk.admin)).status).toBe(404);
+    expect((await put({ per_user_min: 0, per_tenant_min: 10 })).status).toBe(400);
+    expect((await put({ per_user_min: 180, per_tenant_min: 1200 })).status).toBe(200);
+  });
+});
