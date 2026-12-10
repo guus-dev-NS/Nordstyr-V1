@@ -1,5 +1,5 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Item, type LevelType, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
@@ -23,7 +23,7 @@ function ItemList({ title, items, empty }: { title: string; items: Item[]; empty
     </Card>);
 }
 
-export function Library({ id }: { id?: string }) {
+export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
   const types = useApi<LevelType[]>("/v1/library/level-types");
   const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/library/review-due");
@@ -40,7 +40,7 @@ export function Library({ id }: { id?: string }) {
     </>);
   return (
     <>
-      {id ? <PageView id={id} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
+      {id ? <PageView key={id} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
       {!id && !!due.data?.length && (
         <Card title="Review nodig">
           <div className="list">{due.data.map((d) => (
@@ -54,7 +54,7 @@ export function Library({ id }: { id?: string }) {
 }
 
 type Tab = "inhoud" | "versies" | "bronnen" | "zichtbaarheid" | "instellingen";
-function PageView({ id, onChange, list }: { id: string; onChange: () => void; list: ReactNode }) {
+function PageView({ id, describe, onChange, list }: { id: string; describe?: boolean; onChange: () => void; list: ReactNode }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
   const [tick, setTick] = useState(0);
@@ -84,7 +84,8 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
       {(!own || tab === "inhoud") && (
         <>
           {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
-          {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
+          {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload}
+            describe={describe && !p.version && tick === 0 ? (p.position === 5 ? "stap" : "taak") : undefined} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
           {p && (p.position === 3 || p.position === 4) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
@@ -111,7 +112,8 @@ function Breadcrumb({ page }: { page: Page }) {
 }
 
 // Schrijven: eigenaar bewaart een concept of publiceert direct; bijdrager dient een voorstel in.
-function Write({ id, own, published, onSaved }: { id: string; own: boolean; published: string; onSaved: () => void }) {
+// describe: vanuit een gat in het processchema meteen open als "Beschrijf deze taak/stap".
+function Write({ id, own, published, onSaved, describe }: { id: string; own: boolean; published: string; onSaved: () => void; describe?: string }) {
   const versions = useApi<Version[]>(own ? `/v1/library/nodes/${id}/versions` : null);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -119,6 +121,8 @@ function Write({ id, own, published, onSaved }: { id: string; own: boolean; publ
   const [error, setError] = useState<Error | null>(null);
   const draft = versions.data?.find((v) => v.status === "draft" || v.status === "proposed");
   const start = () => { setValue(draft ? contentText(draft.content) : published); setMsg(null); setOpen(true); };
+  const ready = !own || !!versions.data;
+  useEffect(() => { if (describe && ready) start(); }, [describe, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return (
     <div className="row">
       <button className="btn btn-secondary" onClick={start}>{own ? (draft ? `Verder met concept v${draft.version}` : "Bewerken") : "Wijziging voorstellen"}</button>
@@ -135,7 +139,7 @@ function Write({ id, own, published, onSaved }: { id: string; own: boolean; publ
     } catch (e) { setError(e as Error); }
   };
   return (
-    <Card title={own ? "Bewerken" : "Wijziging voorstellen"}>
+    <Card title={describe ? `Beschrijf deze ${describe}` : own ? "Bewerken" : "Wijziging voorstellen"}>
       <ErrorNote error={error} />
       <Editor value={value} onChange={setValue} />
       <div className="row">
