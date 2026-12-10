@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ApiError, type Me } from "./api";
 import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
+import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
 import { AiModel } from "./pages/AiModel";
 import { Audit } from "./pages/Audit";
@@ -102,6 +103,7 @@ function Shell() {
           <div className="crumbs">{crumbsFor(section).map((c, i, all) =>
             <span key={i} className={i === all.length - 1 ? "cur" : undefined}>{c}</span>)}</div>
           <div className="tools">
+            <Bell />
             <button className="btn btn-sm btn-quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label="Wissel tussen licht en donker">{theme === "dark" ? "Licht" : "Donker"}</button>
             <details className="menu">

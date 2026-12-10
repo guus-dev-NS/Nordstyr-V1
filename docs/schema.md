@@ -68,3 +68,6 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 
 ## Verwijderen met doorschuiven (10 dec 2026)
 BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before_delete`) schuiven naar de veilige kant: afdeling → sub-afdelingen en items naar bovenliggende, toewijzingen en grants op de afdeling vervallen; niveau → personen naar lager niveau, items naar hoger; laag → items naar laag erboven. Hoofdafdeling/laatste laag alleen als er niets meer aan hangt. Eigen meldingen met `hint = 'user'` toont de API letterlijk; andere DB-fouten worden een vaste Nederlandse tekst (`apps/api/src/errors.ts`).
+
+## Meldingen (10 dec 2026)
+- `app.notification_state`: per gebruiker "gezien tot" (eigen rij). De meldingen zelf worden niet opgeslagen maar afgeleid (API `/v1/library/notifications`, laatste 30 dagen): nieuw voorstel en verlopen review voor eigenaren, goedgekeurd/afgewezen voor de voorsteller. Titel alleen als de gebruiker de pagina mag lezen. `node_versions.decided_at` (trigger `set_decided_at`) = moment van publiceren/afwijzen. E-maildigest: nog niet.
