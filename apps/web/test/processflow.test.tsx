@@ -42,6 +42,17 @@ describe("buildGraph", () => {
     expect(has(g, "d", "b", "Ja")).toBe(true); expect(has(g, "d", "s", "Nee")).toBe(true); expect(has(g, "s", "b")).toBe(true);
     expect(g.nodes.find((n) => n.id === "s")?.side).toBe(true);
   });
+  it("zijtakken met elk een eigen tak sluiten elk aan op de hoofdlijn, geen keten", () => {
+    const g = buildGraph([item("d", "Bedrag?", { flow_kind: "decision", branches: [
+      { id: "b1", label: "Tot 2.500", kind: "next", target_id: null, end_label: null },
+      { id: "b2", label: "Tot 25.000", kind: "node", target_id: "f", end_label: null },
+      { id: "b3", label: "Boven", kind: "node", target_id: "x", end_label: null }] }),
+      item("f", "Financieel", { flow_lane: "side" }), item("x", "Directie", { flow_lane: "side" }),
+      item("s1", "Screening", { flow_lane: "side" }), item("n", "Bestellen")]);
+    expect(has(g, "f", "x")).toBe(false);
+    expect(has(g, "f", "n")).toBe(true);
+    expect(has(g, "d", "n", "Tot 2.500")).toBe(true);
+  });
   it("pas na: stippelpijl binnen het proces, verwijzing van elders", () => {
     const g = buildGraph([item("a", "A"), item("b", "B", { flow_parallel: true, depends_on: [{ id: "x", node_id: "a", title: "A" }, { id: "y", node_id: "z", title: "Screening" }] })]);
     expect(g.edges.find((e) => e.from === "a" && e.to === "b" && e.dashed)?.label).toBe("pas na");   // binnen tegelijk-groep: zinvol

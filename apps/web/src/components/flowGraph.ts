@@ -56,7 +56,9 @@ export function buildGraph(items: FlowItem[]): Graph {
     }
     return end();
   };
-  const afterSide = (i: number) => items[i + 1]?.flow_lane === "side" ? items[i + 1].id : nextMain(i);
+  // Na een zijtak: door naar de volgende zijtak alleen als die bij dezelfde tak hoort (geen eigen tak ernaartoe);
+  // een zijtak met een eigen tak is een alternatief en sluit dus weer aan op de hoofdlijn.
+  const afterSide = (i: number) => items[i + 1]?.flow_lane === "side" && !targeted.has(items[i + 1].id) ? items[i + 1].id : nextMain(i);
   const proceed = (it: FlowItem, i: number) => {
     const u = unitOf.get(it.id);
     if (u && u.members.length > 1) return u.exit;          // binnen een groep: naar de samenvoegbalk
