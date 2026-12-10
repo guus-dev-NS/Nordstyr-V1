@@ -36,3 +36,12 @@ settings.put("/ai-model", async (c) => {
   const saved = await run(c, async (tx) => (await tx`select app.set_extraction_model(${provider}, ${model ?? null}) as cfg`)[0].cfg);
   return c.json({ current: saved, active: resolveModel(saved as ModelConfig)?.name ?? null });
 });
+
+// AI-limieten: stand van vandaag en de limiet per gebruiker (binnen het maximum dat team NordStyr toestaat).
+settings.get("/ai-limits", async (c) => c.json(await run(c, async (tx) => (await tx`select app.ai_usage() as u`)[0].u)));
+settings.put("/ai-limits", async (c) => {
+  const b = z.object({ user_limit: z.number().int().min(0).nullable() }).safeParse(await c.req.json().catch(() => null));
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  await run(c, (tx) => tx`select app.set_ai_user_limit(${b.data.user_limit})`);
+  return c.json(await run(c, async (tx) => (await tx`select app.ai_usage() as u`)[0].u));
+});

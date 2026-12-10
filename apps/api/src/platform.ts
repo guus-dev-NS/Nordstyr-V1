@@ -103,6 +103,20 @@ platform.put("/platform/tenants/:id/status", async (c) => {
   }));
 });
 
+// AI: gebruik per tenant (alleen aantallen) en plafonds. Standaard 50/dag per tenant, 20/dag per gebruiker.
+platform.get("/platform/ai", async (c) =>
+  reply(c, await asPlatform(c.get("authUserId"), (tx) => tx`select * from app.platform_ai_overview()`)));
+
+platform.put("/platform/tenants/:id/ai-limits", async (c) => {
+  const body = z.object({ daily_tenant: z.int().min(0).max(100000), daily_user_max: z.int().min(0).max(100000) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await asPlatform(c.get("authUserId"), async (tx) => {
+    await tx`select app.platform_set_ai_limits(${c.req.param("id")}, ${body.data.daily_tenant}, ${body.data.daily_user_max})`;
+    return { ok: true };
+  }));
+});
+
 platform.get("/platform/tenants/:id/export", async (c) =>
   reply(c, await asPlatform(c.get("authUserId"), async (tx) =>
     (await tx`select app.platform_export_tenant(${c.req.param("id")}) as e`)[0].e)));

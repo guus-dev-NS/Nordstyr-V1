@@ -5,6 +5,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { govLibrary } from "./gov_library.js";
 import { MAX_IMPORT_BYTES, toMarkdown } from "../capture/extract.js";
+import { guardModel, QuotaError, quotaResponse } from "../capture/guard.js";
 import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model.js";
 import { ImportTreeSchema, toImportTree, treeStats } from "../capture/tree.js";
 import { fileStore, sha256Hex } from "../capture/store.js";
@@ -326,12 +327,14 @@ library.post("/nodes/:id/import", async (c) => {
   if (!r.ok) return c.json({ error: r.error }, r.error === "unsupported" ? 415 : 422);
   if (form?.get("mode") === "tree") return importTree(c, id, ctx.pos as number, ctx.cfg as ModelConfig, file, name, bytes, r.text);
   let text = r.text, note = `Geïmporteerd uit ${name}`;
-  const model = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
+  const raw = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
+  const model = raw && guardModel(raw, c.get("identity"));
   if (model) {
     try {
       const page = toMarkdownPage(await model.extract(r.text, name));
       if (page) { text = page; note += `, gestructureerd met ${model.name}`; }
     } catch (e) {
+      if (e instanceof QuotaError) return c.json(quotaResponse(e), 429);   // geen stille terugval: de gebruiker moet het weten
       console.error("extractie mislukt:", (e as Error).message);
       note += " (structureren mislukt, omgezet zonder taalmodel)";
     }
@@ -361,12 +364,14 @@ library.post("/nodes/:id/import", async (c) => {
 // geen stille terugval, zodat de gebruiker weet dat er niet gestructureerd is.
 async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelConfig, file: File, name: string, bytes: Uint8Array, text: string) {
   if (pos !== 2 && pos !== 3) return c.json({ error: "level" }, 400);
-  const model = resolveModel(cfg);
-  if (!model) return c.json({ error: "no_model" }, 503);
+  const raw = resolveModel(cfg);
+  if (!raw) return c.json({ error: "no_model" }, 503);
+  const model = guardModel(raw, c.get("identity"));
   let tree;
   try {
     tree = toImportTree(await model.extractProcess(text, name), pos);
   } catch (e) {
+    if (e instanceof QuotaError) return c.json(quotaResponse(e), 429);
     console.error("procesextractie mislukt:", (e as Error).message);
     return c.json({ error: "model_failed" }, 502);
   }
