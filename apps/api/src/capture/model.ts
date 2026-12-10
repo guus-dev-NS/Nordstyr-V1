@@ -109,7 +109,11 @@ export type ModelConfig = { provider?: string; model?: string } | null | undefin
 export function resolveModel(tenant: ModelConfig, env: Env = process.env, fetchFn: typeof fetch = fetch,
   tenantKeys: Env = {}): ExtractionModel | null {
   env = { ...env, ...tenantKeys };
-  const provider = tenant?.provider ?? env.EXTRACTION_PROVIDER ?? (env.MISTRAL_API_KEY ? "mistral" : undefined);
+  // Tikfouten in de omgevingswaarde (hoofdletters, spaties, onbekende naam) mogen import niet stil uitzetten.
+  const norm = (v?: string) => v?.trim().toLowerCase() || undefined;
+  const fromEnv = norm(env.EXTRACTION_PROVIDER);
+  const provider = norm(tenant?.provider) ?? (fromEnv && (fromEnv === "none" || PROVIDERS[fromEnv]) ? fromEnv : undefined)
+    ?? (env.MISTRAL_API_KEY?.trim() ? "mistral" : undefined);
   if (!provider || provider === "none") return null;
   const p = PROVIDERS[provider];
   if (!p) return null;
