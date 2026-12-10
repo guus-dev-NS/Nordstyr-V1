@@ -54,7 +54,7 @@ export function toMarkdownPage(x: Extraction) {
 // API-sleutels staan alleen in secrets, per aanbieder. Nieuwe aanbieder = één entry in PROVIDERS + eval-run.
 // ---------------------------------------------------------------------------
 type Env = Record<string, string | undefined>;
-type Provider = { label: string; defaultModel: string; create(model: string, env: Env, fetchFn: typeof fetch): ExtractionModel | null };
+type Provider = { label: string; defaultModel: string; models?: { id: string; label: string }[]; create(model: string, env: Env, fetchFn: typeof fetch): ExtractionModel | null };
 
 /** Chat-completions met JSON-schema (OpenAI-formaat). Mistral, OpenAI, Azure OpenAI en vLLM spreken dit. */
 export function chatCompletions(label: string, url: string, headers: Record<string, string>, model: string,
@@ -78,7 +78,9 @@ export function chatCompletions(label: string, url: string, headers: Record<stri
 
 export const PROVIDERS: Record<string, Provider> = {
   // Mistral La Plateforme (EU). Secret: MISTRAL_API_KEY.
-  mistral: { label: "Mistral", defaultModel: "mistral-medium-latest", create: (model, env, f) => env.MISTRAL_API_KEY
+  mistral: { label: "Mistral", defaultModel: "mistral-medium-latest", models: [
+    { id: "mistral-medium-latest", label: "Mistral Medium (standaard)" }, { id: "mistral-large-latest", label: "Mistral Large (zwaarder, duurder)" },
+    { id: "mistral-small-latest", label: "Mistral Small (sneller, goedkoper)" }], create: (model, env, f) => env.MISTRAL_API_KEY
     ? chatCompletions("Mistral", "https://api.mistral.ai/v1/chat/completions", { authorization: `Bearer ${env.MISTRAL_API_KEY}` }, model, f) : null },
   // Azure OpenAI in een EU-regio. Secrets: AZURE_OPENAI_ENDPOINT (https://<naam>.openai.azure.com), AZURE_OPENAI_API_KEY; model = deploymentnaam.
   azure_openai: { label: "Azure OpenAI", defaultModel: "", create: (model, env, f) => env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY && model
