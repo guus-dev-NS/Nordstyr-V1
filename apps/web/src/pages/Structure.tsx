@@ -1,6 +1,6 @@
 // Organisatie: afdelingen (boom) en niveaus (rang 1 = hoogst).
 import { useState, type ReactElement } from "react";
-import { api } from "../api";
+import { api, type LevelType } from "../api";
 import { Card, ErrorNote } from "../components/ui";
 import { useApi } from "../useApi";
 
@@ -56,29 +56,28 @@ export function Structure() {
   );
 }
 
-type LevelType = { id: string; name: string; position: number; is_fixed: boolean };
-
-// Indeling van de bibliotheek: namen van de lagen (bijv. Kast, Boek, Hoofdstuk). Positie 1 = bovenste laag.
+// Ladder van de bibliotheek ligt vast (Bibliotheek > Kast > Proces > Taak > Stap); alleen de namen zijn aan te passen.
 function LevelTypes() {
   const types = useApi<LevelType[]>("/v1/library/level-types");
   const [error, setError] = useState<Error | null>(null);
-  const [name, setName] = useState("");
-  const next = (types.data?.reduce((m, t) => Math.max(m, t.position), 0) ?? 0) + 1;
-  const call = async (path: string, method: string, body?: unknown) => {
-    try { await api(path, { method, body }); setName(""); types.reload(); } catch (e) { setError(e as Error); }
+  const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
+  const save = async () => {
+    if (!edit) return;
+    try { await api(`/v1/library/level-types/${edit.id}`, { method: "PATCH", body: { name: edit.name } }); setEdit(null); types.reload(); }
+    catch (e) { setError(e as Error); }
   };
   return (
     <Card title="Indeling bibliotheek">
       <ErrorNote error={error ?? types.error} />
       <div className="list">{types.data?.map((t) => (
-        <div key={t.id}><span>{t.position}. {t.name}</span>
-          {!t.is_fixed && <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Laag "${t.name}" verwijderen?\n\nItems in deze laag krijgen de laag erboven (of eronder). De inhoud blijft staan. Het auditlog bewaart alles.`)
-            && call(`/v1/library/level-types/${t.id}`, "DELETE")}>Verwijderen</button>}</div>))}</div>
-      <div className="row">
-        <input className="input" placeholder={next === 1 ? "Bijv. Kast" : "Bijv. Boek"} value={name} onChange={(e) => setName(e.target.value)} aria-label="Laag" />
-        <button className="btn btn-primary" disabled={!name.trim()} onClick={() => call("/v1/library/level-types", "POST", { name, position: next })}>Toevoegen</button>
-      </div>
-      <p className="muted">Laag {next} wordt toegevoegd. De bovenste laag (1) heet in de bibliotheek een kast.</p>
+        <div key={t.id}>{edit && edit.id === t.id
+          ? <div className="row"><span>{t.position}.</span>
+              <input className="input" aria-label="Naam" value={edit.name} onChange={(e) => setEdit({ id: t.id, name: e.target.value })} />
+              <button className="btn btn-sm btn-primary" disabled={!edit.name.trim()} onClick={save}>Opslaan</button>
+              <button className="btn btn-sm btn-quiet" onClick={() => setEdit(null)}>Annuleren</button></div>
+          : <><span>{t.position}. {t.name}</span>
+              <button className="btn btn-sm btn-quiet" onClick={() => setEdit({ id: t.id, name: t.name })}>Naam wijzigen</button></>}</div>))}</div>
+      <p className="muted">De volgorde ligt vast: bovenaan staan stukken van de hele organisatie (strategie, missie, visie, besluiten) en kasten per afdeling. In een kast staan processen, in een proces taken, in een taak stappen.</p>
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
 import { useState, type ReactNode } from "react";
-import { api, type Item, type Me, type MyRight, type Page, type Source, type Version } from "../api";
+import { api, type Item, type LevelType, type Me, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
@@ -8,16 +8,35 @@ import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 
 
+// Vaste ladder (10 dec 2026): Bibliotheek (organisatie) en Kast (afdeling) bovenaan, daaronder Proces > Taak > Stap.
+// Toevoegen is contextueel: in een kast alleen een proces, in een proces alleen een taak, enzovoort.
+const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
+
+function ItemList({ title, items, empty }: { title: string; items: Item[]; empty?: string }) {
+  return (
+    <Card title={title}>
+      {!items.length && <p className="muted">{empty ?? "Nog niets zichtbaar."}</p>}
+      <div className="list">{items.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
+        <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span>
+        <span className="row">{n.level && !n.org_wide && <span className="tag tag-plain">{n.level}</span>}<span className="muted">›</span></span></a>)}</div>
+    </Card>);
+}
+
 export function Library({ id }: { id?: string }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
+  const types = useApi<LevelType[]>("/v1/library/level-types");
   const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/library/review-due");
+  const items = children.data ?? [];
   const list = (
-    <Card title={id ? "Onderliggend" : "Kasten"}>
+    <>
       <ErrorNote error={children.error} />
-      {children.data?.length === 0 && <p className="muted">Nog niets zichtbaar.</p>}
-      <div className="list">{children.data?.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
-        <span>{n.title}{n.org_wide && <> <span className="tag tag-ai">organisatiebreed</span></>}</span><span className="muted">›</span></a>)}</div>
-    </Card>);
+      {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && (
+        <>
+          <ItemList title="Organisatie" items={items.filter((n) => n.position === 1 && !n.org_wide)}
+            empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
+          <ItemList title="Kasten" items={items.filter((n) => n.position !== 1 || n.org_wide)} empty="Nog geen kasten." />
+        </>)}
+    </>);
   return (
     <>
       {id ? <PageView id={id} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
@@ -28,7 +47,7 @@ export function Library({ id }: { id?: string }) {
         </Card>
       )}
       {!id && list}
-      {!id && <NewNode parent={null} onDone={children.reload} />}
+      {!id && <NewNode parent={null} position={0} types={types.data} onDone={children.reload} />}
     </>
   );
 }
@@ -48,7 +67,7 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
       <ErrorNote error={page.error} />
       {p && (
         <>
-          <div className="crumbs"><a href="#/library">Bibliotheek</a>{p.path?.slice(0, -1).map((t, i) => <span key={i}>/ {t}</span>)}</div>
+          <Breadcrumb page={p} />
           <div className="head">
             <h1>{p.title}</h1>
             <div className="row">
@@ -68,7 +87,7 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
           {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
           {list}
-          {own && <NewNode parent={id} onDone={onChange} />}
+          {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
         </>
       )}
       {own && p && tab === "versies" && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
@@ -77,6 +96,18 @@ function PageView({ id, onChange, list }: { id: string; onChange: () => void; li
       {own && p && tab === "instellingen" && <NodeSettings id={id} inline onSaved={reload} />}
     </>
   );
+}
+
+// Kruimelpad: waar je bent (bijv. Kast: Sales / Proces: Offerte / Taak: Offerte maken). Elke stap is klikbaar.
+function Breadcrumb({ page }: { page: Page }) {
+  const trail = page.trail ?? [];
+  return (
+    <nav className="crumbs" aria-label="Waar je bent">
+      <a href="#/library">Bibliotheek</a>
+      {trail.map((c, i) => i < trail.length - 1
+        ? <span key={c.id}><a href={`#/library/${c.id}`}><span className="crumb-level">{c.level}</span> {c.title}</a></span>
+        : <span key={c.id} className="cur" aria-current="page"><span className="crumb-level">{c.level}</span> {c.title}</span>)}
+    </nav>);
 }
 
 // Schrijven: eigenaar bewaart een concept of publiceert direct; bijdrager dient een voorstel in.
@@ -118,30 +149,31 @@ function Write({ id, own, published, onSaved }: { id: string; own: boolean; publ
 }
 
 type Node = { id: string; title: string; parent_id: string | null; level_type_id: string };
-type Owned = { id: string; title: string; parent_id: string | null };
+type Owned = { id: string; title: string; parent_id: string | null; position: number };
 
-// Eigenaar: hernoemen, soort wijzigen, verplaatsen en verwijderen.
+// Eigenaar: hernoemen, verplaatsen (alleen naar een plek die bij de ladder past) en verwijderen.
 function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(!!inline);
   const node = useApi<Node>(open ? `/v1/library/nodes/${id}` : null);
   const owned = useApi<Owned[]>(open ? "/v1/library/owned-nodes" : null);
-  const types = useApi<{ id: string; name: string }[]>(open ? "/v1/library/level-types" : null);
-  const [form, setForm] = useState<{ title: string; type: string; parent: string } | null>(null);
+  const types = useApi<LevelType[]>(open ? "/v1/library/level-types" : null);
+  const [form, setForm] = useState<{ title: string; parent: string } | null>(null);
   const [sure, setSure] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   if (!open) return <div><button className="btn btn-quiet" onClick={() => setOpen(true)}>Instellingen</button></div>;
   const n = node.data;
-  const f = form ?? (n ? { title: n.title, type: n.level_type_id, parent: n.parent_id ?? "" } : null);
+  const f = form ?? (n ? { title: n.title, parent: n.parent_id ?? "" } : null);
+  const pos = types.data?.find((t) => t.id === n?.level_type_id)?.position ?? 0;
   // Pad per knoop en alle onderliggende knopen van deze knoop (daar kan hij niet naartoe).
   const byId = new Map((owned.data ?? []).map((o) => [o.id, o]));
   const path = (o: Owned): string => { const up = o.parent_id && byId.get(o.parent_id); return up ? `${path(up)} / ${o.title}` : o.title; };
   const below = (o: Owned): boolean => o.id === id || (!!o.parent_id && !!byId.get(o.parent_id) && below(byId.get(o.parent_id)!));
-  const targets = (owned.data ?? []).filter((o) => !below(o)).map((o) => ({ id: o.id, label: path(o) })).sort((a, b) => a.label.localeCompare(b.label, "nl"));
+  const targets = (owned.data ?? []).filter((o) => !below(o) && o.position === pos - 1).map((o) => ({ id: o.id, label: path(o) })).sort((a, b) => a.label.localeCompare(b.label, "nl"));
   const save = async () => {
     if (!f || !n) return;
     setError(null);
     try {
-      await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { title: f.title, level_type_id: f.type,
+      await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { title: f.title,
         ...((f.parent || null) !== n.parent_id ? { parent_id: f.parent || null } : {}) } });
       setForm(null); if (!inline) setOpen(false); onSaved();
     } catch (e) { setError(e as Error); }
@@ -156,10 +188,9 @@ function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; o
       {f && (
         <div className="stack">
           <Field label="Titel"><input className="input" value={f.title} onChange={(e) => setForm({ ...f, title: e.target.value })} /></Field>
-          <Field label="Soort"><select className="input" value={f.type} onChange={(e) => setForm({ ...f, type: e.target.value })}>
-            {types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+          <Field label="Laag"><input className="input" value={types.data?.find((t) => t.position === pos)?.name ?? ""} disabled /></Field>
           <Field label="Valt onder"><select className="input" value={f.parent} onChange={(e) => setForm({ ...f, parent: e.target.value })}>
-            <option value="">Bovenste laag (kast)</option>
+            {pos <= 2 && <option value="">Bovenaan</option>}
             {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
           <div className="row">
             <button className="btn btn-primary" disabled={!f.title.trim()} onClick={save}>Opslaan</button>
@@ -201,39 +232,45 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 }
 
 const ORG = "__org";
-function NewNode({ parent, onDone }: { parent: string | null; onDone: () => void }) {
+// Toevoegen volgt de ladder. Bovenaan: een bibliotheekstuk (strategie, missie, visie, bestuursbesluit) of een kast
+// (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
+function NewNode({ parent, position, types: given, onDone }: { parent: string | null; position: number; types?: LevelType[] | null; onDone: () => void }) {
+  const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
+  const types = given ?? fetched.data;
   // Organisatiebrede kast (HR, legal, compliance, merk): hangt aan geen afdeling; alleen voor access.manage.
   const me = useApi<Me>(parent ? null : "/v1/me");
   const orgWide = !!me.data?.can.access_manage;
-  const types = useApi<{ id: string; name: string; position: number }[]>("/v1/library/level-types");
-  // Een kast hoort bij een afdeling waarin je eigenaar (node.own) bent; daaronder erft het van de bovenliggende laag.
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
   const [title, setTitle] = useState("");
-  const [type, setType] = useState("");
+  const [top, setTop] = useState(2);
   const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
-  if (!types.data) return null;
-  if (!types.data.length) return parent ? null : (
-    <Card title="Kast toevoegen"><p className="muted">De bibliotheek heeft nog geen indeling. Een beheerder legt die vast onder Organisatie, bij Indeling bibliotheek.</p></Card>);
+  if (!types?.length) return null;
+  const next = parent ? position + 1 : top;
+  if (parent && (position <= 1 || next > 5)) return null;   // onder een bibliotheekstuk en een stap kan niets
+  const label = nameAt(types, next);
   if (!parent && depts.data && !depts.data.length && !orgWide) return (
-    <Card title="Kast toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
+    <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
   if (!parent && !depts.data) return null;
   const create = async () => {
     try {
-      const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, level_type_id: type || types.data![0].id, title,
-        ...(parent ? {} : (dept || depts.data![0]?.id || ORG) === ORG ? { org_wide: true } : { department_id: dept || depts.data![0].id }) } });
+      const d = dept || depts.data?.[0]?.id || ORG;
+      const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
+        ...(parent ? {} : { level_type_id: types.find((t) => t.position === top)!.id,
+          ...(d === ORG && top === 2 ? { org_wide: true } : { department_id: d === ORG ? depts.data![0]?.id : d }) }) } });
       setTitle(""); onDone(); go(`library/${n.id}`);
     } catch (e) { setError(e as Error); }
   };
   return (
-    <Card title={parent ? "Onderdeel toevoegen" : "Kast toevoegen"}>
+    <Card title={`${label} toevoegen`}>
       <ErrorNote error={error} />
       <div className="row">
-        <Field label="Soort"><select className="input" value={type} onChange={(e) => setType(e.target.value)}>
-          {types.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+        {!parent && <Field label="Soort"><select className="input" value={top} onChange={(e) => setTop(Number(e.target.value))}>
+          <option value={2}>{nameAt(types, 2)} (afdeling)</option>
+          <option value={1}>{nameAt(types, 1)} (strategie, missie, visie, besluit)</option></select></Field>}
         {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          {orgWide && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select></Field>}
+          {orgWide && top === 2 && <option value={ORG}>Organisatiebreed (geldt voor iedereen)</option>}</select></Field>}
         <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
       </div>
