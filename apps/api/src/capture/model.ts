@@ -9,6 +9,9 @@ export type Extraction = {
 };
 export interface ExtractionModel {
   readonly name: string;
+  /** Voor het AI-log (zie guard.ts). */
+  readonly provider?: string;
+  readonly modelId?: string;
   extract(markdown: string, filename: string): Promise<Extraction>;
   /** Procesdocument als boom (Proces > Taak > Stap + flow), zie tree.ts. */
   extractProcess(markdown: string, filename: string): Promise<ProcessExtraction>;
@@ -76,7 +79,7 @@ export function chatCompletions(label: string, url: string, headers: Record<stri
     return JSON.parse(data.choices?.[0]?.message?.content ?? "null") as unknown;
   };
   return {
-    name: `${label} ${model}`,
+    name: `${label} ${model}`, provider: label, modelId: model,
     extract: async (markdown, filename) => validate(await complete(SYSTEM_PROMPT, "extraction", EXTRACTION_SCHEMA, markdown, filename)),
     extractProcess: async (markdown, filename) => validateTree(await complete(TREE_PROMPT, "process", TREE_SCHEMA, markdown, filename)),
   };
