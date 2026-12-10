@@ -69,7 +69,7 @@ const Node = z.object({
   review_days: z.int().min(1).max(3650).nullable().optional(),
 });
 const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-  inherit, visible_upward, extract(day from review_interval)::int as review_days, flow_kind, flow_lane`;
+  inherit, visible_upward, extract(day from review_interval)::int as review_days, flow_kind, flow_lane, flow_parallel`;
 
 library.post("/nodes", async (c) => {
   const b = await body(c, Node);
@@ -153,27 +153,33 @@ library.get("/nodes/:id/flow", async (c) => {
       from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
       where n.id = ${id} and l.position in (3, 4)`;
     if (!n) return null;
-    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, gov_library.readiness(n.id) as readiness
+    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, gov_library.readiness(n.id) as readiness
       from gov_library.nodes n where n.parent_id = ${id} order by n.sort_key`;
+    const deps = await tx`select d.id, d.node_id, d.after_id, a.title from gov_library.flow_dependencies d
+      join gov_library.nodes a on a.id = d.after_id join gov_library.nodes w on w.id = d.node_id
+      where w.parent_id = ${id} order by a.title, d.id`;
     const branches = await tx`select b.id, b.decision_id, b.label, b.kind, gov_library.visible_target(b.target_id) as target_id, b.end_label
       from gov_library.flow_branches b join gov_library.nodes d on d.id = b.decision_id
       where d.parent_id = ${id} order by b.sort_key`;
-    return { ...n, items: items.map((i) => ({ ...i, branches: i.flow_kind !== "decision" ? [] : branches
+    return { ...n, items: items.map((i) => ({ ...i,
+      depends_on: deps.filter((x) => x.node_id === i.id).map(({ id, after_id, title }) => ({ id, node_id: after_id, title })),
+      branches: i.flow_kind !== "decision" ? [] : branches
       .filter((b) => b.decision_id === i.id)
       .map(({ decision_id: _, ...b }) => (b.kind === "node" && !b.target_id ? { ...b, kind: "end", end_label: null } : b)) })) };
   }));
 });
 
-// Volgorde (after: id van een broer/zus, null = vooraan), soort en baan van één onderdeel.
+// Volgorde (after: id van een broer/zus, null = vooraan), soort, baan en tegelijk (met de vorige) van één onderdeel.
 library.patch("/nodes/:id/flow", async (c) => {
-  const b = await body(c, z.object({ after: uuid.nullable().optional(), flow_kind: FlowKind.optional(), flow_lane: FlowLane.optional() }));
+  const b = await body(c, z.object({ after: uuid.nullable().optional(), flow_kind: FlowKind.optional(), flow_lane: FlowLane.optional(),
+    flow_parallel: z.boolean().optional() }));
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   return reply(c, await run(c, async (tx) => {
     const [{ ok }] = await tx`select gov_library.set_flow(${c.req.param("id")}, ${"after" in d}, ${d.after ?? null}::uuid,
-      ${d.flow_kind ?? null}, ${d.flow_lane ?? null}) as ok`;
+      ${d.flow_kind ?? null}, ${d.flow_lane ?? null}, ${d.flow_parallel ?? null}::boolean) as ok`;
     if (!ok) return null;
-    return (await tx`select n.id, n.flow_kind, n.flow_lane, p.prev as after from gov_library.nodes n
+    return (await tx`select n.id, n.flow_kind, n.flow_lane, n.flow_parallel, p.prev as after from gov_library.nodes n
       left join lateral (select s.id as prev from gov_library.nodes s where s.parent_id is not distinct from n.parent_id
         and s.sort_key < n.sort_key order by s.sort_key desc limit 1) p on true
       where n.id = ${c.req.param("id")}`)[0];
@@ -227,6 +233,41 @@ library.delete("/nodes/:id/branches/:bid", async (c) => {
   if (!ids(c, "id", "bid")) return c.json(notFound, 404);
   const r = await run(c, (tx) => tx`delete from gov_library.flow_branches where id = ${c.req.param("bid")}
     and decision_id = ${c.req.param("id")} returning id`);
+  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
+
+// "Pas na": node_id kan pas na after_id, over processen en afdelingen heen. Onzichtbare kant = weggelaten.
+// Maken/verwijderen: recht op de volgorde van dit onderdeel (zoals takken); kring = 400 met melding.
+const depCols = (tx: Tx, col: "after_id" | "node_id") => tx`d.id, x.id as node_id, x.title, l.name as level,
+  gov_library.readiness(x.id) as readiness from gov_library.flow_dependencies d
+  join gov_library.nodes x on x.id = d.${tx(col)} join gov_library.level_types l on l.id = x.level_type_id`;
+
+library.get("/nodes/:id/dependencies", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const id = c.req.param("id");
+  return reply(c, await run(c, async (tx) => {
+    if (!(await tx`select 1 from gov_library.nodes where id = ${id}`).length) return null;
+    const [[{ can_edit }], depends_on, needed_by] = await Promise.all([
+      tx`select gov_library.can_edit_flow(${id}) as can_edit`,
+      tx`select ${depCols(tx, "after_id")} where d.node_id = ${id} order by x.title, d.id`,
+      tx`select ${depCols(tx, "node_id")} where d.after_id = ${id} order by x.title, d.id`]);
+    return { can_edit, depends_on, needed_by };
+  }));
+});
+
+library.post("/nodes/:id/dependencies", async (c) => {
+  const b = await body(c, z.object({ after_id: uuid }));
+  if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
+  const id = c.req.param("id");
+  return reply(c, await run(c, async (tx) => !(await tx`select gov_library.can_edit_flow(${id}) as ok`)[0].ok ? null :
+    (await tx`insert into gov_library.flow_dependencies (tenant_id, node_id, after_id)
+      values (app.current_tenant(), ${id}, ${b.data.after_id}) returning id, after_id as node_id`)[0]), 201);
+});
+
+library.delete("/nodes/:id/dependencies/:did", async (c) => {
+  if (!ids(c, "id", "did")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from gov_library.flow_dependencies where id = ${c.req.param("did")}
+    and node_id = ${c.req.param("id")} returning id`);
   return r?.length ? c.body(null, 204) : c.json(notFound, 404);
 });
 
