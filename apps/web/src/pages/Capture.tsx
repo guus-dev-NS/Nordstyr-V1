@@ -95,7 +95,7 @@ export function Capture() {
             {model && !tree
               ? <label className="row"><input type="checkbox" checked={structure} onChange={(e) => setStructure(e.target.checked)} />
                   <span>Structureren met {model} (doel, stappen, rollen, uitzonderingen, open vragen)</span></label>
-              : !model && <p className="muted">Er is geen taalmodel ingesteld: het document wordt alleen omgezet naar tekst.</p>}
+              : !model && <p className="muted">Er is geen taalmodel actief: het document wordt alleen omgezet naar tekst. Kijk bij <a href="#/admin/ai-model">Instellingen › AI-model</a> wat er ontbreekt.</p>}
             </div>
             <div className="row"><button className="btn btn-primary" disabled={busy || !node || !file}>{busy ? (tree ? "Bezig met splitsen (kan een minuut duren)..." : "Bezig met importeren...") : "Importeren"}</button></div>
           </form>}

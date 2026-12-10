@@ -77,6 +77,10 @@ describe("Mistral-adapter", () => {
     expect(resolveModel(null, { ...env, EXTRACTION_MODEL: "mistral-small-latest" })?.name).toBe("Mistral mistral-small-latest");
     expect(resolveModel({ provider: "none" }, env)).toBeNull();
     expect(resolveModel({ provider: "onbekend" }, env)).toBeNull();
+    // tikfouten in de omgevingswaarde zetten het model niet stil uit
+    expect(resolveModel(null, { ...env, EXTRACTION_PROVIDER: " Mistral " })?.name).toBe("Mistral mistral-medium-latest");
+    expect(resolveModel(null, { ...env, EXTRACTION_PROVIDER: "mistral-medium" })?.name).toBe("Mistral mistral-medium-latest");
+    expect(resolveModel(null, { ...env, EXTRACTION_PROVIDER: "none" })).toBeNull();
     expect(resolveModel({ provider: "openai_compatible", model: "m" }, env)).toBeNull();   // geen secrets voor deze aanbieder
     calls = []; let url = "";
     const f = (async (u: unknown, init?: RequestInit) => { url = String(u); return fake(ok)(u as string, init); }) as typeof fetch;
