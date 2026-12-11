@@ -42,7 +42,7 @@ describe("App", () => {
   it("mobiel: hamburger opent en sluit het menu", async () => {
     session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
     const { container } = render(<App />);
-    await screen.findByText("Handboek");
+    await screen.findAllByText("Handboek");
     const app = container.querySelector(".app")!;
     expect(app.getAttribute("data-nav")).toBe("closed");
     fireEvent.click(screen.getByRole("button", { name: "Menu openen" }));
@@ -54,10 +54,23 @@ describe("App", () => {
   it("hoofdmenu volgt Capture / Govern / Deliver; beheerder ziet Instellingen", async () => {
     session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
     render(<App />);
-    expect(await screen.findByText("Handboek")).toBeTruthy();
+    expect(await screen.findAllByText("Handboek")).toBeTruthy();
     const nav = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
     for (const g of ["Capture", "Govern", "Deliver"]) expect(nav.getByText(g)).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Instellingen" })).toBeTruthy();
+  });
+
+  it("iconenbalk + submenu: Kennisbank toont de bovenste items, submenu klapt in en uit", async () => {
+    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
+    const { container } = render(<App />);
+    const subnav = within(await screen.findByRole("navigation", { name: "Menu Kennisbank" }));
+    expect(await subnav.findByRole("link", { name: "Handboek" })).toBeTruthy();
+    const rail = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
+    expect(rail.getByRole("link", { name: "Kennisbank" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Submenu inklappen" }));
+    expect(container.querySelector(".nav")!.getAttribute("data-sub")).toBe("closed");
+    fireEvent.click(screen.getByRole("button", { name: "Submenu uitklappen" }));
+    expect(container.querySelector(".nav")!.getAttribute("data-sub")).toBe("open");
   });
 
   it("startpagina toont de context-test en een tegel per pijler", async () => {
@@ -77,7 +90,7 @@ describe("App", () => {
   it("gewone gebruiker ziet geen beheer", async () => {
     session = { access_token: "tk" }; mockApi(false); window.location.hash = "#/library";
     render(<App />);
-    expect(await screen.findByText("Handboek")).toBeTruthy();
+    expect(await screen.findAllByText("Handboek")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Instellingen" })).toBeNull();
   });
 });

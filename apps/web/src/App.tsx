@@ -1,7 +1,7 @@
 // App-shell: inloggen, navigatie en routes. Beheeritems alleen bij access.manage (de API dwingt dat ook af).
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ApiError, type Me } from "./api";
+import { ApiError, type Item, type Me } from "./api";
 import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
@@ -23,7 +23,7 @@ import { Proposals } from "./pages/Proposals";
 import { Trust } from "./pages/Trust";
 import { People } from "./pages/PeopleRights";
 import { Reference } from "./pages/Reference";
-import { go, useRoute } from "./router";
+import { useRoute } from "./router";
 import { useApi } from "./useApi";
 
 export function App() {
@@ -59,6 +59,8 @@ function Shell() {
   const me = useApi<Me>("/v1/me");
   // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
   const waiting = useApi<unknown[]>("/v1/proposals").data?.length ?? 0;
+  // Kennisbank-submenu: de bovenste items (afdelingen en organisatiebreed), alleen opgehaald als de Kennisbank open is.
+  const roots = useApi<Item[]>(railOf(route[0]) === "library" ? "/v1/nodes" : null);
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
   // Mobiel: hoofdmenu als lade; sluit bij elke navigatie en met Escape.
@@ -70,10 +72,9 @@ function Shell() {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [navOpen]);
-  // Hoofdmenu als accordeon: één pijler tegelijk open; de pijler van de huidige pagina klapt vanzelf open.
-  const activePillar = PILLARS.find(g => g.items.some(([h]) => h === route[0]))?.id ?? null;
-  const [openPillar, setOpenPillar] = useState<string | null>(activePillar);
-  useEffect(() => { if (activePillar) setOpenPillar(activePillar); }, [activePillar]);
+  // Submenu (tweede kolom) in- of uitklappen; keuze blijft bewaard.
+  const [subOpen, setSubOpen] = useState(() => localStorageGet("ns-sub") !== "closed");
+  useEffect(() => { localStorageSet("ns-sub", subOpen ? "open" : "closed"); }, [subOpen]);
   const [platform, setPlatform] = useState(false);
   useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
 
@@ -90,35 +91,54 @@ function Shell() {
   }
   const [section, a, b] = route;
   const can = me.data?.can;
-  const link = (href: string, label: string, active: boolean, icon?: ReactNode) =>
-    <a key={href} className={icon ? "navitem" : "navitem sub"} href={`#/${href}`} aria-current={active ? "page" : undefined}>
-      {icon ? <span className="l">{icon}{label}</span> : label}
-      {href === "proposals" && waiting > 0 && <span className="count" aria-label={`${waiting} wachten op beoordeling`}>{waiting}</span>}</a>;
-  const tab = (href: string, label: string, active: boolean) =>
-    <a className="tab" href={`#/${href}`} aria-current={active ? "page" : undefined}>{label}</a>;
+  const sub = (href: string, label: string, active: boolean, count = 0) =>
+    <a key={href} className="subitem" href={`#/${href}`} aria-current={active ? "page" : undefined}>
+      <span>{label}</span>{count > 0 && <span className="count" aria-label={`${count} wachten op beoordeling`}>{count}</span>}</a>;
   const settingsHome = can?.access_manage ? "admin/people" : can?.tenant_settings ? "admin/ai-model" : can?.audit_read ? "admin/audit" : "admin/reference";
   const name = me.data?.display_name ?? me.data?.email;
+  const rs = railOf(section);
+  const railLabel = rs === "admin" ? "Instellingen" : RAIL.find(r => r.id === rs)?.label ?? "";
+  const rail = (id: string, label: string, home: string, d: string, active: boolean) =>
+    <a key={id} className="railitem" href={`#/${home}`} aria-current={active ? "page" : undefined}>
+      <Icon d={d} size={20} /><span>{label}</span>
+      {id === "govern" && waiting > 0 && <span className="dot" aria-hidden="true" />}</a>;
+  const subItems = (() => {
+    if (rs === "capture") return [sub("capture", "Overzicht", section === "capture"), sub("import", "Kennis vastleggen", section === "import" && a !== "teken"),
+      sub("import/teken", "Proces tekenen", section === "import" && a === "teken")];
+    if (rs === "govern") return [sub("govern", "Overzicht", section === "govern" && !a), sub("proposals", "Voorstellen", section === "proposals", waiting),
+      sub("govern/review", "Review verlopen", section === "govern" && a === "review"), sub("govern/gaps", "Taken zonder versie", section === "govern" && a === "gaps")];
+    if (rs === "library") return [sub("library", "Alles", section === "library" && !a), ...(roots.data ?? []).map(n => sub(`library/${n.id}`, n.title, a === n.id))];
+    if (rs === "deliver") return [sub("deliver", "Overzicht", section === "deliver"), sub("connect", "AI koppelen", section === "connect"),
+      sub("deliveries", "Leveringslog", section === "deliveries")];
+    if (rs === "admin") return [
+      ...(can?.access_manage ? [sub("admin/people", "Mensen & rechten", a === "people")] : []),
+      sub("admin/reference", "Richtlijnen & bronnen", a === "reference"),
+      ...(can?.tenant_settings ? [sub("admin/ai-model", "AI-model", a === "ai-model"), sub("admin/agents", "AI-agents", a === "agents")] : []),
+      ...(can?.audit_read ? [sub("admin/audit", "Audit trail", a === "audit")] : [])];
+    return [];
+  })();
   return (
     <div className="app" data-nav={navOpen ? "open" : "closed"}>
-      <nav className="nav" id="hoofdnav" aria-label="Hoofdnavigatie">
-        <a className="brand" href="#/home" aria-label="NordStyr, naar de startpagina"><Logo /></a>
-        {/* Hoofdmenu volgt de drie pijlers (besluit Guus 9 dec 2026); beheer zit apart onder Instellingen. */}
-        {PILLARS.map(g => (
-          <div className="navgroup" key={g.id}>
-            <button type="button" className="navhead" aria-expanded={openPillar === g.id} aria-controls={`nav-${g.id}`}
-              onClick={() => { setOpenPillar(openPillar === g.id ? null : g.id); if (g.home) go(g.home); }}>
-              <span className="l"><Icon d={g.icon} />{g.id}</span><span className="chev" aria-hidden="true" />
-            </button>
-            {openPillar === g.id && <div className="navsub" id={`nav-${g.id}`}>{g.items.map(([href, label]) => link(href, label, section === href))}</div>}
-          </div>
-        ))}
-        <div className="navfoot">
-          {platform && link("platform", "Platform", section === "platform", <Icon d={ICON.lock} />)}
+      <div className="nav" id="hoofdnav" data-sub={subOpen ? "open" : "closed"}>
+        {/* Iconenbalk: pijlers Capture / Govern / Deliver plus Kennisbank (besluit Guus 11 dec 2026); beheer onderaan. */}
+        <nav className="rail" aria-label="Hoofdnavigatie">
+          <a className="brand" href="#/home" aria-label="NordStyr, naar de startpagina"><Mark /></a>
+          {RAIL.map(r => rail(r.id, r.label, r.home, r.icon, rs === r.id))}
+          <span className="rail-gap" />
+          {platform && rail("platform", "Platform", "platform", ICON.lock, rs === "platform")}
           {/* Eigenaren van richtlijnen & bronnen beheren hun onderwerpen onder Instellingen, ook zonder beheerrechten. */}
           {(can?.access_manage || can?.tenant_settings || can?.audit_read || can?.reference_owner) &&
-            link(settingsHome, "Instellingen", section === "admin", <Icon d={ICON.gear} />)}
-        </div>
-      </nav>
+            rail("admin", "Instellingen", settingsHome, ICON.gear, rs === "admin")}
+        </nav>
+        {subItems.length > 0 && <nav className="subnav" aria-label={`Menu ${railLabel}`}>
+          <span className="sub-title">{railLabel}</span>
+          {subItems}
+          <button type="button" className="sub-toggle" onClick={() => setSubOpen(false)} aria-label="Submenu inklappen">
+            <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v10M13 8H6M9 5L6 8l3 3" /></svg></button>
+        </nav>}
+        {subItems.length > 0 && !subOpen && <button type="button" className="sub-open" onClick={() => setSubOpen(true)} aria-label="Submenu uitklappen">
+          <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 3v10M3 8h7M7 5l3 3-3 3" /></svg></button>}
+      </div>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <div className="content">
         <header className="top">
@@ -156,13 +176,6 @@ function Shell() {
           {section === "platform" && platform && <Platform id={a} />}
           {section === "admin" && <div className="settings">
             <div className="head"><h1>Instellingen</h1></div>
-            <nav className="tabs" aria-label="Instellingen">
-              {can?.access_manage && <>{tab("admin/people", "Mensen & rechten", a === "people")}</>}
-              {tab("admin/reference", "Richtlijnen & bronnen", a === "reference")}
-              {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
-              {can?.tenant_settings && tab("admin/agents", "AI-agents", a === "agents")}
-              {can?.audit_read && tab("admin/audit", "Audit trail", a === "audit")}
-            </nav>
             {a === "people" && <People id={b} />}
             {a === "reference" && <Reference cabinet={b} item={route[3]} />}
             {a === "ai-model" && <AiModel />}
@@ -181,10 +194,17 @@ const ICON = {
   gov: "M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4zM5.8 8l1.5 1.5L10.5 6",
   ask: "M3 8a5 5 0 1 1 2 4l-2.5 1 .8-2.3A5 5 0 0 1 3 8z",
   lock: "M4.5 7.5h7v6h-7zM6 7.5V5.5a2 2 0 0 1 4 0v2",
+  home: "M2.5 7.5L8 3l5.5 4.5v6h-11z",
+  book: "M3 2.5h7.5L13 5v8.5H3zM5.5 7h5M5.5 9.5h5",
   gear: "M8 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
 };
-const Icon = ({ d }: { d: string }) =>
-  <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>;
+const Icon = ({ d, size = 16 }: { d: string; size?: number }) =>
+  <svg className="icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>;
+const Mark = () => (
+  <svg className="mark" width="26" height="26" viewBox="2 2 20 20" aria-hidden="true">
+    <line x1="12" y1="15" x2="12" y2="19.5" /><line x1="9" y1="12" x2="4.5" y2="12" /><line x1="15" y1="12" x2="19.5" y2="12" />
+    <line className="north" x1="12" y1="9" x2="12" y2="4.5" />
+  </svg>);
 const Logo = () => (
   <span className="logo">
     <svg className="mark" width="22" height="22" viewBox="2 2 20 20" aria-hidden="true">
@@ -195,21 +215,22 @@ const Logo = () => (
   </span>
 );
 
-const PILLARS: { id: string; icon: string; home?: string; items: [string, string][] }[] = [
-  { id: "Capture", icon: ICON.cap, home: "capture", items: [["import", "Kennis vastleggen"]] },
-  { id: "Govern", icon: ICON.gov, home: "govern", items: [["proposals", "Voorstellen"], ["library", "Kennisbank"]] },
-  { id: "Deliver", icon: ICON.ask, home: "deliver", items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
+// Iconenbalk: welke pagina's bij welk item horen (het item kleurt mee en toont zijn submenu).
+const RAIL: { id: string; label: string; home: string; icon: string; sections: string[] }[] = [
+  { id: "home", label: "Start", home: "home", icon: ICON.home, sections: ["home"] },
+  { id: "capture", label: "Capture", home: "capture", icon: ICON.cap, sections: ["capture", "import"] },
+  { id: "govern", label: "Govern", home: "govern", icon: ICON.gov, sections: ["govern", "proposals"] },
+  { id: "library", label: "Kennisbank", home: "library", icon: ICON.book, sections: ["library"] },
+  { id: "deliver", label: "Deliver", home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "deliveries"] },
 ];
-function crumbsFor(section: string | undefined): string[] {
-  if (section === "home") return ["Start"];
-  if (section === "capture") return ["Capture"];
-  if (section === "deliver") return ["Deliver"];
-  if (section === "govern") return ["Govern"];
-  if (section === "admin") return ["Instellingen"];
-  if (section === "platform") return ["Platform"];
-  for (const g of PILLARS) { const it = g.items.find(([h]) => h === section); if (it) return [g.id, it[1]]; }
-  return [];
-}
+const railOf = (section: string | undefined) =>
+  section === "admin" || section === "platform" ? section : RAIL.find(r => r.sections.includes(section ?? ""))?.id ?? "home";
+const CRUMBS: Record<string, string[]> = {
+  home: ["Start"], capture: ["Capture"], import: ["Capture", "Kennis vastleggen"], govern: ["Govern"], proposals: ["Govern", "Voorstellen"],
+  library: ["Kennisbank"], deliver: ["Deliver"], connect: ["Deliver", "AI koppelen"], deliveries: ["Deliver", "Leveringslog"],
+  admin: ["Instellingen"], platform: ["Platform"],
+};
+function crumbsFor(section: string | undefined): string[] { return CRUMBS[section ?? ""] ?? []; }
 
 function localStorageGet(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function localStorageSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* privémodus */ } }
