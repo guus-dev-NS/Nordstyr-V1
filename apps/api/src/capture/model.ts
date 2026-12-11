@@ -1,6 +1,6 @@
 // Extractie met een taalmodel (plan §7): één contract, adapters per aanbieder. Het model levert gestructureerde
 // JSON volgens EXTRACTION_SCHEMA; NordStyr maakt daar zelf Markdown van. Uitvoer wordt altijd een voorstel.
-import { TREE_PROMPT, TREE_SCHEMA, validateTree, type ProcessExtraction } from "./tree.js";
+import { TREE_SCHEMA, treePrompt, validateTree, type ImportLevels, type ProcessExtraction } from "./tree.js";
 
 export type Extraction = {
   title: string; purpose: string;
@@ -14,7 +14,7 @@ export interface ExtractionModel {
   readonly modelId?: string;
   extract(markdown: string, filename: string): Promise<Extraction>;
   /** Procesdocument als boom (Proces > Taak > Stap + flow), zie tree.ts. */
-  extractProcess(markdown: string, filename: string): Promise<ProcessExtraction>;
+  extractProcess(markdown: string, filename: string, levels?: ImportLevels): Promise<ProcessExtraction>;
 }
 
 const list = { type: "array", items: { type: "string" } };
@@ -81,7 +81,7 @@ export function chatCompletions(label: string, url: string, headers: Record<stri
   return {
     name: `${label} ${model}`, provider: label, modelId: model,
     extract: async (markdown, filename) => validate(await complete(SYSTEM_PROMPT, "extraction", EXTRACTION_SCHEMA, markdown, filename)),
-    extractProcess: async (markdown, filename) => validateTree(await complete(TREE_PROMPT, "process", TREE_SCHEMA, markdown, filename)),
+    extractProcess: async (markdown, filename, levels) => validateTree(await complete(treePrompt(levels), "process", TREE_SCHEMA, markdown, filename)),
   };
 }
 

@@ -35,7 +35,7 @@ export function guardModel(model: ExtractionModel, ctx: Ctx): ExtractionModel {
   return {
     name: model.name, provider: model.provider, modelId: model.modelId,
     extract: (md, file) => run("import.page", md, () => model.extract(md, file)),
-    extractProcess: (md, file) => run("import.tree", md, () => model.extractProcess(md, file)),
+    extractProcess: (md, file, levels) => run("import.tree", md, () => model.extractProcess(md, file, levels)),
   };
 }
 

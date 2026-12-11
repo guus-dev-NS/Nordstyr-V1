@@ -13,7 +13,7 @@ const doc = "# Inkoopproces\n\n## Stappen\n1. **Behoefte melden.** ...";
 
 describe("boom uit modeluitvoer", () => {
   it("inkoopdocument onder een afdeling: proces met taken, beslispunten, zijtakken en stappen", () => {
-    const t = toImportTree(validateTree(modelOut), 2);
+    const t = toImportTree(validateTree(modelOut), "create");
     expect(t.nodes).toHaveLength(1);
     const p = t.nodes[0];
     expect(p.title).toBe("Inkoopproces");
@@ -36,7 +36,7 @@ describe("boom uit modeluitvoer", () => {
     expect(by("t8").depends_on).toEqual([]);   // volgt al uit de volgorde
     const par = structuredClone(modelOut);
     Object.assign(par.tasks.find((x: { key: string }) => x.key === "t9"), { parallel_with_previous: true, depends_on: ["t8", "t1"] });
-    const t9 = toImportTree(validateTree(par), 3).nodes.find((x) => x.key === "t9")!;
+    const t9 = toImportTree(validateTree(par), "children").nodes.find((x) => x.key === "t9")!;
     expect(t9.depends_on).toEqual(["t8"]);   // alleen binnen de tegelijk-groep
     expect(by("t8").text).toContain("**Uitvoerder:** Inkoop");
     expect(by("t8").text).toContain("Legal");
@@ -45,7 +45,7 @@ describe("boom uit modeluitvoer", () => {
     expect(treeStats(t)).toEqual({ tasks: 10, decisions: 3, steps: 3 });
   });
   it("onder een proces: alleen de taken", () => {
-    const t = toImportTree(validateTree(modelOut), 3);
+    const t = toImportTree(validateTree(modelOut), "children");
     expect(t.nodes).toHaveLength(13);
     expect(treeStats(t)).toEqual({ tasks: 10, decisions: 3, steps: 3 });
   });
@@ -160,7 +160,7 @@ describe("importvoorstel met boom", () => {
       t("t1", "Retour aanmelden"),
       t("t2", "Retouraanmelding controleren", { description: "Controleer de aanmelding.", steps: [{ title: "Order zoeken", description: "" }, { title: "Reden noteren", description: "" }] }),
       t("t3", "Terugbetaling verwerken", { description: "Betaal terug.", depends_on: ["t2"] })] };
-    const tasks = toImportTree(validateTree(x), 3).nodes;
+    const tasks = toImportTree(validateTree(x), "children").nodes;
     expect(tasks.map((n) => n.title)).toEqual(["Retour aanmelden", "Terugbetaling verwerken"]);
     expect(tasks[0].children).toHaveLength(2);
     expect(tasks[1].depends_on).toEqual([]);

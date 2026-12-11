@@ -321,14 +321,13 @@ library.post("/nodes/:id/import", async (c) => {
   if (!(file instanceof File)) return c.json({ error: "invalid" }, 400);
   if (file.size > MAX_IMPORT_BYTES) return c.json({ error: "too_large" }, 413);
   const ctx = await run(c, async (tx) => (await tx`select gov_library.can(${id}, 'contribute') as ok,
-    (select l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id where n.id = ${id}) as pos,
     (select settings->'extraction' from app.tenants where id = app.current_tenant()) as cfg`)[0]);
   if (!ctx?.ok) return c.json(notFound, 404);
   const name = file.name.slice(0, 200);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const r = await toMarkdown(name, bytes);
   if (!r.ok) return c.json({ error: r.error }, r.error === "unsupported" ? 415 : 422);
-  if (form?.get("mode") === "tree") return importTree(c, id, ctx.pos as number, ctx.cfg as ModelConfig, file, name, bytes, r.text);
+  if (form?.get("mode") === "tree") return importTree(c, id, ctx.cfg as ModelConfig, file, name, bytes, r.text);
   let text = r.text, note = `Geïmporteerd uit ${name}`;
   const raw = form?.get("structure") === "0" ? null : resolveModel(ctx.cfg as ModelConfig);
   const model = raw && guardModel(raw, c.get("identity"));
@@ -365,14 +364,15 @@ library.post("/nodes/:id/import", async (c) => {
 // Resultaat = één importvoorstel; niets in de kennisbank tot de eigenaar het goedkeurt (gov_library.apply_import).
 // Doelpagina: Kast (proces wordt aangemaakt) of Proces (taken komen eronder). Geen model of mislukt = foutmelding,
 // geen stille terugval, zodat de gebruiker weet dat er niet gestructureerd is.
-async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelConfig, file: File, name: string, bytes: Uint8Array, text: string) {
-  if (pos !== 2 && pos !== 3) return c.json({ error: "level" }, 400);
+async function importTree(c: Context<Env>, id: string, cfg: ModelConfig, file: File, name: string, bytes: Uint8Array, text: string) {
+  const target = await run(c, (tx) => govLibrary.importTarget!(tx, id));
+  if (!target) return c.json({ error: "level" }, 400);
   const raw = resolveModel(cfg);
   if (!raw) return c.json({ error: "no_model" }, 503);
   const model = guardModel(raw, c.get("identity"));
   let tree;
   try {
-    tree = toImportTree(await model.extractProcess(text, name), pos);
+    tree = toImportTree(await model.extractProcess(text, name, target.levels), target.mode);
   } catch (e) {
     if (e instanceof QuotaError) return c.json(quotaResponse(e), 429);
     console.error("procesextractie mislukt:", (e as Error).message);
@@ -440,7 +440,7 @@ library.post("/import-proposals/:id/apply", async (c) => {
   const t = raw?.tree === undefined ? null : ImportTreeSchema.safeParse(raw.tree);
   if (t && !t.success) return c.json({ error: "invalid" }, 400);
   return reply(c, await run(c, async (tx) => {
-    const [{ roots }] = await tx`select gov_library.apply_import(${c.req.param("id")}, ${t ? tx.json(t.data as never) : null}::jsonb) as roots`;
+    const roots = await govLibrary.applyImport!(tx, c.req.param("id"), t ? t.data : null);
     return roots ? { root_ids: roots } : null;
   }));
 });
