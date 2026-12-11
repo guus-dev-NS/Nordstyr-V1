@@ -40,28 +40,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Postgres-image uit cache
-        id: pgcache
         uses: actions/cache@v4
         with:
           path: /tmp/pg-image.tar
           key: pg-image-${{ env.PG_IMAGE }}
-      - name: Image laden of ophalen
+      # Postgres start op de achtergrond terwijl node/pnpm installeert en de builds draaien.
+      - name: Postgres starten (achtergrond)
         run: |
-          if [ -f /tmp/pg-image.tar ]; then docker load -i /tmp/pg-image.tar; else docker pull "$PG_IMAGE" && docker save "$PG_IMAGE" -o /tmp/pg-image.tar; fi
-      - name: Postgres starten
-        run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 \
-            --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 "$PG_IMAGE"
-          for i in $(seq 1 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' pg)" = healthy ] && break; sleep 3; done
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-      - name: Migraties + RLS- en rechtentests (blokkerend)
-        run: scripts/db-test.sh
+          (
+            if [ -f /tmp/pg-image.tar ]; then docker load -i /tmp/pg-image.tar; else docker pull "$PG_IMAGE" && docker save "$PG_IMAGE" -o /tmp/pg-image.tar; fi
+            docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 \
+              --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 40 "$PG_IMAGE"
+          ) > /tmp/pg-start.log 2>&1 &
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: API typecheck + integratietests
-        run: pnpm -r typecheck && pnpm -r test && pnpm --filter @nordstyr/web build && pnpm --filter @nordstyr/api build:edge
+      - name: Typecheck + builds (geen database nodig)
+        run: pnpm -r typecheck && pnpm --filter @nordstyr/web build && pnpm --filter @nordstyr/api build:edge
+      - name: Wachten op Postgres
+        run: |
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' pg 2>/dev/null)" = healthy ] && exit 0
+            sleep 2
+          done
+          cat /tmp/pg-start.log; exit 1
+      - name: Migraties + RLS- en rechtentests (blokkerend)
+        run: scripts/db-test.sh
+      - name: Tests (API-integratie + web)
+        run: pnpm -r test
 
   # Alleen webapp gewijzigd: geen database nodig.
   web:
