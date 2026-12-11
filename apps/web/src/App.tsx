@@ -183,7 +183,7 @@ function Shell() {
             {(a === "reference" || a === "audit") && <div className="head"><h1>Instellingen</h1></div>}
             {a === "people" && <People id={b} />}
             {a === "reference" && <Reference cabinet={b} item={route[3]} />}
-            {a === "ai-model" && <AiModel />}
+            {a === "ai-model" && <AiModel tab={b} />}
             {a === "agents" && <Agents />}
             {a === "audit" && <Audit />}
             {a === "system" && <System />}

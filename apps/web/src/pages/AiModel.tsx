@@ -1,17 +1,30 @@
-// Instellingen > AI-model: de klant kiest zelf het taalmodel voor documentimport (recht tenant.settings).
+// Instellingen > AI-model: tabs Modellen (per functie: documentimport, Govern) | Gebruik en limieten (recht tenant.settings).
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { isPlatformAdmin } from "../auth";
-import { Card, ErrorNote, Field, Kpi, PageHead, Progress, toneOf } from "../components/ui";
+import { Card, ErrorNote, Field, Kpi, PageHead, Progress, Tabs, toneOf } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Provider = { id: string; label: string; default_model: string; models: { id: string; label: string }[]; missing: string[]; available: boolean };
-type State = { current: { provider: string; model: string } | null; active: string | null; providers: Provider[] };
+type Cfg = { current: { provider: string; model: string } | null; active: string | null };
+type State = { functions: { import: Cfg; govern: Cfg }; providers: Provider[] };
+type Fn = "import" | "govern";
+const FUNCTIONS: { id: Fn; title: string; text: string }[] = [
+  { id: "import", title: "Documentimport", text: "Structureert geïmporteerde documenten tot een voorstel (Capture)." },
+  { id: "govern", title: "Govern", text: "Doet voorstellen voor aanpassingen in de kennisbank. Instelling staat klaar; de functie volgt." }];
 
 type Limits = { tenant_used: number; tenant_limit: number; user_used: number; user_limit: number; user_limit_max: number; user_limit_set: number | null };
 
-export function AiModel() {
-  return <div className="stack"><PageHead title="AI-model" text="Kies het taalmodel voor documentimport en bepaal het dagelijks gebruik." /><LimitsCard /><ModelCard /></div>;
+export function AiModel({ tab: t }: { tab?: string }) {
+  const tab = t === "gebruik" ? "gebruik" : "modellen";
+  return (
+    <div className="stack">
+      <PageHead title="AI-model" text="Welk taalmodel welke functie gebruikt, en hoeveel er per dag gebruikt mag worden." />
+      <Tabs label="AI-model" active={tab} tabs={[
+        { key: "modellen", label: "Modellen", href: "#/admin/ai-model" },
+        { key: "gebruik", label: "Gebruik en limieten", href: "#/admin/ai-model/gebruik" }]} />
+      {tab === "modellen" ? <ModelsTab /> : <LimitsCard />}
+    </div>);
 }
 
 /** Limiet per gebruiker: binnen het maximum dat team Nordstyr voor deze organisatie toestaat. */
@@ -49,38 +62,42 @@ function LimitsCard() {
   );
 }
 
-function ModelCard() {
+function ModelsTab() {
   const [platform, setPlatform] = useState(false);
   useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
   const s = useApi<State>("/v1/settings/ai-model");
-  const [provider, setProvider] = useState("default");
-  const [model, setModel] = useState("");
+  const missing = s.data?.providers.filter((p) => !p.available) ?? [];
+  return (
+    <div className="stack">
+      <ErrorNote error={s.error} />
+      {s.data && FUNCTIONS.map((f) => <FunctionCard key={f.id} fn={f} cfg={s.data!.functions[f.id]} providers={s.data!.providers} onSaved={s.reload} />)}
+      {missing.length > 0 && <p className="muted">Aanbieders zonder sleutel zijn grijs: Nordstyr heeft ze nog niet geactiveerd. Wil je er een gebruiken? Neem contact op met Nordstyr.{platform && <> Ontbrekend: {missing.map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</>}</p>}
+    </div>);
+}
+
+function FunctionCard({ fn, cfg, providers, onSaved }: { fn: (typeof FUNCTIONS)[number]; cfg: Cfg; providers: Provider[]; onSaved: () => void }) {
+  const [provider, setProvider] = useState(cfg.current?.provider ?? "default");
+  const [model, setModel] = useState(cfg.current?.model ?? "");
   const [error, setError] = useState<Error | null>(null);
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!s.data) return;
-    setProvider(s.data.current?.provider ?? "default"); setModel(s.data.current?.model ?? "");
-  }, [s.data]);
-
-  const chosen = s.data?.providers.find((p) => p.id === provider);
+  const chosen = providers.find((p) => p.id === provider);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(null); setSaved(false);
     try {
-      await api("/v1/settings/ai-model", { method: "PUT", body: { provider: provider === "default" ? null : provider, model } });
-      setSaved(true); s.reload();
+      await api("/v1/settings/ai-model", { method: "PUT", body: { function: fn.id, provider: provider === "default" ? null : provider, model } });
+      setSaved(true); onSaved();
     } catch (err) { setError(err as Error); }
   }
   return (
-    <Card title="AI-model voor documentimport">
-      <p className="muted">Het model structureert geïmporteerde documenten tot een voorstel. Uitkomsten gaan altijd eerst langs de eigenaar.
-        Nu actief: <strong>{s.data?.active ?? "geen (alleen omzetten)"}</strong>.</p>
-      <ErrorNote error={s.error ?? error} />
-      {s.data && <form className="stack" onSubmit={save}>
+    <Card title={fn.title}>
+      <p className="muted">{fn.text} Uitkomsten gaan altijd eerst langs de eigenaar. Nu actief: <strong>{cfg.active ?? "geen (alleen omzetten)"}</strong>.</p>
+      <ErrorNote error={error} />
+      <form className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }} onSubmit={save}>
         <Field label="Aanbieder">
-          <select className="input" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(""); }}>
+          <select className="input" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(""); setSaved(false); }}>
             <option value="default">Standaard van Nordstyr (Mistral Medium)</option>
             <option value="none">Geen taalmodel (alleen omzetten)</option>
-            {s.data.providers.map((p) => <option key={p.id} value={p.id} disabled={!p.available}>{p.label}{p.available ? "" : " (niet beschikbaar)"}</option>)}
+            {providers.map((p) => <option key={p.id} value={p.id} disabled={!p.available}>{p.label}{p.available ? "" : " (niet beschikbaar)"}</option>)}
           </select>
         </Field>
         {chosen && <Field label="Model">
@@ -92,9 +109,7 @@ function ModelCard() {
             : <input className="input" value={model} placeholder={chosen.default_model || "naam van het model of de deployment"}
                 onChange={(e) => setModel(e.target.value)} required={!chosen.default_model} />}
         </Field>}
-        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; Deze zijn nog niet door Nordstyr geactiveerd. Wil je er een gebruiken? Neem contact op met Nordstyr.{platform && <> Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</>}</p>}
-        <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
-      </form>}
-    </Card>
-  );
+        <button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}
+      </form>
+    </Card>);
 }
