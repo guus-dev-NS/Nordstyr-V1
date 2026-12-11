@@ -75,7 +75,7 @@ function ContextTest() {
       {res && (
         <Card title="Je AI zou dit krijgen">
           {res.guardrails.length + res.pages.length === 0
-            ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit NordStyr.</p>
+            ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit Nordstyr.</p>
             : <div className="list">{res.guardrails.map((p) => row(p, "richtlijnen & bronnen"))}{res.pages.map((p) => row(p))}</div>}
           <p className="muted">Alleen goedgekeurde versies, alleen wat jij mag lezen. Deze test staat in het leveringslog.</p>
         </Card>)}
@@ -95,12 +95,12 @@ function Kpis() {
   return (
     <div className="kpis">
       <Kpi label="Capture" icon={<I d={IC.cap} />} value={c.data?.length ?? "–"} sub="onderdelen waar jij kennis mag toevoegen" href="#/import" />
-      <Kpi label="Govern" icon={<I d={IC.gov} />} value={p.data ? open : "–"} tone={p.data ? toneCount(open) : "info"}
+      <Kpi label="Govern" icon={<I d={IC.gov} />} value={p.data ? open : "–"} tone={p.data ? toneCount(open) : "neutral"}
         pill={p.data ? (open ? "beoordeel" : "alles bij") : undefined} sub={open === 1 ? "voorstel wacht op jou" : "voorstellen wachten op jou"} href="#/proposals" />
-      <Kpi label="Klaar voor AI" icon={<I d={IC.ai} />} value={pct === null ? "–" : `${pct}%`} tone={pct === null ? "info" : toneOf(pct)} href="#/govern">
+      <Kpi label="Klaar voor AI" icon={<I d={IC.ai} />} value={pct === null ? "–" : `${pct}%`} tone={pct === null ? "neutral" : toneOf(pct)} href="#/govern">
         {items && items.total > 0 && <Progress label="Taken gepubliceerd" done={items.ready} total={items.total} />}
       </Kpi>
-      <Kpi label="Deliver" icon={<I d={IC.del} />} value={d.data?.total ?? "–"} tone={d.data && total === 0 ? "warn" : "info"}
+      <Kpi label="Deliver" icon={<I d={IC.del} />} value={d.data?.total ?? "–"} tone={d.data && total === 0 ? "warn" : "neutral"}
         pill={d.data ? `${d.data.days ?? 7} dagen` : undefined} sub="leveringen aan AI" href="#/deliver" />
     </div>);
 }
@@ -114,10 +114,10 @@ function Waiting() {
       <ErrorNote error={p.error ?? d.error} />
       {p.data && d.data && props.length + due.length === 0 ? <p className="muted">Niets dat op jou wacht.</p> : (
         <div className="list att">
-          {due.slice(0, 3).map((x) => <div className="ci tone-bad" key={`r${x.id}`}>
+          {due.slice(0, 3).map((x) => <div className="ci tone-bad" data-flag="Verlopen" key={`r${x.id}`}>
             <span>Review verlopen: {x.title}<span className="muted">sinds {day(x.due_at)}</span></span>
             <a className="btn btn-sm btn-secondary" href={`#/library/${x.id}`}>Open</a></div>)}
-          {props.slice(0, 4).map((x) => <div className="ci tone-warn" key={`p${x.node_id}${x.version}`}>
+          {props.slice(0, 4).map((x) => <div className="ci tone-warn" data-flag="Nieuw" key={`p${x.node_id}${x.version}`}>
             <span>{x.title}<span className="muted">nieuw voorstel, versie {x.version}</span></span>
             <a className="btn btn-sm btn-primary" href={`#/proposals/${x.node_id}/${x.version}`}>Beoordeel</a></div>)}
         </div>)}

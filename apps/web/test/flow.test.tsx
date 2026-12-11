@@ -31,14 +31,14 @@ describe("Procesvolgorde", () => {
     expect(screen.getByText("klaar")).toBeTruthy(); expect(screen.getByText("wacht")).toBeTruthy(); expect(screen.getByText("nog te beschrijven")).toBeTruthy();
     expect(screen.getByText("tegelijk")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Screening" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Omlaag/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Opties" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Omlaag/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /^Opties/ })).toBeNull();
   });
 
   it("eigenaar verplaatst met pijltje en kan ongedaan maken", async () => {
     mockApi(true);
     render(<FlowEditor id="p" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Omlaag: Behoefte melden" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Omlaag: Behoefte melden" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ url: expect.stringContaining("/nodes/a/flow"), body: { after: "b" } });
     fireEvent.click(await screen.findByRole("button", { name: "Ongedaan maken" }));
@@ -49,7 +49,7 @@ describe("Procesvolgorde", () => {
   it("opties: beslispunt toont takken, tak toevoegen en pas-na kiezen", async () => {
     mockApi(true);
     render(<FlowEditor id="p" />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Opties" }))[1]);
+    fireEvent.click((await screen.findAllByRole("menuitem", { name: /^Opties/ }))[1]);
     expect((screen.getByLabelText("Beslispunt") as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Tak toevoegen" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/nodes/b/branches"))).toBe(true));

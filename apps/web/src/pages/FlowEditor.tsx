@@ -93,12 +93,15 @@ export function FlowEditor({ id }: { id: string }) {
               {it.flow_lane === "side" && <span className="tag tag-plain">zijtak</span>}
               {it.readiness && <span className={`tag ${ready[it.readiness][1]}`}>{ready[it.readiness][0]}</span>}
               {edit && (
-                <span className="row flow-actions">
-                  <button className="btn btn-quiet btn-sm" aria-label={`Omhoog: ${it.title}`} disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
-                  <button className="btn btn-quiet btn-sm" aria-label={`Omlaag: ${it.title}`} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>↓</button>
-                  <button className="btn btn-quiet btn-sm" aria-expanded={open === it.id} onClick={() => setOpen(open === it.id ? null : it.id)}>Opties</button>
-                  <button className="btn btn-quiet btn-sm" aria-label={`Verwijderen: ${it.title}`} onClick={() => setDel(del === it.id ? null : it.id)}>Verwijderen</button>
-                </span>)}
+                <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.removeAttribute("open"); }}>
+                  <summary className="btn btn-quiet btn-sm" aria-label={`Meer acties: ${it.title}`}>⋯</summary>
+                  <div className="flow-menu-pop" role="menu">
+                    <button role="menuitem" className="flow-mi" aria-label={`Opties: ${it.title}`} onClick={() => setOpen(open === it.id ? null : it.id)}>Opties</button>
+                    <button role="menuitem" className="flow-mi" aria-label={`Omhoog: ${it.title}`} disabled={i === 0} onClick={() => move(i, i - 1)}>Omhoog</button>
+                    <button role="menuitem" className="flow-mi" aria-label={`Omlaag: ${it.title}`} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>Omlaag</button>
+                    <button role="menuitem" className="flow-mi flow-mi-bad" aria-label={`Verwijderen: ${it.title}`} onClick={() => setDel(del === it.id ? null : it.id)}>Verwijderen</button>
+                  </div>
+                </details>)}
             </div>
             {(it.branches.length > 0 || it.depends_on.length > 0) && (
               <div className="flow-sub muted">
@@ -118,7 +121,7 @@ export function FlowEditor({ id }: { id: string }) {
             {edit && open === it.id && <Options it={it} first={i === 0} items={items} act={act} patch={patch} />}
           </li>))}
       </ol>
-      {edit && <p className="muted">Sleep aan ⋮⋮ of gebruik de pijltjes. Nieuwe {nouns} voeg je hieronder toe; markeer ze hier via Opties als beslispunt.</p>}
+      {edit && <p className="muted">Sleep aan ⋮⋮ of gebruik het ⋯-menu. Nieuwe {nouns} voeg je hieronder toe; markeer ze hier via ⋯ › Opties als beslispunt.</p>}
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>

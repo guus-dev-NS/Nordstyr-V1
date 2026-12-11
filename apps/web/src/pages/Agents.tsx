@@ -25,7 +25,7 @@ export function Agents() {
     <div className="stack">
       <Card title="AI-agents">
         <p className="muted">Een AI-agent is een AI die taken uitvoert. Kies hem per afdeling, proces, taak of stap als uitvoerder (tabblad Zichtbaarheid).
-          De eigenaar blijft altijd een mens en keurt goed. Een agent krijgt via NordStyr geen rechten of toegang tot data.</p>
+          De eigenaar blijft altijd een mens en keurt goed. Een agent krijgt via Nordstyr geen rechten of toegang tot data.</p>
         <ErrorNote error={s.error ?? error} />
         {s.data && !list.length && <p className="muted">Nog geen AI-agents.</p>}
         {list.length > 0 && <table><tbody>{list.map((a) => edit?.id === a.id

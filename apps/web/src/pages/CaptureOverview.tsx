@@ -13,6 +13,8 @@ type Ov = {
 export function CaptureOverview() {
   const o = useApi<Ov>("/v1/overview/capture");
   const d = o.data;
+  const noParts = d?.empty.filter((e) => e.action === "import") ?? [];
+  const noContent = d?.empty.filter((e) => e.action !== "import") ?? [];
   const attention = d ? d.empty.length + d.stale_drafts.length : 0;
   return (
     <div className="stack">
@@ -28,22 +30,39 @@ export function CaptureOverview() {
           <Kpi label="Wachten op eigenaar" value={d.mine_waiting.length} sub="open voorstellen van jou" href="#/proposals" />
           <Kpi label="Lege plekken" value={d.empty_total} pill={d.empty_total ? "vul aan" : "alles gevuld"} sub="onderdelen zonder inhoud" tone={toneCount(d.empty_total)} />
         </div>
-        <Card title="Heeft aandacht nodig">
-          {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
-            <div className="list att">
-              {d.empty.map((e) => (
-                <div className="ci tone-warn" key={e.id}>
-                  <span>{e.level} "{e.title}" {e.action === "import" ? "heeft geen onderdelen" : "heeft geen inhoud"}{e.path && <span className="muted"> · {e.path}</span>}</span>
-                  {e.action === "import" ? <a className="btn btn-sm btn-primary" href="#/import">Importeer</a>
-                    : <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}/beschrijf`}>Beschrijf</a>}
-                </div>))}
+        {attention === 0
+          ? <p className="muted ok-line" role="status">✓ Niets dat aandacht nodig heeft.</p>
+          : <Card title="Heeft aandacht nodig">
+            <Group title="Zonder onderdelen" n={noParts.length}>
+              {noParts.map((e) => <Row key={e.id} e={e} />)}
+            </Group>
+            <Group title="Zonder inhoud" n={noContent.length}>
+              {noContent.map((e) => <Row key={e.id} e={e} />)}
+            </Group>
+            <Group title="Stilstaande concepten" n={d.stale_drafts.length}>
               {d.stale_drafts.map((e) => (
-                <div className="ci tone-warn" key={e.id}>
-                  <span>Mijn concept "{e.title}" staat {e.days} dagen stil</span>
+                <div className="ci tone-warn" data-flag="Stilstaand" key={e.id}>
+                  <span>{e.title}<span className="muted">staat {e.days} dagen stil</span></span>
                   <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}`}>Verder</a>
                 </div>))}
-            </div>)}
-        </Card>
+            </Group>
+          </Card>}
       </>}
+    </div>);
+}
+
+type Item = Ov["empty"][number];
+
+function Group({ title, n, children }: { title: string; n: number; children: React.ReactNode }) {
+  if (!n) return null;
+  return <section className="att-group"><h3 className="att-title">{title} <span className="muted">({n})</span></h3><div className="list att">{children}</div></section>;
+}
+
+function Row({ e }: { e: Item }) {
+  return (
+    <div className="ci tone-warn" data-flag="Leeg">
+      <span>{e.level} "{e.title}"{e.path && <span className="muted">{e.path}</span>}</span>
+      {e.action === "import" ? <a className="btn btn-sm btn-primary" href="#/import">Importeer</a>
+        : <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}/beschrijf`}>Beschrijf</a>}
     </div>);
 }

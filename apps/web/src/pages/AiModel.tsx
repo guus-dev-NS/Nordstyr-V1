@@ -14,7 +14,7 @@ export function AiModel() {
   return <div className="stack"><ModelCard /><LimitsCard /></div>;
 }
 
-/** Limiet per gebruiker: binnen het maximum dat team NordStyr voor deze organisatie toestaat. */
+/** Limiet per gebruiker: binnen het maximum dat team Nordstyr voor deze organisatie toestaat. */
 function LimitsCard() {
   const s = useApi<Limits>("/v1/settings/ai-limits");
   const [value, setValue] = useState("");
@@ -36,7 +36,7 @@ function LimitsCard() {
         <Field label={`Limiet per gebruiker per dag (maximaal ${d.user_limit_max})`}>
           <input className="input" type="number" min={0} max={d.user_limit_max} value={value} onChange={(e) => setValue(e.target.value)} required />
         </Field>
-        <p className="muted">Het maximum per gebruiker en het totaal van de organisatie stelt NordStyr in.</p>
+        <p className="muted">Het maximum per gebruiker en het totaal van de organisatie stelt Nordstyr in.</p>
         <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
       </form>}
     </Card>
@@ -72,7 +72,7 @@ function ModelCard() {
       {s.data && <form className="stack" onSubmit={save}>
         <Field label="Aanbieder">
           <select className="input" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(""); }}>
-            <option value="default">Standaard van NordStyr (Mistral Medium)</option>
+            <option value="default">Standaard van Nordstyr (Mistral Medium)</option>
             <option value="none">Geen taalmodel (alleen omzetten)</option>
             {s.data.providers.map((p) => <option key={p.id} value={p.id} disabled={!p.available}>{p.label}{p.available ? "" : " (niet beschikbaar)"}</option>)}
           </select>
@@ -86,7 +86,7 @@ function ModelCard() {
             : <input className="input" value={model} placeholder={chosen.default_model || "naam van het model of de deployment"}
                 onChange={(e) => setModel(e.target.value)} required={!chosen.default_model} />}
         </Field>}
-        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; Deze zijn nog niet door NordStyr geactiveerd. Wil je er een gebruiken? Neem contact op met NordStyr.{platform && <> Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</>}</p>}
+        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; Deze zijn nog niet door Nordstyr geactiveerd. Wil je er een gebruiken? Neem contact op met Nordstyr.{platform && <> Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</>}</p>}
         <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
       </form>}
     </Card>

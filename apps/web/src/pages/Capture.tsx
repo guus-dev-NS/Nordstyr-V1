@@ -68,7 +68,7 @@ export function Capture() {
     <div className="stack">
       <h1>Kennis vastleggen</h1>
       <Card title="Document importeren">
-        <p className="muted">Upload een bestaand document. NordStyr zet het om naar een voorstel op de gekozen pagina; de eigenaar beoordeelt het voordat het naar je AI-toepassingen gaat.</p>
+        <p className="muted">Upload een bestaand document. Nordstyr zet het om naar een voorstel op de gekozen pagina; de eigenaar beoordeelt het voordat het naar je AI-toepassingen gaat.</p>
         <ErrorNote error={targets.error ?? error} />
         {targets.data && targets.data.length === 0
           ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de kennisbank.</p>

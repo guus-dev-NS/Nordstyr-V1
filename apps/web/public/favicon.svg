@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20" fill="none" stroke-width="3.2" stroke-linecap="round">
+  <style>.b{stroke:#0B1220}.n{stroke:#2563EB}@media (prefers-color-scheme:dark){.b{stroke:#EEF2F8}.n{stroke:#38BDF8}}</style>
+  <line class="b" x1="12" y1="15" x2="12" y2="19.5"/><line class="b" x1="9" y1="12" x2="4.5" y2="12"/><line class="b" x1="15" y1="12" x2="19.5" y2="12"/>
+  <line class="n" x1="12" y1="9" x2="12" y2="4.5"/>
+</svg>
