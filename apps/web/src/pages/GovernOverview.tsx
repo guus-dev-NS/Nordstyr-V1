@@ -1,7 +1,45 @@
 // Overzicht Govern: wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI?
 // Per afdeling en pagina, nooit per persoon. Eén lees-endpoint dat al op rechten gefilterd is.
 import { Card, DataTable, ErrorNote, Kpi, PageHead, StatusPill, toneCount, toneOf } from "../components/ui";
+import { useState } from "react";
+import { api } from "../api";
 import { useApi } from "../useApi";
+
+type Finding = { kind: "gap" | "outdated" | "conflict" | "guideline"; node_id: string; title: string; rationale: string; node_title: string | null; proposal: { version: number } | null };
+type Analysis = { summary: string; findings: Finding[]; pages: number; model: string | null };
+const KIND: Record<Finding["kind"], string> = { gap: "Hiaten", outdated: "Verouderd", conflict: "Tegenstrijdigheden", guideline: "Afwijkt van richtlijn" };
+
+/** Analyseer: Govern-AI leest de gepubliceerde kennis; wijzigingen komen alleen als voorstel binnen. Niets wordt bewaard. */
+function Analyze() {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<Analysis | null>(null);
+  const [err, setErr] = useState<Error | null>(null);
+  const run = async () => {
+    setBusy(true); setErr(null); setRes(null);
+    try { setRes(await api<Analysis>("/v1/govern/analyze", { method: "POST", body: {} })); }
+    catch (e) { setErr(e as Error); }
+    finally { setBusy(false); }
+  };
+  const noModel = (err as { status?: number } | null)?.status === 503;
+  const counts = res ? (Object.keys(KIND) as Finding["kind"][]).map((k) => ({ k, n: res.findings.filter((f) => f.kind === k).length })) : [];
+  return (
+    <Card title="Analyseer kennisbank">
+      <p className="muted">AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.</p>
+      <p><button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? "Bezig met analyseren…" : "Analyseer"}</button></p>
+      {noModel && <p role="alert">Er is nog geen Govern-model ingesteld. <a href="#/admin/ai-model">Kies er een bij Instellingen &gt; AI-model</a>.</p>}
+      {err && !noModel && <ErrorNote error={err} />}
+      {res && (<>
+        <p>{res.summary}</p>
+        {res.findings.length > 0 && <p className="muted">{counts.filter((c) => c.n).map((c) => `${c.n} ${KIND[c.k].toLowerCase()}`).join(" · ")} · {res.pages} pagina's{res.model ? ` · ${res.model}` : ""}</p>}
+        {res.findings.length > 0 && <div className="list att">{res.findings.map((f, i) => (
+          <div className="ci tone-warn" data-flag={KIND[f.kind]} key={i}>
+            <span>{f.title}{f.node_title && <span className="muted"> · {f.node_title}</span>}</span>
+            {f.proposal && f.node_id ? <a className="btn btn-sm btn-secondary" href={`#/proposals/${f.node_id}/${f.proposal.version}`}>Voorstel</a>
+              : f.node_id ? <a className="btn btn-sm btn-secondary" href={`#/library/${f.node_id}`}>Open</a> : null}
+          </div>))}</div>}
+      </>)}
+    </Card>);
+}
 
 type Ov = {
   waiting: { id: string; title: string; version: number; created_at: string }[];
@@ -37,6 +75,7 @@ export function GovernOverview({ filter }: { filter?: string }) {
         {filter === "gaps" && <Card title="Taken zonder versie">{d.gaps.length === 0 ? <p className="muted">Alle taken hebben een gepubliceerde versie.</p> :
           <div className="list att">{d.gaps.map((p) => <div className="ci tone-warn" data-flag="Zonder versie" key={p.id}><span>{p.title}{p.path && <span className="muted"> · {p.path}</span>}</span>
             <a className="btn btn-sm btn-secondary" href={`#/library/${p.id}`}>Open</a></div>)}</div>}</Card>}
+        <Analyze />
         <div className="grid2">
           <Card title="Klaar voor AI per afdeling">
             <DataTable label="Klaar voor AI per afdeling" rows={d.groups} rowKey={(k) => k.id} empty="Nog geen afdelingen met taken."
