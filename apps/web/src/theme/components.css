@@ -342,3 +342,16 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-input { width: 100%; font: inherit; text-align: center; border: 0; border-bottom: 1px solid var(--ns-fjord-600); background: transparent; color: inherit; outline: none; }
 .fe-toolbar { display: flex; flex-direction: column; gap: var(--ns-space-1, 4px); }
 .fe-sep { width: 1px; align-self: stretch; background: var(--ns-border, currentColor); opacity: .3; }
+
+/* Accordeon (rollen) */
+.accordion { display: flex; flex-direction: column; }
+.acc-row { border-bottom: var(--ns-hair); }
+.acc-row:last-child { border-bottom: 0; }
+.acc-row > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--ns-space-12); min-height: 48px; padding: var(--ns-space-12); }
+.acc-row > summary::-webkit-details-marker { display: none; }
+.acc-row > summary:hover { background: var(--ns-row-hover); }
+.acc-title { flex: 1; font-weight: 600; }
+.acc-chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.acc-row[open] > summary .acc-chev { transform: rotate(45deg); }
+.acc-body { padding: var(--ns-space-8) var(--ns-space-12) var(--ns-space-16) var(--ns-space-32, 32px); }
+.acc-actions { justify-content: flex-end; }
