@@ -61,14 +61,14 @@ app.get("/v1/me", async (c) => {
     const [can] = await tx`select app.has_permission('access.manage') as access_manage,
       app.has_permission('users.manage') as users_manage, app.has_permission('tenant.settings') as tenant_settings,
       app.has_permission('audit.read') as audit_read`;
-    // Eigenaar van referentiedata beheert die onder Instellingen, ook zonder beheerrechten.
+    // Eigenaar van richtlijnen & bronnen beheert die onder Instellingen, ook zonder beheerrechten.
     const ref = await referenceFor(tx);
     return { ...user, roles, can: { ...can, reference_owner: ref ? await ref.owns(tx) : false } };
   });
   return c.json(me);
 });
 
-// Inhoud komt uit de governance-module van de tenant (nu de bibliotheek). Geen module, geen recht
+// Inhoud komt uit de governance-module van de tenant (nu de kennisbank). Geen module, geen recht
 // of onbekend = 404 (bestaan lekt niet).
 app.get("/v1/nodes/:id", async (c) => {
   const id = c.req.param("id");

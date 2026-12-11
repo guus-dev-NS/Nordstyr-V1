@@ -47,7 +47,7 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
 }
 const nodeTypes = { flow: FlowNode };
 
-// draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de bibliotheek maar geeft het getekende schema aan
+// draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de kennisbank maar geeft het getekende schema aan
 // onSubmit (dat er een importvoorstel van maakt). Zelfde editor, zelfde concept en dezelfde impactmelding.
 export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void; onDirty?: (dirty: boolean) => void;
   draft?: { onSubmit: (items: FlowItem[]) => Promise<void> } };
@@ -263,9 +263,9 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         </form>)}
       {confirming && (() => { const im = impact(base, ops); return (
         <div className="fe-panel" role="alertdialog" aria-label="Opslaan bevestigen">
-          <p><strong>{draft ? "Dit proces wordt als voorstel ingediend:" : "Dit heeft impact op de bibliotheek:"}</strong></p>
+          <p><strong>{draft ? "Dit proces wordt als voorstel ingediend:" : "Dit heeft impact op de kennisbank:"}</strong></p>
           <ul>{im.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-          <p>{draft ? "De eigenaar van de kast beoordeelt het voordat het in de bibliotheek komt." : `${im.severe ? "Hier zit inhoud of een ander proces tussen. " : ""}Weet je het zeker?`}</p>
+          <p>{draft ? "De eigenaar van de afdeling beoordeelt het voordat het in de kennisbank komt." : `${im.severe ? "Hier zit inhoud of een ander proces tussen. " : ""}Weet je het zeker?`}</p>
           <div className="row">
             <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>{draft ? "Indienen" : "Opslaan"}</button>
             <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setConfirming(false)}>Annuleren</button>

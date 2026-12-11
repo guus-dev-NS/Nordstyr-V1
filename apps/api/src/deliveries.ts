@@ -113,8 +113,8 @@ overview.get("/deliver", async (c) => {
   }));
 });
 
-// Overzicht (Govern): wat wacht op eigenaren en hoe ver is de bibliotheek klaar voor AI. Via withContext (RLS);
-// per kast en pagina, nooit per persoon. Een kast die de lezer niet mag zien telt niet mee.
+// Overzicht (Govern): wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI. Via withContext (RLS);
+// per afdeling en pagina, nooit per persoon. Een kast die de lezer niet mag zien telt niet mee.
 overview.get("/govern", async (c) => {
   const { tenantId, userId } = c.get("identity");
   return c.json(await withContext(tenantId, userId, async (tx) => {

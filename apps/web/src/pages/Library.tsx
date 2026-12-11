@@ -1,4 +1,4 @@
-// Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
+// Kennisbank: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Item, type LevelType, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
@@ -9,8 +9,8 @@ import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 
 
-// Vaste ladder (10 dec 2026): Bibliotheek (organisatie) en Kast (afdeling) bovenaan, daaronder Proces > Taak > Stap.
-// Toevoegen is contextueel: in een kast alleen een proces, in een proces alleen een taak, enzovoort.
+// Vaste ladder (10 dec 2026): Organisatiebreed en Afdeling bovenaan, daaronder Proces > Taak > Stap.
+// Toevoegen is contextueel: in een afdeling alleen een proces, in een proces alleen een taak, enzovoort.
 const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
 
 function ItemList({ title, items, empty }: { title: string; items: Item[]; empty?: string }) {
@@ -35,12 +35,12 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
         <>
           <ItemList title="Organisatie" items={items.filter((n) => n.position === 1)}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
-          <ItemList title="Kasten" items={items.filter((n) => n.position !== 1)} empty="Nog geen kasten." />
+          <ItemList title="Afdelingen" items={items.filter((n) => n.position !== 1)} empty="Nog geen afdelingen." />
         </>)}
     </>);
   return (
     <>
-      {id ? <PageView key={id + (describe ? "/b" : "")} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
+      {id ? <PageView key={id + (describe ? "/b" : "")} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Kennisbank</h1></div>}
       {!id && !!due.data?.length && (
         <Card title="Review nodig">
           <div className="list">{due.data.map((d) => (
@@ -104,7 +104,7 @@ function Breadcrumb({ page }: { page: Page }) {
   const trail = page.trail ?? [];
   return (
     <nav className="crumbs" aria-label="Waar je bent">
-      <a href="#/library">Bibliotheek</a>
+      <a href="#/library">Kennisbank</a>
       {trail.map((c, i) => i < trail.length - 1
         ? <span key={c.id}><a href={`#/library/${c.id}`}><span className="crumb-level">{c.level}</span> {c.title}</a></span>
         : <span key={c.id} className="cur" aria-current="page"><span className="crumb-level">{c.level}</span> {c.title}</span>)}
@@ -236,7 +236,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
   );
 }
 
-// Toevoegen volgt de ladder. Bovenaan: een bibliotheekstuk (strategie, missie, visie, bestuursbesluit) of een kast
+// Toevoegen volgt de ladder. Bovenaan: een stuk van de hele organisatie (strategie, missie, visie, bestuursbesluit) of een afdeling
 // (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
 function NewNode({ parent, position, types: given, onDone }: { parent: string | null; position: number; types?: LevelType[] | null; onDone: () => void }) {
   const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
@@ -250,7 +250,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const [added, setAdded] = useState<string | null>(null);
   if (!types?.length) return null;
   const next = parent ? position + 1 : top;
-  if (parent && (position <= 1 || next > 5)) return null;   // onder een bibliotheekstuk en een stap kan niets
+  if (parent && (position <= 1 || next > 5)) return null;   // onder een stuk van de hele organisatie en een stap kan niets
   const label = nameAt(types, next);
   if (!parent && depts.data && !depts.data.length) return (
     <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);

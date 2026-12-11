@@ -115,7 +115,7 @@ function Shell() {
         ))}
         <div className="navfoot">
           {platform && link("platform", "Platform", section === "platform", <Icon d={ICON.lock} />)}
-          {/* Eigenaren van referentiedata beheren hun onderwerpen onder Instellingen, ook zonder beheerrechten. */}
+          {/* Eigenaren van richtlijnen & bronnen beheren hun onderwerpen onder Instellingen, ook zonder beheerrechten. */}
           {(can?.access_manage || can?.tenant_settings || can?.audit_read || can?.reference_owner) &&
             link(settingsHome, "Instellingen", section === "admin", <Icon d={ICON.gear} />)}
         </div>
@@ -161,7 +161,7 @@ function Shell() {
               {can?.access_manage && <>{tab("admin/users", "Gebruikers", a === "users")}
                 {tab("admin/roles", "Rollen en rechten", a === "roles")}
                 {tab("admin/structure", "Organisatie", a === "structure")}</>}
-              {tab("admin/reference", "Referentiedata", a === "reference")}
+              {tab("admin/reference", "Richtlijnen & bronnen", a === "reference")}
               {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
               {can?.audit_read && tab("admin/audit", "Audit trail", a === "audit")}
             </nav>
@@ -200,7 +200,7 @@ const Logo = () => (
 
 const PILLARS: { id: string; icon: string; home?: string; items: [string, string][] }[] = [
   { id: "Capture", icon: ICON.cap, home: "capture", items: [["import", "Kennis vastleggen"]] },
-  { id: "Govern", icon: ICON.gov, home: "govern", items: [["proposals", "Voorstellen"], ["library", "Bibliotheek"]] },
+  { id: "Govern", icon: ICON.gov, home: "govern", items: [["proposals", "Voorstellen"], ["library", "Kennisbank"]] },
   { id: "Deliver", icon: ICON.ask, home: "deliver", items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
 ];
 function crumbsFor(section: string | undefined): string[] {

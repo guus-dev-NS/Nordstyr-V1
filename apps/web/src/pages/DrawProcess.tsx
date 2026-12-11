@@ -1,5 +1,5 @@
 // Capture: een proces tekenen. Zelfde schema-editor als op de procespagina (FlowCanvas), nu op een leeg nieuw proces.
-// Indienen maakt een importvoorstel (zoals document-import): de eigenaar van de kast keurt de hele boom goed.
+// Indienen maakt een importvoorstel (zoals document-import): de eigenaar van de afdeling keurt de hele boom goed.
 import { lazy, Suspense, useState } from "react";
 import { api, type FlowItem, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
@@ -34,13 +34,13 @@ export function DrawProcess() {
       {!started
         ? <Card title="Waar komt het proces?">
           <form className="stack" onSubmit={(e) => { e.preventDefault(); setStarted(true); }}>
-            <Field label="In welke kast?">
+            <Field label="In welke afdeling?">
               <select className="input" value={kast} onChange={(e) => setKast(e.target.value)} required>
-                <option value="">Kies een kast</option>
+                <option value="">Kies een afdeling</option>
                 {list.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
             </Field>
-            {kasten.data && list.length === 0 && <p className="muted">Je mag nog in geen enkele kast bijdragen. Vraag de eigenaar van een kast om bijdragerecht.</p>}
+            {kasten.data && list.length === 0 && <p className="muted">Je mag nog in geen enkele afdeling bijdragen. Vraag de eigenaar van een afdeling om bijdragerecht.</p>}
             <Field label="Naam van het proces"><input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} required /></Field>
             <div className="row"><button className="btn btn-primary" disabled={!kast || !title.trim()}>Begin met tekenen</button></div>
           </form>

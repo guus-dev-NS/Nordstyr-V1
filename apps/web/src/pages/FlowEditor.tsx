@@ -180,7 +180,7 @@ function Options({ it, first, items, act, patch }: { it: FlowItem; first: boolea
     </div>);
 }
 
-// Kies een Proces, Taak of Stap uit de hele bibliotheek (ook andere processen en afdelingen) door door te klikken.
+// Kies een Proces, Taak of Stap uit de hele kennisbank (ook andere processen en afdelingen) door door te klikken.
 function NodePicker({ exclude, onPick, onClose }: { exclude: string; onPick: (n: Item) => void; onClose: () => void }) {
   const [stack, setStack] = useState<Item[]>([]);
   const cur = stack[stack.length - 1];
@@ -189,7 +189,7 @@ function NodePicker({ exclude, onPick, onClose }: { exclude: string; onPick: (n:
     <div className="stack picker">
       <div className="row">
         <button className="btn btn-quiet btn-sm" onClick={() => setStack(stack.slice(0, -1))} disabled={!cur}>‹ Terug</button>
-        <span className="muted">{cur ? cur.title : "Bibliotheek"}</span>
+        <span className="muted">{cur ? cur.title : "Kennisbank"}</span>
         <button className="btn btn-quiet btn-sm" onClick={onClose}>Annuleren</button>
       </div>
       <ErrorNote error={list.error} />

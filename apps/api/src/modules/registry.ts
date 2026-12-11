@@ -17,7 +17,7 @@ export async function governanceFor(tx: Tx): Promise<GovernanceModule | null> {
   return null;
 }
 
-/** Referentiedata van de huidige tenant, of null als de module uit staat. */
+/** Richtlijnen & bronnen van de huidige tenant, of null als de module uit staat. */
 export async function referenceFor(tx: Tx): Promise<ReferenceModule | null> {
   return (await activeModules(tx)).has(refData.code) ? refData : null;
 }

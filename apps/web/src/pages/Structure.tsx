@@ -19,7 +19,7 @@ export function Structure() {
   const root = depts.data?.find((d) => !d.parent_id);
   const tree = (parent: string | null, depth: number): ReactElement[] => (depts.data ?? []).filter((d) => d.parent_id === parent).flatMap((d) => [
     <div key={d.id}><span style={{ paddingLeft: depth * 20 }}>{d.name}</span>
-      <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Afdeling "${d.name}" verwijderen?\n\nSub-afdelingen en bibliotheekitems gaan naar de bovenliggende afdeling. Roltoewijzingen en toegang op deze afdeling vervallen. Het auditlog bewaart alles.`)
+      <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Afdeling "${d.name}" verwijderen?\n\nSub-afdelingen en items gaan naar de bovenliggende afdeling. Roltoewijzingen en toegang op deze afdeling vervallen. Het auditlog bewaart alles.`)
         && call(`/v1/admin/departments/${d.id}`, "DELETE", undefined, depts.reload)}>Verwijderen</button></div>,
     ...tree(d.id, depth + 1)]);
   return (
@@ -40,7 +40,7 @@ export function Structure() {
         <Card title="Niveaus">
           <div className="list">{levels.data?.map((l) => (
             <div key={l.id}><span><span className="mono muted">{l.rank}</span> {l.name}</span>
-              <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Niveau "${l.name}" verwijderen?\n\nMensen met dit niveau gaan naar het eerstvolgende lagere niveau, bibliotheekitems naar het eerstvolgende hogere niveau (zo ziet niemand meer dan eerst). Het auditlog bewaart alles.`)
+              <button className="btn btn-sm btn-quiet" onClick={() => confirm(`Niveau "${l.name}" verwijderen?\n\nMensen met dit niveau gaan naar het eerstvolgende lagere niveau, items naar het eerstvolgende hogere niveau (zo ziet niemand meer dan eerst). Het auditlog bewaart alles.`)
                 && call(`/v1/admin/levels/${l.id}`, "DELETE", undefined, levels.reload)}>Verwijderen</button></div>))}</div>
           <div className="row">
             <input className="input" placeholder="Naam" value={lName} onChange={(e) => setLName(e.target.value)} aria-label="Niveau" />
@@ -56,7 +56,7 @@ export function Structure() {
   );
 }
 
-// Ladder van de bibliotheek ligt vast (Bibliotheek > Kast > Proces > Taak > Stap); alleen de namen zijn aan te passen.
+// Ladder van de kennisbank ligt vast (Organisatiebreed > Afdeling > Proces > Taak > Stap); alleen de namen zijn aan te passen.
 function LevelTypes() {
   const types = useApi<LevelType[]>("/v1/library/level-types");
   const [error, setError] = useState<Error | null>(null);
@@ -67,7 +67,7 @@ function LevelTypes() {
     catch (e) { setError(e as Error); }
   };
   return (
-    <Card title="Indeling bibliotheek">
+    <Card title="Indeling kennisbank">
       <ErrorNote error={error ?? types.error} />
       <div className="list">{types.data?.map((t) => (
         <div key={t.id}>{edit && edit.id === t.id
@@ -77,7 +77,7 @@ function LevelTypes() {
               <button className="btn btn-sm btn-quiet" onClick={() => setEdit(null)}>Annuleren</button></div>
           : <><span>{t.position}. {t.name}</span>
               <button className="btn btn-sm btn-quiet" onClick={() => setEdit({ id: t.id, name: t.name })}>Naam wijzigen</button></>}</div>))}</div>
-      <p className="muted">De volgorde ligt vast: bovenaan staan stukken van de hele organisatie (strategie, missie, visie, besluiten) en kasten per afdeling. In een kast staan processen, in een proces taken, in een taak stappen.</p>
+      <p className="muted">De volgorde ligt vast: bovenaan staan stukken van de hele organisatie (strategie, missie, visie, besluiten) en afdelingen. In een afdeling staan processen, in een proces taken, in een taak stappen.</p>
     </Card>
   );
 }

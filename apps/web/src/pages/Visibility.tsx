@@ -1,4 +1,4 @@
-// Zichtbaarheid per kast, boek of pagina (eigenaar): wie mag lezen, voorstellen doen of beheren,
+// Zichtbaarheid per afdeling, boek of pagina (eigenaar): wie mag lezen, voorstellen doen of beheren,
 // overerving van boven aan/uit, en wie het nu werkelijk ziet. De database rekent het effect uit.
 import { useState } from "react";
 import { api } from "../api";

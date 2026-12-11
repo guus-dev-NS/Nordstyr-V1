@@ -63,7 +63,7 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
       trail: p.trail?.map((c) => `${c.level}: ${c.title}`), owner: p.owner ?? null, version: p.version,
       sources: p.sources ?? [], ...(p.process ? { process: p.process } : {}), text: body, ...(body.length < full.length ? { truncated: true } : {}) };
   };
-  // Guardrails uit referentiedata (los van de governance-module), daarna relevante bibliotheekpagina's.
+  // Guardrails uit richtlijnen & bronnen (los van de governance-module), daarna relevante bibliotheekpagina's.
   const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
   const stems = [...new Set(termsOf(question).map(stemOf))];
   const candidates = (await gov?.relevant(tx, stems, Math.max(CANDIDATES, maxPages), [])) ?? [];

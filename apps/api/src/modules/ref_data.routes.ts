@@ -1,5 +1,5 @@
-// Beheer-API van module 'ref_data' op /v1/reference (Instellingen > Referentiedata). Rechten dwingt de database af:
-// kasten alleen access.manage; onderwerpen eigenaar van de kast of access.manage; publiceren, afwijzen en bronnen
+// Beheer-API van module 'ref_data' op /v1/reference (Instellingen > Richtlijnen & bronnen). Rechten dwingt de database af:
+// kasten alleen access.manage; onderwerpen eigenaar van de afdeling of access.manage; publiceren, afwijzen en bronnen
 // alleen de eigenaar van het onderwerp; iedereen leest gepubliceerd en mag een voorstel indienen.
 // Geweigerd of onbekend = 404. Module uit = de hele API bestaat niet.
 import { Hono, type Context } from "hono";
@@ -37,7 +37,7 @@ reference.use("*", async (c, next) => {
 });
 
 // ---------------------------------------------------------------------------
-// Referentiekasten
+// Richtlijnengroepen
 // ---------------------------------------------------------------------------
 const Category = z.enum(["hr", "legal", "compliance", "brand", "other"]);
 const NewCabinet = z.object({ name: z.string().trim().min(1).max(200), category: Category.default("other"),
@@ -63,7 +63,7 @@ reference.post("/cabinets", async (c) => {
       insert into ref_data.cabinets (tenant_id, name, category, description, owner_user_id)
       values (app.current_tenant(), ${d.name}, ${d.category}, ${d.description ?? null}, ${d.owner_user_id})
       returning id, name, category, description, owner_user_id`)[0]), 201);
-  } catch (e) { if (isDup(e)) return c.json({ error: "duplicate", message: "Er is al een kast met deze naam." }, 409); throw e; }
+  } catch (e) { if (isDup(e)) return c.json({ error: "duplicate", message: "Er is al een afdeling met deze naam." }, 409); throw e; }
 });
 
 reference.patch("/cabinets/:id", async (c) => {
@@ -76,7 +76,7 @@ reference.patch("/cabinets/:id", async (c) => {
         description = ${d.description === undefined ? tx`description` : d.description},
         owner_user_id = coalesce(${d.owner_user_id ?? null}::uuid, owner_user_id)
       where id = ${c.req.param("id")} returning id, name, category, description, owner_user_id`)[0]));
-  } catch (e) { if (isDup(e)) return c.json({ error: "duplicate", message: "Er is al een kast met deze naam." }, 409); throw e; }
+  } catch (e) { if (isDup(e)) return c.json({ error: "duplicate", message: "Er is al een afdeling met deze naam." }, 409); throw e; }
 });
 
 reference.delete("/cabinets/:id", async (c) => {

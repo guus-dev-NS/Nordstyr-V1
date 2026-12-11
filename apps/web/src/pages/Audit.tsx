@@ -12,9 +12,9 @@ const tableLabel: Record<string, string> = {
   "app.tenants": "Organisatie-instellingen", "app.users": "Gebruikers", "app.groups": "Groepen", "app.group_members": "Groepsleden",
   "app.departments": "Afdelingen", "app.org_levels": "Niveaus", "app.roles": "Rollen", "app.role_permissions": "Rolrechten",
   "app.user_roles": "Roltoewijzingen", "app.tenant_modules": "Modules", "app.tenant_identity_providers": "Inlogkoppelingen",
-  "gov_library.level_types": "Indeling bibliotheek", "gov_library.nodes": "Bibliotheek: kasten en pagina's",
-  "gov_library.node_versions": "Bibliotheek: versies", "gov_library.grants": "Bibliotheek: zichtbaarheid",
-  "gov_library.version_sources": "Bibliotheek: importbestanden", "gov_library.import_proposals": "Bibliotheek: importvoorstellen",
+  "gov_library.level_types": "Indeling kennisbank", "gov_library.nodes": "Kennisbank: afdelingen en pagina's",
+  "gov_library.node_versions": "Kennisbank: versies", "gov_library.grants": "Kennisbank: zichtbaarheid",
+  "gov_library.version_sources": "Kennisbank: importbestanden", "gov_library.import_proposals": "Kennisbank: importvoorstellen",
   "app.deliveries": "Leveringslog", "app.notification_state": "Meldingen gezien",
 };
 const fieldLabel: Record<string, string> = {

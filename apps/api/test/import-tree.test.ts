@@ -12,7 +12,7 @@ const modelOut = JSON.parse(readFileSync(new URL("./fixtures/inkoop-model.json",
 const doc = "# Inkoopproces\n\n## Stappen\n1. **Behoefte melden.** ...";
 
 describe("boom uit modeluitvoer", () => {
-  it("inkoopdocument onder een kast: proces met taken, beslispunten, zijtakken en stappen", () => {
+  it("inkoopdocument onder een afdeling: proces met taken, beslispunten, zijtakken en stappen", () => {
     const t = toImportTree(validateTree(modelOut), 2);
     expect(t.nodes).toHaveLength(1);
     const p = t.nodes[0];
@@ -86,7 +86,7 @@ afterAll(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await teardown
 
 describe("importvoorstel met boom", () => {
   let proposal = "";
-  it("bijdrager uploadt op een kast: één voorstel, nog niets in de bibliotheek", async () => {
+  it("bijdrager uploadt op een afdeling: één voorstel, nog niets in de kennisbank", async () => {
     const r = await upload("contrib", ids.open);
     expect(r.status).toBe(201);
     const b = await r.json() as { id: string; status: string; tasks: number; decisions: number; steps: number };
@@ -141,7 +141,7 @@ describe("importvoorstel met boom", () => {
     const all = await json("GET", "/v1/library/import-proposals?status=all", "contrib") as { status: string }[];
     expect(all.map((p) => p.status).sort()).toEqual(["applied", "applied", "rejected"]);
   });
-  it("alleen op kast of proces; zonder model een duidelijke fout", async () => {
+  it("alleen op afdeling of proces; zonder model een duidelijke fout", async () => {
     const proc = (await json("GET", `/v1/library/import-proposals?status=applied`, "owner") as { root_ids: string[] }[])[0].root_ids[0];
     const [{ task }] = await sql`select id as task from gov_library.nodes where parent_id = ${proc} limit 1`;
     expect((await upload("owner", task)).status).toBe(400);

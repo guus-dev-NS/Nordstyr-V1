@@ -1,5 +1,5 @@
-// Instellingen > Referentiedata (module ref_data): bedrijfsbrede kennis (HR, legal, compliance, merk) die als guardrails
-// voor elk proces geldt. Beheerder maakt referentiekasten en wijst een eigenaar aan; eigenaar beheert onderwerpen,
+// Instellingen > Richtlijnen & bronnen (module ref_data): bedrijfsbrede kennis (HR, legal, compliance, merk) die als guardrails
+// voor elk proces geldt. Beheerder maakt richtlijnengroepen en wijst een eigenaar aan; eigenaar beheert onderwerpen,
 // publiceert en legt bronnen vast; iedereen leest gepubliceerde inhoud en kan een voorstel doen. Rechten: de API.
 import { useState } from "react";
 import { api } from "../api";
@@ -28,14 +28,14 @@ function Cabinets() {
   const [adding, setAdding] = useState(false);
   return (
     <div className="stack">
-      <Card title="Referentiedata" actions={s.data?.can_manage && !adding &&
-        <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Referentiekast toevoegen</button>}>
+      <Card title="Richtlijnen & bronnen" actions={s.data?.can_manage && !adding &&
+        <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Richtlijnengroep toevoegen</button>}>
         <p className="muted">Kennis die voor de hele organisatie geldt, zoals HR-beleid, juridische kaders, compliance en huisstijl.
           Iedereen leest de goedgekeurde inhoud; AI-toepassingen krijgen dit als guardrails vóór afdelingskennis.</p>
         <ErrorNote error={s.error} />
         {adding && <CabinetForm onDone={() => { setAdding(false); s.reload(); }} />}
         {s.data && (s.data.cabinets.length === 0
-          ? <p className="muted">Nog geen referentiekasten.</p>
+          ? <p className="muted">Nog geen richtlijnengroepen.</p>
           : <div className="list">{s.data.cabinets.map((c) =>
               <a key={c.id} href={`#/admin/reference/${c.id}`}>
                 <span>{c.name} <span className="tag tag-plain">{CATEGORY[c.category]}</span></span>
@@ -103,7 +103,7 @@ function CabinetView({ id }: { id: string }) {
   }
   return (
     <div className="stack">
-      <div className="crumbs"><a href="#/admin/reference">Referentiedata</a><span className="cur">{cab?.name ?? "…"}</span></div>
+      <div className="crumbs"><a href="#/admin/reference">Richtlijnen & bronnen</a><span className="cur">{cab?.name ?? "…"}</span></div>
       <ErrorNote error={s.error ?? error} />
       {cab && <Card title={cab.name} actions={list.data?.can_manage && !editing && <div className="row">
           <button className="btn btn-sm btn-secondary" onClick={() => setEditing(true)}>Wijzigen</button>
@@ -148,7 +148,7 @@ function ItemView({ id }: { id: string }) {
   });
   return (
     <div className="stack">
-      <div className="crumbs"><a href="#/admin/reference">Referentiedata</a>
+      <div className="crumbs"><a href="#/admin/reference">Richtlijnen & bronnen</a>
         {d && <a href={`#/admin/reference/${d.cabinet_id}`}>{d.cabinet}</a>}<span className="cur">{d?.title ?? "…"}</span></div>
       <ErrorNote error={s.error ?? error} />
       {d && <>

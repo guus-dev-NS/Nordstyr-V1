@@ -1,6 +1,6 @@
 // Importvoorstel met boom: het taalmodel splitste een document in Proces > Taak > Stap met volgorde en beslispunten.
 // De eigenaar bekijkt de boom en het schema, haalt onderdelen weg of past titels aan, en keurt alles in één keer goed.
-// Niets staat in de bibliotheek tot dat moment (gov_library.apply_import).
+// Niets staat in de kennisbank tot dat moment (gov_library.apply_import).
 import { lazy, Suspense, useMemo, useState } from "react";
 import { api, type FlowItem } from "../api";
 import { Markdown } from "../components/editor";
@@ -23,7 +23,7 @@ function prune(ns: TNode[], off: Set<string>, titles: Record<string, string>): T
   return ns.filter((n) => !off.has(n.key)).map((n) => ({ ...n, title: (titles[n.key] ?? n.title).trim() || n.title,
     ...(n.children ? { children: prune(n.children, off, titles) } : {}) }));
 }
-/** Takenlijst (laag onder het proces) als FlowItems, zodat het schema hetzelfde tekent als straks in de bibliotheek. */
+/** Takenlijst (laag onder het proces) als FlowItems, zodat het schema hetzelfde tekent als straks in de kennisbank. */
 function asFlow(tasks: TNode[]): FlowItem[] {
   const title = new Map(tasks.map((t) => [t.key, t.title]));
   return tasks.map((t) => ({ id: t.key, title: t.title, flow_kind: t.kind ?? "task", flow_lane: t.lane ?? "main", flow_parallel: !!t.parallel,
@@ -47,7 +47,7 @@ export function ImportReview({ id }: { id: string }) {
   const [error, setError] = useState<Error | null>(null);
 
   const tree = useMemo(() => p.data ? prune(p.data.tree.nodes, off, titles) : [], [p.data, off, titles]);
-  // Onder een kast is de bovenste knoop het proces; onder een proces zijn het meteen de taken.
+  // Onder een afdeling is de bovenste knoop het proces; onder een proces zijn het meteen de taken.
   const proc = tree.length === 1 && tree[0].children && !tree[0].kind ? tree[0] : null;
   const tasks = proc ? proc.children ?? [] : tree;
   const flow = useMemo(() => asFlow(tasks), [tasks]);
@@ -111,7 +111,7 @@ export function ImportReview({ id }: { id: string }) {
       {d.status === "rejected" && <div className="notice">Afgewezen: {d.review_note}</div>}
       <Card title={`Komt onder ${d.parent_title}`}>
         <p className="muted">{d.note}. {d.tasks} taken, {d.decisions} beslispunten, {d.steps} stappen.
-          {editable && " Vink uit wat niet klopt of pas titels aan; de rest komt in één keer in de bibliotheek."}</p>
+          {editable && " Vink uit wat niet klopt of pas titels aan; de rest komt in één keer in de kennisbank."}</p>
         {proc && <div className="flow-item">
           <div className="flow-main">
             {editable ? <input className="input flow-title" value={titles[proc.key] ?? proc.title} aria-label="Titel proces"

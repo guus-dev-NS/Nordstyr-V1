@@ -1,5 +1,5 @@
-// Overzicht Govern: wat wacht op eigenaren en hoe ver is de bibliotheek klaar voor AI?
-// Per kast en pagina, nooit per persoon. Eén lees-endpoint dat al op rechten gefilterd is.
+// Overzicht Govern: wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI?
+// Per afdeling en pagina, nooit per persoon. Eén lees-endpoint dat al op rechten gefilterd is.
 import { Card, ErrorNote } from "../components/ui";
 import { useApi } from "../useApi";
 
@@ -26,8 +26,8 @@ export function GovernOverview() {
     <div className="stack">
       <div className="head">
         <div><h1>Govern</h1>
-          <p className="muted">Wat wacht op eigenaren en hoe ver is de bibliotheek klaar voor AI? Per kast en pagina.</p></div>
-        <span className="row"><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Bibliotheek</a></span>
+          <p className="muted">Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina.</p></div>
+        <span className="row"><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></span>
       </div>
       <ErrorNote error={o.error} />
       {d && <>
@@ -38,8 +38,8 @@ export function GovernOverview() {
           <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} sub={`${d.tasks.ready} van ${d.tasks.total} taken gepubliceerd`} href="#/library" />
         </div>
         <div className="grid2">
-          <Card title="Klaar voor AI per kast">
-            {d.cabinets.length === 0 ? <p className="muted">Nog geen kasten met taken.</p> : (
+          <Card title="Klaar voor AI per afdeling">
+            {d.cabinets.length === 0 ? <p className="muted">Nog geen afdelingen met taken.</p> : (
               <div className="bars">
                 {d.cabinets.map((k) => (
                   <div className="bar" key={k.id}>

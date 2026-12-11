@@ -1,4 +1,4 @@
-// Overzicht Govern: tegels, balken per kast en het aandachtblok.
+// Overzicht Govern: tegels, balken per afdeling en het aandachtblok.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { GovernOverview } from "../src/pages/GovernOverview";
@@ -12,7 +12,7 @@ vi.mock("../src/api", () => ({ api: vi.fn(async () => ({
 })) }));
 afterEach(cleanup);
 
-it("toont tegels, balken per kast en aandachtspunten met actieknoppen", async () => {
+it("toont tegels, balken per afdeling en aandachtspunten met actieknoppen", async () => {
   render(<GovernOverview />);
   await waitFor(() => expect(screen.getByText("Finance")).toBeTruthy());
   expect(screen.getByText("75%")).toBeTruthy();

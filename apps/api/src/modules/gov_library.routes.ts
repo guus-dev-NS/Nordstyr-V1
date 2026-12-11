@@ -47,7 +47,7 @@ const LevelName = z.object({ name: z.string().trim().min(1).max(100) });
 
 library.get("/level-types", async (c) => reply(c, await run(c, (tx) =>
   tx`select id, name, position from gov_library.level_types order by position`)));
-// Afdelingen waarin deze gebruiker een kast (bovenste laag) mag aanmaken: node.own in die afdeling.
+// Afdelingen waarin deze gebruiker een afdeling (bovenste laag) mag aanmaken: node.own in die afdeling.
 library.get("/owned-departments", async (c) => reply(c, await run(c, (tx) =>
   tx`select id, name from app.departments where app.has_permission('node.own', id) order by name`)));
 library.patch("/level-types/:id", async (c) => {
@@ -362,7 +362,7 @@ library.post("/nodes/:id/import", async (c) => {
 });
 
 // Import als boom (mode=tree): het model splitst het document over Proces > Taak > Stap met volgorde en beslispunten.
-// Resultaat = één importvoorstel; niets in de bibliotheek tot de eigenaar het goedkeurt (gov_library.apply_import).
+// Resultaat = één importvoorstel; niets in de kennisbank tot de eigenaar het goedkeurt (gov_library.apply_import).
 // Doelpagina: Kast (proces wordt aangemaakt) of Proces (taken komen eronder). Geen model of mislukt = foutmelding,
 // geen stille terugval, zodat de gebruiker weet dat er niet gestructureerd is.
 async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelConfig, file: File, name: string, bytes: Uint8Array, text: string) {
@@ -398,7 +398,7 @@ async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelCo
 }
 
 // Getekend proces (Capture > Teken een proces): zelfde importvoorstel als document-import, zonder bestand en model.
-// Doelpagina = Kast; niets in de bibliotheek tot de eigenaar het voorstel goedkeurt.
+// Doelpagina = Kast; niets in de kennisbank tot de eigenaar het voorstel goedkeurt.
 library.post("/nodes/:id/draw-proposal", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
   const id = c.req.param("id");

@@ -32,7 +32,7 @@ afterAll(async () => { await teardown(ids); });
 describe("Bibliotheekbeheer", () => {
   it("ladder: vijf vaste lagen, beheerder hernoemt, lezer niet, toevoegen kan niet", async () => {
     const lv = await json("GET", "/v1/library/level-types", "reader") as { name: string }[];
-    expect(lv.map((l) => l.name)).toEqual(["Bibliotheek", "Kast", "Proces", "Taak", "Stap"]);
+    expect(lv.map((l) => l.name)).toEqual(["Organisatiebreed", "Afdeling", "Proces", "Taak", "Stap"]);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Werkproces" })).status).toBe(200);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "reader", { name: "Hack" })).status).toBe(404);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Proces" })).status).toBe(200);
@@ -69,16 +69,16 @@ describe("Bibliotheekbeheer", () => {
     expect((await call("POST", "/v1/library/nodes", "contrib", { level_type_id: kast, title: "Eigen kast" })).status).toBe(404);
   });
 
-  it("ladder: een kast bevat alleen processen; melding in gewone taal; pad met lagen", async () => {
-    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: kast, title: "Kast in kast" });
+  it("ladder: een afdeling bevat alleen processen; melding in gewone taal; pad met lagen", async () => {
+    const r = await call("POST", "/v1/library/nodes", "owner", { parent_id: ids.open, level_type_id: kast, title: "Kast in afdeling" });
     expect(r.status).toBe(400);
-    expect((await r.json()).message).toBe("Onder een kast hoort een proces.");
+    expect((await r.json()).message).toBe("Onder een afdeling hoort een proces.");
     const taak = await json("POST", "/v1/library/nodes", "owner", { parent_id: page, title: "Welkomstmail" }) as { id: string };
     await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
       values (${ids.t}, ${taak.id}, 1, 'published', ${sql.json({ text: "x" })}, ${ids.owner})`;
     const p = await json("GET", `/v1/nodes/${taak.id}`, "owner") as { level: string; trail: { id: string; title: string; level: string }[] };
     expect(p.level).toBe("Taak");
-    expect(p.trail.map((c) => `${c.level}: ${c.title}`)).toEqual(["Kast: Handboek", "Proces: Onboarding", "Taak: Welkomstmail"]);
+    expect(p.trail.map((c) => `${c.level}: ${c.title}`)).toEqual(["Afdeling: Handboek", "Proces: Onboarding", "Taak: Welkomstmail"]);
     const kids = await json("GET", `/v1/nodes?parent=${page}`, "owner") as { level: string }[];
     expect(kids[0].level).toBe("Taak");
     await sql`delete from gov_library.nodes where id = ${taak.id}`;
