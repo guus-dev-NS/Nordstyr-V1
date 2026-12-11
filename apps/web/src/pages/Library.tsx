@@ -377,26 +377,30 @@ function AddMenu({ meth, types, onDone }: { meth: Methodology; types: LevelType[
   return (
     <>
       <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.removeAttribute("open"); }}>
-        <summary className="btn btn-primary" aria-label="Toevoegen">+</summary>
+        <summary className="btn btn-primary add-btn" aria-label="Toevoegen">+</summary>
         <div className="flow-menu-pop" role="menu">{levels.filter((l) => canAdd(l.position)).map((l) =>
           <button key={l.position} type="button" role="menuitem" className="flow-mi" onClick={() => { setPos(l.position); setAdded(null); setError(null); }}>{l.name}</button>)}</div>
       </details>
       {pos !== null && (
-        <div className="add-panel" style={{ position: "fixed", inset: "20% 0 auto", margin: "0 auto", width: "min(480px, 92vw)", zIndex: 5 }}>
-          <Card title={`${name} toevoegen`} actions={<button className="btn btn-sm btn-quiet" onClick={() => setPos(null)}>Sluiten</button>}>
+        <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setPos(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`${name} toevoegen`}>
+            <h2>{name} toevoegen</h2>
             <ErrorNote error={error} />
-            <form className="stack" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+            <form onSubmit={(e) => { e.preventDefault(); void create(); }}>
               {!isTop(pos) && <Field label={`Onder welk ${levelName(meth, parentOf(meth, pos) ?? pos).toLowerCase()}?`}>
                 {cands === null ? <span className="muted">Laden…</span> : cands.length === 0
                   ? <span className="muted">Je bent nog geen eigenaar van een {levelName(meth, parentOf(meth, pos) ?? pos).toLowerCase()}.</span>
                   : <ParentPicker options={cands} value={parent} onChange={setParent} label="Bovenliggend onderdeel" />}</Field>}
               {isTop(pos) && !isOrgWide(meth, pos) && (depts.data?.length ?? 0) > 1 && <Field label="Organisatieonderdeel"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
                 {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
-              <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
-              <button type="submit" className="btn btn-primary" disabled={!ready || busy}>{busy ? "Bezig…" : "Toevoegen"}</button>
+              <Field label="Titel"><input className="input" autoFocus value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
+              {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
+              <div className="modal-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setPos(null)}>{added ? "Sluiten" : "Annuleren"}</button>
+                <button type="submit" className="btn btn-primary" disabled={!ready || busy}>{busy ? "Bezig…" : "Toevoegen"}</button>
+              </div>
             </form>
-            {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
-          </Card>
+          </div>
         </div>)}
     </>
   );
