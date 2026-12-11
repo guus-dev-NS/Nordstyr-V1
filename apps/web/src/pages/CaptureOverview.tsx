@@ -32,13 +32,13 @@ export function CaptureOverview() {
           {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
             <div className="list att">
               {d.empty.map((e) => (
-                <div className="ci tone-warn" key={e.id}>
+                <div className="ci tone-warn" data-flag="Leeg" key={e.id}>
                   <span>{e.level} "{e.title}" {e.action === "import" ? "heeft geen onderdelen" : "heeft geen inhoud"}{e.path && <span className="muted"> · {e.path}</span>}</span>
                   {e.action === "import" ? <a className="btn btn-sm btn-primary" href="#/import">Importeer</a>
                     : <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}/beschrijf`}>Beschrijf</a>}
                 </div>))}
               {d.stale_drafts.map((e) => (
-                <div className="ci tone-warn" key={e.id}>
+                <div className="ci tone-warn" data-flag="Stilstaand" key={e.id}>
                   <span>Mijn concept "{e.title}" staat {e.days} dagen stil</span>
                   <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}`}>Verder</a>
                 </div>))}
