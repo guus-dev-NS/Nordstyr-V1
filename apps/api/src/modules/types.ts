@@ -2,7 +2,9 @@
 // Een module krijgt altijd een transactie met de RLS-context van de gebruiker; rechten regelt de database.
 import type { Tx } from "../db.js";
 
-export type Item = { id: string; title: string; level?: string | null; position?: number | null };
+export type Item = { id: string; title: string; level?: string | null; position?: number | null;
+  // alleen in lijsten (/v1/nodes): voor de tabelweergave
+  status?: "draft" | "proposed" | "published" | "review_due"; version?: number | null; owner?: string | null; department?: string | null; updated_at?: string };
 /** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };

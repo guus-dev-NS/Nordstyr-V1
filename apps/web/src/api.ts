@@ -34,7 +34,8 @@ export async function download(path: string, fileName: string) {
 
 export type Me = { id: string; email: string; display_name: string | null; roles: { role: string; department: string | null; level: string | null }[];
   can: { access_manage: boolean; users_manage: boolean; tenant_settings?: boolean; audit_read?: boolean; reference_owner?: boolean } };
-export type Item = { id: string; title: string; level?: string | null; position?: number };
+export type Item = { id: string; title: string; level?: string | null; position?: number;
+  status?: "draft" | "proposed" | "published" | "review_due"; version?: number | null; owner?: string | null; department?: string | null; updated_at?: string };
 /** Kruimelpad: van boven naar beneden, tot zover de gebruiker mag zien. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 /** Vaste ladder: 1 Kennisbank, 2 Kast, 3 Proces, 4 Taak, 5 Stap (namen per tenant). */

@@ -1,7 +1,7 @@
 // Gebruikers: rollen toewijzen per afdeling en niveau, deactiveren, en "wie ziet wat".
 import { useState } from "react";
 import { api } from "../api";
-import { Card, ErrorNote } from "../components/ui";
+import { Card, DataTable, ErrorNote, StatusPill } from "../components/ui";
 import { useApi } from "../useApi";
 
 type User = { id: string; email: string; display_name: string | null; status: string; has_logged_in: boolean };
@@ -15,34 +15,31 @@ type Row = { user_id: string; role: string; department: string | null };
 export function Users({ id }: { id?: string }) {
   const users = useApi<User[]>("/v1/admin/users");
   const rows = useApi<Row[]>("/v1/admin/assignments");
-  const depts = useApi<Opt[]>("/v1/admin/departments");
-  const [q, setQ] = useState(""); const [dept, setDept] = useState(""); const [status, setStatus] = useState("");
+  const [error, setError] = useState<Error | null>(null);
   const user = users.data?.find((u) => u.id === id);
-  const shown = users.data?.filter((u) => {
-    const text = `${u.display_name ?? ""} ${u.email}`.toLowerCase();
-    const mine = rows.data?.filter((r) => r.user_id === u.id) ?? [];
-    return text.includes(q.trim().toLowerCase()) && (!status || u.status === status)
-      && (!dept || mine.some((r) => r.department === dept));
-  });
+  const mine = (u: User) => rows.data?.filter((r) => r.user_id === u.id) ?? [];
+  const toggle = async (u: User) => {
+    try { await api(`/v1/admin/users/${u.id}`, { method: "PATCH", body: { status: u.status === "active" ? "deactivated" : "active" } }); users.reload(); }
+    catch (e) { setError(e as Error); }
+  };
   return (
     <>
-      <ErrorNote error={users.error} />
+      <ErrorNote error={users.error ?? error} />
       <div className="grid2">
-        <Card title={`Gebruikers${shown ? ` (${shown.length})` : ""}`}>
-          <div className="row">
-            <input className="input" type="search" placeholder="Zoek op naam of e-mail" aria-label="Zoek gebruiker" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className="input" aria-label="Afdeling" value={dept} onChange={(e) => setDept(e.target.value)}>
-              <option value="">Alle afdelingen</option>{depts.data?.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}</select>
-            <select className="input" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">Alle statussen</option><option value="active">Actief</option><option value="deactivated">Gedeactiveerd</option></select>
-          </div>
-          <div className="list">{shown?.map((u) => (
-            <a key={u.id} href={`#/admin/people/${u.id}`} aria-current={u.id === id ? "page" : undefined}>
-              <span>{u.display_name ?? u.email}<div className="muted">{u.email}</div></span>
-              <span className="row">{!u.has_logged_in && <span className="tag tag-line">nog niet ingelogd</span>}
-                {u.status !== "active" && <span className="tag tag-revise">gedeactiveerd</span>}</span>
-            </a>))}</div>
-          {shown?.length === 0 && <p className="muted">Geen gebruikers gevonden.</p>}
+        <Card title={`Gebruikers${users.data ? ` (${users.data.length})` : ""}`}>
+          <DataTable label="Gebruikers" rows={users.data ?? []} rowKey={(u) => u.id}
+            searchText={(u) => `${u.display_name ?? ""} ${u.email} ${mine(u).map((r) => `${r.role} ${r.department ?? ""}`).join(" ")}`}
+            filters={[
+              { key: "active", label: "Actief", test: (u) => u.status === "active" },
+              { key: "off", label: "Gedeactiveerd", test: (u) => u.status !== "active" },
+              { key: "new", label: "Nog niet ingelogd", test: (u) => !u.has_logged_in }]}
+            columns={[
+              { key: "name", header: "Naam", render: (u) => <a className="dt-name" href={`#/admin/people/${u.id}`} aria-current={u.id === id ? "page" : undefined}>{u.display_name ?? u.email}<div className="muted">{u.email}</div></a> },
+              { key: "roles", header: "Rollen", render: (u) => <span className="muted">{mine(u).map((r) => r.role).join(", ") || "—"}</span> },
+              { key: "status", header: "Status", render: (u) => u.status !== "active" ? <StatusPill tone="bad">Gedeactiveerd</StatusPill>
+                : !u.has_logged_in ? <StatusPill tone="warn">Nog niet ingelogd</StatusPill> : <StatusPill tone="ok">Actief</StatusPill> }]}
+            rowActions={(u) => [{ label: "Rollen beheren", href: `#/admin/people/${u.id}` },
+              { label: u.status === "active" ? "Deactiveren" : "Activeren", danger: u.status === "active", onClick: () => toggle(u) }]} />
         </Card>
         {user && <UserDetail key={user.id} user={user} onChange={users.reload} />}
       </div>

@@ -12,15 +12,14 @@ const scopes: Record<Scope, string> = { own_department: "Eigen afdeling", depart
 const scopeShort: Record<Scope, string> = { own_department: "Eigen", department_tree: "Onder", organization: "Alles" };
 const categoryLabel = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).replace(/[_.]/g, " ");
 
-export function Roles() {
+export function Roles({ adding = false, onDone }: { adding?: boolean; onDone?: () => void }) {
   const roles = useApi<Role[]>("/v1/admin/roles");
   const perms = useApi<Perm[]>("/v1/admin/permissions");
   const [name, setName] = useState("");
-  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const fail = (e: unknown) => setError(e as Error);
   const create = async () => {
-    try { await api("/v1/admin/roles", { method: "POST", body: { name } }); setName(""); setAdding(false); roles.reload(); } catch (e) { fail(e); }
+    try { await api("/v1/admin/roles", { method: "POST", body: { name } }); setName(""); onDone?.(); roles.reload(); } catch (e) { fail(e); }
   };
   const save = async (role: Role, grants: Grant[]) => {
     try {
@@ -37,8 +36,7 @@ export function Roles() {
   };
   const groups = [...new Set((perms.data ?? []).map((p) => p.category))];
   return (
-    <Card title={`Rollen${roles.data ? ` (${roles.data.length})` : ""}`} actions={
-      <button className="btn btn-sm" aria-label="Nieuwe rol" onClick={() => setAdding(!adding)}>{adding ? "Annuleren" : "+ Rol"}</button>}>
+    <Card title={`Rollen${roles.data ? ` (${roles.data.length})` : ""}`}>
       <ErrorNote error={roles.error ?? perms.error ?? error} />
       {adding && <div className="row"><input className="input" placeholder="Naam, bijv. Teamlead Sales" value={name} onChange={(e) => setName(e.target.value)} aria-label="Naam" />
         <button className="btn btn-primary" disabled={!name.trim()} onClick={create}>Rol maken</button></div>}
@@ -54,7 +52,8 @@ export function Roles() {
               {roles.data?.map((r) => {
                 const grant = r.permissions.find((x) => x.code === p.code);
                 return (<td key={r.id} className="matrix-cell">
-                  <input type="checkbox" aria-label={`${p.description} voor ${r.name}`} checked={!!grant} onChange={(e) => toggle(r, p.code, e.target.checked)} />
+                  <button type="button" role="checkbox" aria-checked={!!grant} className={`matrix-tick${grant ? " on" : ""}`}
+                    aria-label={`${p.description} voor ${r.name}`} onClick={() => toggle(r, p.code, !grant)}>{grant ? "✓" : "–"}</button>
                   {grant && <select className="matrix-scope" value={grant.scope} aria-label={`bereik ${p.description} voor ${r.name}`} title={scopes[grant.scope]}
                     onChange={(e) => toggle(r, p.code, true, e.target.value as Scope)}>
                     {Object.entries(scopeShort).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}

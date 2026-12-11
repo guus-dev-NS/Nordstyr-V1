@@ -1,5 +1,5 @@
 // Overzicht Capture: wat komt er binnen en waar is nog niets vastgelegd? Eigen bijdragen en wat je mag lezen, nooit per persoon.
-import { Card, ErrorNote, Kpi, toneCount } from "../components/ui";
+import { Card, ErrorNote, Kpi, PageHead, toneCount } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Ov = {
@@ -18,11 +18,8 @@ export function CaptureOverview() {
   const attention = d ? d.empty.length + d.stale_drafts.length : 0;
   return (
     <div className="stack">
-      <div className="head">
-        <div><h1>Capture</h1>
-          <p className="muted">Wat is er binnengekomen en waar is nog niets vastgelegd? Alleen je eigen bijdragen en wat je mag lezen.</p></div>
-        <span className="row"><a className="btn btn-primary" href="#/import">Document importeren</a><a className="btn btn-secondary" href="#/library">Zelf schrijven</a></span>
-      </div>
+      <PageHead title="Capture" text="Wat is er binnengekomen en waar is nog niets vastgelegd? Alleen je eigen bijdragen en wat je mag lezen."
+        actions={<><a className="btn btn-primary" href="#/import">Document importeren</a><a className="btn btn-secondary" href="#/library">Zelf schrijven</a></>} />
       <ErrorNote error={o.error} />
       {d && <>
         <div className="kpis">

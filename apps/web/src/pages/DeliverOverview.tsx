@@ -1,6 +1,6 @@
 // Overzicht Deliver: wat gaat er naar AI en waar faalt het? Geteld per AI-toepassing, nooit per persoon.
 // Alles komt uit één lees-endpoint dat al op rechten gefilterd is (gewone gebruikers zien alleen eigen leveringen).
-import { Card, ErrorNote, Kpi, toneCount } from "../components/ui";
+import { Card, ErrorNote, Kpi, PageHead, toneCount } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Ov = {
@@ -11,15 +11,15 @@ type Ov = {
   open_proposals: { id: string; title: string; version: number; deliveries: number }[];
 };
 
-function Bars({ rows }: { rows: { key: string; label: string; n: number; href?: string }[] }) {
+function Bars({ rows, total }: { rows: { key: string; label: string; n: number; href?: string }[]; total?: number }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
     <div className="bars">
       {rows.map((r) => (
         <div className="bar" key={r.key}>
           {r.href ? <a href={r.href}>{r.label}</a> : <span>{r.label}</span>}
-          <span className="bar-track tone-neutral" aria-hidden="true"><span className="bar-fill" style={{ width: `${(r.n / max) * 100}%` }} /></span>
-          <span className="bar-n">{r.n}</span>
+          <span className="bar-track tone-accent" aria-hidden="true"><span className="bar-fill" style={{ width: `${(r.n / max) * 100}%` }} /></span>
+          <span className="bar-n">{r.n}{total ? ` · ${Math.round((r.n / total) * 100)}%` : ""}</span>
         </div>))}
     </div>);
 }
@@ -30,11 +30,8 @@ export function DeliverOverview() {
   const attention = d ? d.no_context.items.length + d.open_proposals.length : 0;
   return (
     <div className="stack">
-      <div className="head">
-        <div><h1>Deliver</h1>
-          <p className="muted">Wat gaat er naar AI en waar faalt het? Laatste {d?.days ?? 7} dagen{d?.scope === "own" ? ", alleen jouw leveringen" : ""}, geteld per AI-toepassing.</p></div>
-        <span className="row"><a className="btn btn-secondary" href="#/deliveries">Leveringslog</a><a className="btn btn-primary" href="#/connect">AI koppelen</a></span>
-      </div>
+      <PageHead title="Deliver" text={`Wat gaat er naar AI en waar faalt het? Laatste ${d?.days ?? 7} dagen${d?.scope === "own" ? ", alleen jouw leveringen" : ""}, geteld per AI-toepassing.`}
+        actions={<><a className="btn btn-secondary" href="#/deliveries">Leveringslog</a><a className="btn btn-primary" href="#/connect">AI koppelen</a></>} />
       <ErrorNote error={o.error} />
       {d && <>
         <div className="kpis">
@@ -49,11 +46,11 @@ export function DeliverOverview() {
             <Card title="Per AI-toepassing">
               {d.clients.length === 0
                 ? <p className="muted">Nog niets geleverd. <a href="#/connect">Koppel een AI</a>.</p>
-                : <Bars rows={d.clients.map((c) => ({ key: c.client, label: c.client, n: c.n }))} />}
+                : <Bars total={d.total} rows={d.clients.map((c) => ({ key: c.client, label: c.client, n: c.n }))} />}
             </Card>
             <Card title="Meest geleverde pagina's">
               {d.top_pages.length === 0 ? <p className="muted">Nog geen pagina's geleverd.</p>
-                : <Bars rows={d.top_pages.map((p) => ({ key: p.id, label: p.title, n: p.deliveries, href: `#/library/${p.id}` }))} />}
+                : <Bars total={d.total} rows={d.top_pages.map((p) => ({ key: p.id, label: p.title, n: p.deliveries, href: `#/library/${p.id}` }))} />}
             </Card>
           </div>
           <Card title="Heeft aandacht nodig">
@@ -62,7 +59,7 @@ export function DeliverOverview() {
                 {d.no_context.items.map((q) => (
                   <div className="ci tone-bad" data-flag="Geen antwoord" key={q.query + q.client}>
                     <span>“{q.query}” gaf niets<span className="muted"> · {q.client} · {q.n}×</span></span>
-                    <a className="btn btn-sm btn-primary" href="#/import">Beschrijf</a>
+                    <a className="btn btn-sm btn-primary" href="#/import">Leg vast</a>
                   </div>))}
                 {d.open_proposals.map((p) => (
                   <div className="ci tone-warn" data-flag="Voorstel" key={p.id}>

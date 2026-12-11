@@ -2,7 +2,7 @@
 // Indienen maakt een importvoorstel (zoals document-import): de eigenaar van de afdeling keurt de hele boom goed.
 import { lazy, Suspense, useState } from "react";
 import { api, type FlowItem, type Item } from "../api";
-import { Card, ErrorNote, Field } from "../components/ui";
+import { Card, ErrorNote, Field, PageHead } from "../components/ui";
 import { go } from "../router";
 import { useApi } from "../useApi";
 import { childOf, levelName, topLevel, useMethodology } from "../methodology";
@@ -30,8 +30,14 @@ export function DrawProcess() {
 
   return (
     <div className="stack">
-      <h1>Proces tekenen</h1>
-      <p className="muted"><a href="#/import">‹ Kennis vastleggen</a></p>
+      <div className="crumbs"><a href="#/import">Kennis vastleggen</a><span className="cur">Proces tekenen</span></div>
+      <PageHead title="Proces tekenen" text={started ? title : "Teken een nieuw proces en dien het in als voorstel."}
+        actions={<button type="button" className="btn btn-quiet btn-sm" onClick={() => started && dirty && !window.confirm("Je tekening gaat verloren. Annuleren?") ? undefined : go("import")}>Annuleren</button>} />
+      <ol className="steps" aria-label="Stappen">
+        <li className={started ? "done" : "cur"} aria-current={started ? undefined : "step"}>1 Waar</li>
+        <li className={started ? "cur" : undefined} aria-current={started ? "step" : undefined}>2 Tekenen</li>
+        <li>3 Indienen</li>
+      </ol>
       <ErrorNote error={kasten.error} />
       {!started
         ? <Card title="Waar komt het proces?">

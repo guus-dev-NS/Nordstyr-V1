@@ -56,10 +56,14 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
   padding: var(--ns-space-4); background: var(--ns-surface-solid); z-index: 3; }
 .bell-pop p { padding: var(--ns-space-8); margin: 0; }
 .bell-pop ul { list-style: none; margin: 0; padding: 0; }
-.bell-pop li > a, .bell-pop li > div { display: flex; flex-direction: column; gap: 2px; padding: var(--ns-space-8) var(--ns-space-12);
-  border-radius: var(--ns-r-tag); color: var(--ns-ink); text-decoration: none; }
-.bell-pop li > a:hover { background: var(--ns-mist); }
-.bell-pop li.unread > a, .bell-pop li.unread > div { border-left: 2px solid var(--ns-fjord-600); }
+.bell-head { display: flex; justify-content: flex-end; padding: var(--ns-space-4) var(--ns-space-8) 0; }
+.bell-group { margin: var(--ns-space-8) 0 var(--ns-space-4); padding: 0 var(--ns-space-12); font-size: 12px; font-weight: 600; color: var(--ns-slate-3); }
+.bell-pop li { display: flex; align-items: center; gap: var(--ns-space-8); padding: var(--ns-space-8) var(--ns-space-12); border-radius: var(--ns-r-tag); }
+.bell-pop li:hover { background: var(--ns-mist); }
+.bell-pop li.unread { font-weight: 600; }
+.bell-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.bell-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--tone, var(--ns-slate-3)); }
+.bell-pop li:not(.unread) .bell-dot { opacity: .35; }
 .menu { position: relative; }
 .menu > summary { display: inline-flex; align-items: center; cursor: pointer; }
 .menu > summary { list-style: none; }
@@ -417,3 +421,72 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .att-title { font-size: 13px; font-weight: 600; margin: 0 0 var(--ns-space-4); }
 .ok-line { margin: 0; }
 .matrix-scope { display: block; margin: 2px auto 0; font-size: 12px; border: 0; background: transparent; color: var(--ns-muted); cursor: pointer; }
+
+/* Kennisbank-tabel: zoekbalk + filters, kolommen */
+.toolbar { display: flex; flex-wrap: wrap; gap: var(--ns-space-8); align-items: center; }
+.toolbar .grow { flex: 1 1 220px; min-width: 0; }
+.tbl-wrap { padding: 0; overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 500; color: var(--ns-muted); padding: var(--ns-space-12); border-bottom: var(--ns-hair); white-space: nowrap; }
+.tbl td { padding: var(--ns-space-12); border-bottom: var(--ns-hair); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td:first-child a { font-weight: 600; }
+.tbl tbody tr:hover { background: var(--ns-row-hover); }
+/* Gedeelde paginakop, tabel en zoekbalk (components/ui.tsx) */
+.page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ns-space-16); flex-wrap: wrap; }
+.page-head-main { display: flex; flex-direction: column; gap: var(--ns-space-4); min-width: 0; }
+.page-head-main h1 { display: flex; align-items: center; gap: var(--ns-space-8); flex-wrap: wrap; }
+.page-head-main p { margin: 0; }
+.page-head-actions { display: flex; gap: var(--ns-space-8); align-items: center; flex-wrap: wrap; }
+.dt-bar { display: flex; align-items: center; gap: var(--ns-space-12); flex-wrap: wrap; }
+.dt-search { min-width: 220px; }
+.dt-count { margin-left: auto; font-size: 12px; }
+.chip[aria-pressed="true"] { border-color: var(--ns-fjord-600); color: var(--ns-fjord-800); }
+.data-table th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ns-muted); padding: var(--ns-space-8); border-bottom: var(--ns-hair); }
+.data-table td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: middle; }
+.dt-act { width: 1%; text-align: right; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Kennis vastleggen: methodekaarten, stappen, keuzeblokken */
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ns-space-16); }
+.method { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ns-space-8); padding: var(--ns-space-24); text-align: left; font: inherit; color: inherit; text-decoration: none; cursor: pointer;
+  background: var(--ns-surface); border: var(--ns-hair); border-radius: var(--ns-r-card); box-shadow: var(--ns-card-shadow); }
+.method:hover { border-color: var(--ns-fjord-600); }
+.method:focus-visible { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
+.method-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--ns-r-card); background: var(--ns-mist); font-size: 20px; }
+.stepbar { display: flex; flex-wrap: wrap; gap: var(--ns-space-16); margin-bottom: var(--ns-space-16); font-size: 13px; color: var(--ns-muted); }
+.stepdot[data-state="now"] { color: var(--ns-ink); font-weight: 600; }
+.stepdot[data-state="done"] { color: var(--ns-ok); }
+.seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ns-space-8); }
+.seg-opt { display: flex; flex-direction: column; gap: 2px; padding: var(--ns-space-12) var(--ns-space-16); border: var(--ns-hair); border-radius: var(--ns-r-card); cursor: pointer; }
+.seg-opt[data-on] { border-color: var(--ns-fjord-600); background: var(--ns-mist); }
+.seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-opt:focus-within { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
+
+/* Rechtenmatrix: groene vinkjes, grijze streepjes (Instellingen) */
+.matrix-tick { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 8px; border-radius: var(--ns-radius-sm, 6px); color: var(--ns-muted); opacity: .6; }
+.matrix-tick.on { color: var(--ns-ok); opacity: 1; font-weight: 700; }
+.matrix-tick:hover { background: var(--ns-mist); }
+.dt-name { font-weight: 600; text-decoration: none; }
+
+/* AI koppelen: URL-balk en tegels per toepassing */
+.url-bar { display: flex; align-items: center; gap: var(--ns-space-12); flex-wrap: wrap; padding: var(--ns-space-8) var(--ns-space-12); background: var(--ns-mist); border-radius: var(--ns-r-ctl); }
+.url-bar code { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--ns-space-16); align-items: start; }
+.app-tile { display: flex; flex-direction: column; gap: var(--ns-space-12); }
+.app-tile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ns-space-8); }
+.app-tile-head h2 { margin: 0; font-size: 16px; }
+.app-tile-head p { margin: 2px 0 0; }
+.app-steps summary { cursor: pointer; font-weight: 600; margin-bottom: var(--ns-space-8); }
+.tone-accent { --tone: var(--ns-accent); }
+
+/* Richtlijnengroepen als kaarten */
+.cabinet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--ns-space-16); }
+.cabinet-card { display: flex; flex-direction: column; gap: var(--ns-space-8); text-decoration: none; color: inherit; }
+.cabinet-top, .cabinet-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--ns-space-8); }
+.cabinet-meta { margin-top: auto; padding-top: var(--ns-space-8); }
+/* Stappenbalk (Proces tekenen) */
+.steps { display: flex; gap: var(--ns-space-8); list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ns-slate-3); }
+.steps li { padding: 2px var(--ns-space-8); border-radius: var(--ns-r-tag); }
+.steps li.cur { background: var(--ns-mist); color: var(--ns-ink); font-weight: 600; }
+.steps li.done { color: var(--ns-ok); }

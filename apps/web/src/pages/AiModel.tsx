@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { isPlatformAdmin } from "../auth";
-import { Card, ErrorNote, Field } from "../components/ui";
+import { Card, ErrorNote, Field, Kpi, PageHead, Progress, toneOf } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Provider = { id: string; label: string; default_model: string; models: { id: string; label: string }[]; missing: string[]; available: boolean };
@@ -11,7 +11,7 @@ type State = { current: { provider: string; model: string } | null; active: stri
 type Limits = { tenant_used: number; tenant_limit: number; user_used: number; user_limit: number; user_limit_max: number; user_limit_set: number | null };
 
 export function AiModel() {
-  return <div className="stack"><ModelCard /><LimitsCard /></div>;
+  return <div className="stack"><PageHead title="AI-model" text="Kies het taalmodel voor documentimport en bepaal het dagelijks gebruik." /><LimitsCard /><ModelCard /></div>;
 }
 
 /** Limiet per gebruiker: binnen het maximum dat team Nordstyr voor deze organisatie toestaat. */
@@ -32,7 +32,13 @@ function LimitsCard() {
       <p className="muted">Elke aanroep van het taalmodel telt mee, per kalenderdag. Als het limiet bereikt is, krijgt de gebruiker een melding en wordt er geen aanroep gedaan.</p>
       <ErrorNote error={s.error ?? error} />
       {d && <form className="stack" onSubmit={save}>
-        <p>Vandaag organisatie: <strong>{d.tenant_used} van {d.tenant_limit}</strong> aanroepen. Jij: <strong>{d.user_used} van {d.user_limit}</strong>.</p>
+        <div className="kpis">
+          {[["Organisatie vandaag", d.tenant_used, d.tenant_limit], ["Jij vandaag", d.user_used, d.user_limit]].map(([l, u, m]) => {
+            const left = m ? Math.round(((Number(m) - Number(u)) / Number(m)) * 100) : 0;
+            return <Kpi key={String(l)} label={String(l)} value={<>{u} <small>van {m}</small></>} tone={toneOf(left)} sub="aanroepen vandaag">
+              <Progress label={`${l}: nog beschikbaar`} done={Math.max(0, Number(m) - Number(u))} total={Number(m)} /></Kpi>;
+          })}
+        </div>
         <Field label={`Limiet per gebruiker per dag (maximaal ${d.user_limit_max})`}>
           <input className="input" type="number" min={0} max={d.user_limit_max} value={value} onChange={(e) => setValue(e.target.value)} required />
         </Field>

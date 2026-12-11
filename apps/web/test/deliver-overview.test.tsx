@@ -18,5 +18,5 @@ it("toont tegels, balken en aandachtspunten met actieknoppen", async () => {
   expect(screen.getByText("12")).toBeTruthy();
   expect(screen.getByText(/gaf niets/)).toBeTruthy();
   expect(screen.getByText("Beoordeel").getAttribute("href")).toBe("#/proposals/p1/3");
-  expect(screen.getByText("Beschrijf").getAttribute("href")).toBe("#/import");
+  expect(screen.getByText("Leg vast").getAttribute("href")).toBe("#/import");
 });
