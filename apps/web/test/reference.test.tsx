@@ -1,5 +1,5 @@
 // Instellingen > Richtlijnen & bronnen: beheerder ziet "toevoegen", lezer niet; onderwerp toont goedgekeurde inhoud en bronnen.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/auth", () => ({ accessToken: async () => "tk" }));
@@ -35,8 +35,9 @@ describe("Richtlijnen & bronnen", () => {
       sources: [{ id: "s1", system: "AFAS", label: "Verlofregeling", ref: "https://x.test" }] } });
     render(<Reference cabinet="item" item="i1" />);
     expect(await screen.findByText("25 dagen per jaar")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verlofregeling" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Wijziging voorstellen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Bronnen/ }));
+    expect(screen.getByRole("link", { name: "Verlofregeling" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Verwijderen" })).toBeNull();
   });
 });
