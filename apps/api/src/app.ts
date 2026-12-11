@@ -6,7 +6,7 @@ import { rateBody, rateLimit } from "./rate.js";
 import { pgStatus } from "./errors.js";
 import { admin } from "./admin.js";
 import { audit } from "./audit.js";
-import { deliveries } from "./deliveries.js";
+import { deliveries, overview } from "./deliveries.js";
 import { settings } from "./settings.js";
 import { library } from "./modules/gov_library.routes.js";
 import { reference } from "./modules/ref_data.routes.js";
@@ -97,6 +97,7 @@ app.post("/v1/context-test", async (c) => {
 app.route("/v1/admin", admin);
 app.route("/v1/audit", audit);
 app.route("/v1/deliveries", deliveries);
+app.route("/v1/overview", overview);
 app.route("/v1/settings", settings);
 app.route("/v1/library", library);
 app.route("/v1/reference", reference);

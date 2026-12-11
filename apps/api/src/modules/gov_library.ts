@@ -116,6 +116,14 @@ export const govLibrary: GovernanceModule = {
     return new Map(rows.map((r) => [r.id as string, r.title as string]));
   },
 
+  async openProposals(tx, ids) {
+    if (!ids.length) return new Map();
+    const rows = await tx`select distinct on (v.node_id) v.node_id as id, n.title, v.version
+      from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id
+      where v.status = 'proposed' and v.node_id = any(${ids}::uuid[]) order by v.node_id, v.version desc`;
+    return new Map(rows.map((r) => [r.id as string, { title: r.title as string, version: r.version as number }]));
+  },
+
   // effective_access is leesbaar voor access.manage, knopen alleen met eigen leesrecht (beheerder is geen
   // lezer). Titels die de beheerder zelf niet mag zien blijven leeg (null): alleen id en recht.
   accessOf: (tx, userId) => tx`

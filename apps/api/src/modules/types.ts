@@ -27,6 +27,8 @@ export interface GovernanceModule {
   processText?(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** Titels van items die de gebruiker mag zien; onzichtbare ids ontbreken in het resultaat. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
+  /** Van de gegeven pagina's: welke hebben een open voorstel (status proposed) dat de gebruiker mag zien. */
+  openProposals?(tx: Tx, ids: string[]): Promise<Map<string, { title: string; version: number }>>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;

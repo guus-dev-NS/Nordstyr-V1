@@ -73,6 +73,7 @@ Recht = (rolrecht node.* met scope die de afdeling van de knoop dekt ∩ niveau 
 
 ## Contextlevering en leveringslog (10 dec 2026)
 - `app.deliveries`: append-only log per MCP-levering: user, client_id (OAuth-client uit token), client_name (trigger leest `auth.oauth_clients`), tool, query, items `[{id, version}]` (geen inhoud, geen FK naar module). Lezen = eigen rijen of `audit.read`; insert alleen als jezelf; geen update/delete. API `/v1/deliveries` (+ `/facets`): titels via `GovernanceModule.titles`, dus alleen voor wie de pagina mag lezen.
+- API `GET /v1/overview/deliver` (laatste 7 dagen, via withContext, geen opslag): leveringen per AI-toepassing, vragen zonder context, meest geleverde pagina's, geleverde pagina's met open voorstel (`GovernanceModule.openProposals`). Webapp `#/deliver` (pijlerkop Deliver).
 - MCP `get_context(question, max_pages)`: guardrails eerst, dan `GovernanceModule.relevant` (termen uit de vraag, titel telt 3, inhoud 1; Fase 2: hybride zoeken + reranker), budget 40k tekens. get_context, get_page en get_guardrails loggen in dezelfde transactie.
 
 ## Verwijderen met doorschuiven (10 dec 2026)

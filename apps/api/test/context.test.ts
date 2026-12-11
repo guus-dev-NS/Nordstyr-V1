@@ -189,6 +189,37 @@ describe("Leveringslog", () => {
   });
 });
 
+describe("Overzicht Deliver", () => {
+  const ov = async (t: string, u: string) => (await app.request("/v1/overview/deliver", { headers: { authorization: `Bearer ${await token({ tenant_id: t, app_user_id: u })}` } })).json();
+  it("telt per AI-toepassing, vragen zonder context en open voorstellen; alleen eigen rijen zonder audit.read", async () => {
+    await sql`delete from app.deliveries where tenant_id = ${ids.t} and user_id = ${ids.owner}`;   // rest van eerdere tests
+    await sql`insert into app.deliveries (tenant_id, user_id, tool, query, items) values
+      (${ids.t}, ${ids.owner}, 'get_context', 'ovtest creditnota', '[]'),
+      (${ids.t}, ${ids.owner}, 'get_context', 'ovtest creditnota', '[]'),
+      (${ids.t}, ${ids.owner}, 'get_page', null, ${sql.json([{ id: ids.open, version: 1 }])})`;
+    await sql`insert into gov_library.node_versions (tenant_id, node_id, version, status, content, created_by)
+      values (${ids.t}, ${ids.open}, 2, 'proposed', ${sql.json({ stappen: ["Nieuw"] })}, ${ids.owner})`;
+    try {
+      const r = await ov(ids.t, ids.owner);
+      expect(r.scope).toBe("own");
+      expect(r.total).toBe(3);
+      expect(r.no_context.total).toBe(2);
+      expect(r.no_context.items[0]).toMatchObject({ query: "ovtest creditnota", n: 2 });
+      expect(r.top_pages).toEqual([{ id: ids.open, title: "Handboek", deliveries: 1 }]);
+      expect(r.open_proposals).toEqual([{ id: ids.open, title: "Handboek", version: 2, deliveries: 1 }]);
+      const rd = await ov(ids.t, ids.reader);                              // eigen leveringen only
+      expect(rd.scope).toBe("own");
+      expect(rd.no_context.items.some((i: { query: string }) => i.query === "ovtest creditnota")).toBe(false);
+      expect(rd.open_proposals).toEqual([]);
+      expect((await ov(ids.t, ids.admin)).total).toBeGreaterThanOrEqual(3); // audit.read: organisatie
+      expect((await ov(ids.t2, ids.other)).no_context.items.some((i: { query: string }) => i.query === "ovtest creditnota")).toBe(false);   // andere tenant ziet niets
+    } finally {
+      await sql`delete from app.deliveries where tenant_id = ${ids.t} and (query = 'ovtest creditnota' or (tool = 'get_page' and query is null and user_id = ${ids.owner}))`;
+      await sql`delete from gov_library.node_versions where tenant_id = ${ids.t} and node_id = ${ids.open} and version = 2`;
+    }
+  });
+});
+
 // Na het leveringslog: deze tests schrijven zelf leveringen, die de aannames hierboven niet mogen verstoren.
 describe("Test de context (webapp)", () => {
   const ask = async (t: string, u: string, body: unknown) => app.request("/v1/context-test", { method: "POST",
