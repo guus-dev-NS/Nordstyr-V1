@@ -49,6 +49,13 @@ describe("API", () => {
     expect((await res.json()).map((n: { title: string }) => n.title)).toEqual(["Handboek"]);
   });
 
+  it("lijst geeft status, eigenaar en bijgewerkt voor de tabelweergave", async () => {
+    const [n] = await (await get("/v1/nodes", await token({ tenant_id: ids.t, app_user_id: ids.reader }))).json();
+    expect(["draft", "proposed", "published", "review_due"]).toContain(n.status);
+    expect(typeof n.updated_at).toBe("string");
+    expect(n).toHaveProperty("owner");
+  });
+
   it("governance-module uit = geen inhoud, ook niet via id", async () => {
     const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
     await setModule(ids.t, "gov_library", false);

@@ -1,5 +1,19 @@
 // Governance-module 'gov_library': kasten, boeken, pagina's (schema gov_library).
+import type { Tx } from "../db.js";
 import type { GovernanceModule, Page } from "./types.js";
+
+
+// Extra kolommen voor lijsten; leest alleen wat de gebruiker via RLS mag zien.
+const listExtra = (tx: Tx) => tx`
+  (case when exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'published'
+                       and n.review_interval is not null and v.reviewed_at + n.review_interval < now()) then 'review_due'
+        when exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'published') then 'published'
+        when exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'proposed') then 'proposed'
+        else 'draft' end) as status,
+  (select v.version from gov_library.node_versions v where v.node_id = n.id and v.status = 'published') as version,
+  (select u.display_name from app.users u where u.id = n.owner_user_id) as owner,
+  (select d.name from app.departments d where d.id = n.department_id) as department,
+  greatest(n.created_at, (select max(v.created_at) from gov_library.node_versions v where v.node_id = n.id)) as updated_at`;
 
 export const govLibrary: GovernanceModule = {
   code: "gov_library",
@@ -26,10 +40,11 @@ export const govLibrary: GovernanceModule = {
   },
 
   // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant). Volgorde = sort_key, niet de titel.
+  // Lijstweergave Kennisbank: status (goedgekeurd / review verlopen / voorstel / concept), eigenaar, afdeling en laatst bijgewerkt.
   list: (tx, parent) => (parent
-    ? tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    ? tx`select n.id, n.title, l.name as level, l.position, ${listExtra(tx)} from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
            where n.parent_id = ${parent} order by n.sort_key`
-    : tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
+    : tx`select n.id, n.title, l.name as level, l.position, ${listExtra(tx)} from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
            where n.parent_id is null or not exists (select 1 from gov_library.nodes p where p.id = n.parent_id)
            order by l.position, n.sort_key`) as never,
 
