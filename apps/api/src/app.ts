@@ -145,6 +145,8 @@ app.get("/v1/nodes", async (c) => {
 });
 // "Test de context" op de startpagina: dezelfde samenstelling als get_context, met de rechten van de gebruiker.
 // Wordt gelogd in het leveringslog (kanaal api, dus als "NordStyr-app").
+app.get("/v1/context-test/suggestions", async (c) =>
+  c.json({ items: await run(c, async (tx) => (await governanceFor(tx))?.suggestions?.(tx, 3) ?? []) }));
 app.post("/v1/context-test", async (c) => {
   const q = ((await c.req.json().catch(() => null)) as { question?: unknown } | null)?.question;
   if (typeof q !== "string" || q.trim().length < 2 || q.length > 2000) return c.json({ error: "invalid" }, 400);

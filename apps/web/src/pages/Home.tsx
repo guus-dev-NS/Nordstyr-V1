@@ -14,7 +14,6 @@ type DelOv = { total?: number; days?: number; no_context?: { total: number } };
 type Ctx = { question: string; guardrails: Part[]; pages: Part[]; note?: string };
 type Part = { id: string; title: string; path?: string[]; owner: string | null; version: number | null };
 
-const CHIPS = ["Hoe handelen we een klacht af?", "Wat regelen we voor een nieuwe collega start?", "Welke regels gelden voor onze merkuitingen?"];
 const when = (d: string) => new Date(d).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = (d: string) => new Date(d).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond"; };
@@ -49,6 +48,7 @@ function ContextTest() {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Ctx | null>(null);
   const [busy, setBusy] = useState(false);
+  const sug = useApi<{ items: string[] }>("/v1/context-test/suggestions");
   const [error, setError] = useState<Error | null>(null);
   async function ask(question: string) {
     if (question.trim().length < 2) return;
@@ -70,7 +70,7 @@ function ContextTest() {
           placeholder="Beschrijf een taak, bijvoorbeeld: een klant meldt een beschadigd product" />
         <button className="btn btn-primary btn-sm" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
       </form>
-      <div className="row chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
+      <div className="row chips">{(sug.data?.items ?? []).map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
       <ErrorNote error={error} />
       {res && (
         <Card title="Je AI zou dit krijgen">
