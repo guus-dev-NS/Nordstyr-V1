@@ -48,6 +48,6 @@ export type MyRight = { read: boolean; contribute: boolean; own: boolean };
 
 /** Procesvolgorde (GET /v1/library/nodes/:id/flow): taken van een Proces of stappen van een Taak, in volgorde. */
 export type FlowBranch = { id: string; label: string; kind: "next" | "node" | "end"; target_id: string | null; end_label: string | null };
-export type FlowItem = { id: string; title: string; flow_kind: "task" | "decision"; flow_lane: "main" | "side"; flow_parallel: boolean;
+export type FlowItem = { id: string; title: string; flow_kind: "task" | "decision"; flow_lane: "main" | "side"; flow_parallel: boolean; x?: number | null; y?: number | null;
   readiness: "ready" | "waiting" | "gap" | null; depends_on: { id: string; node_id: string; title: string }[]; branches: FlowBranch[] };
 export type Flow = { id: string; title: string; position: number; can_edit: boolean; items: FlowItem[] };

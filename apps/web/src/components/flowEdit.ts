@@ -9,6 +9,7 @@ export type Op =
   | { t: "add"; id: string; kind: "task" | "decision"; title: string; after: string | null }
   | { t: "remove"; id: string }
   | { t: "rename"; id: string; title: string }
+  | { t: "pos"; id: string; x: number | null; y: number | null }
   | { t: "branch"; decision: string; bid: string; label: string; kind: "node" | "end"; target_id?: string; end_label?: string }
   | { t: "unbranch"; decision: string; bid: string }
   | { t: "dep"; node: string; did: string; after_id: string; title: string }
@@ -30,6 +31,7 @@ export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
     case "add": return place(items, { id: o.id, title: o.title, flow_kind: o.kind, flow_lane: "main", flow_parallel: false, readiness: "gap", depends_on: [],
       branches: o.kind === "decision" ? [{ id: `${o.id}:ja`, label: "Ja", kind: "next", target_id: null, end_label: null },
         { id: `${o.id}:nee`, label: "Nee", kind: "end", target_id: null, end_label: "Einde" }] : [] }, o.after);
+    case "pos": return items.map((i) => i.id === o.id ? { ...i, x: o.x, y: o.y } : i);
     case "rename": return items.map((i) => i.id === o.id ? { ...i, title: o.title } : i);
     case "remove": return items.filter((i) => i.id !== o.id).map((i) => ({ ...i, branches: i.branches.filter((b) => b.target_id !== o.id), depends_on: i.depends_on.filter((d) => d.node_id !== o.id) }));
     case "branch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: [...i.branches, { id: o.bid, label: o.label, kind: o.kind, target_id: o.target_id ?? null, end_label: o.end_label ?? null }] });
@@ -58,6 +60,11 @@ export function addOp(base: FlowItem[], ops: Op[], o: Op): Op[] {
     const rest = ops.filter((x) => !(x.t === "rename" && x.id === o.id));
     return base.find((i) => i.id === o.id)?.title === o.title ? rest : [...rest, o];
   }
+  if (o.t === "pos") {
+    const rest = ops.filter((x) => !(x.t === "pos" && x.id === o.id));
+    const was = base.find((i) => i.id === o.id);
+    return was && (was.x ?? null) === o.x && (was.y ?? null) === o.y ? rest : [...rest, o];
+  }
   if (o.t === "move") return [...ops.filter((x) => !(x.t === "move" && x.id === o.id)), o];
   return [...ops, o];
 }
@@ -79,6 +86,7 @@ export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
       break;
     }
     case "rename": await call(`${lib}/${r(o.id)}`, "PATCH", { title: o.title }); break;
+    case "pos": await call(`${lib}/${r(o.id)}/flow`, "PATCH", { x: o.x, y: o.y }); break;
     case "remove": await call(`${lib}/${o.id}`, "DELETE"); break;
     case "branch": await call(`${lib}/${r(o.decision)}/branches`, "POST", { label: o.label, kind: o.kind, ...(o.target_id ? { target_id: r(o.target_id) } : {}), ...(o.end_label ? { end_label: o.end_label } : {}) }); break;
     case "unbranch": await call(`${lib}/${o.decision}/branches/${o.bid}`, "DELETE"); break;
@@ -103,6 +111,8 @@ export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: 
       lines.push(`"${i.title}" gaat niet meer "pas na" "${it?.title}"`);
   }
   for (const o of ops) if (o.t === "rename") lines.push(`Hernoemd: "${title(o.id)}" wordt "${o.title}"`);
+  const placed = ops.filter((o) => o.t === "pos" && !ops.some((x) => x.t === "remove" && x.id === o.id)).length;
+  if (placed) lines.push(`Plek in het schema gewijzigd: ${placed} ${placed === 1 ? "onderdeel" : "onderdelen"} (de volgorde blijft bepalend voor AI)`);
   const moves = ops.filter((o) => o.t === "move");
   if (moves.length) lines.push(`Volgorde gewijzigd: ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
   for (const o of ops) {

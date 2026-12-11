@@ -84,3 +84,21 @@ describe("Bewerk schema-knop", () => {
     expect(await screen.findByRole("button", { name: "Bewerk schema" })).toBeTruthy();
   });
 });
+
+describe("hernoemen en plek", () => {
+  it("rename en pos komen in het concept en vervallen als ze niets veranderen", () => {
+    let ops: Op[] = addOp(items, [], { t: "rename", id: "a", title: "Nieuw" });
+    ops = addOp(items, ops, { t: "pos", id: "a", x: 10, y: 20 });
+    expect(draftItems(items, ops)[0]).toMatchObject({ title: "Nieuw", x: 10, y: 20 });
+    expect(addOp(items, ops, { t: "rename", id: "a", title: "A" }).some((o) => o.t === "rename")).toBe(false);
+    expect(addOp(items, ops, { t: "pos", id: "a", x: null, y: null }).some((o) => o.t === "pos")).toBe(false);
+    expect(impact(items, ops).lines.join("|")).toMatch(/Hernoemd.*Plek/s);
+  });
+  it("hernoemen van een nieuw onderdeel past de toevoeging aan; verwijderen haalt pos weg", () => {
+    let ops: Op[] = [{ t: "add", id: "new:9", kind: "task", title: "X", after: null }];
+    ops = addOp(items, ops, { t: "rename", id: "new:9", title: "Y" });
+    expect(ops).toEqual([{ t: "add", id: "new:9", kind: "task", title: "Y", after: null }]);
+    ops = addOp(items, [{ t: "pos", id: "c", x: 1, y: 2 }], { t: "remove", id: "c" });
+    expect(ops).toEqual([{ t: "remove", id: "c" }]);
+  });
+});
