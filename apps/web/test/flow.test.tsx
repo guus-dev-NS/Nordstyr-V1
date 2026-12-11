@@ -64,6 +64,7 @@ describe("schema: wie voert uit", () => {
     const ai = who(item("a", "A", { people: { owner, performer: { kind: "agent", id: "g", name: "Inkoopbot", via: null } } }) as never);
     expect(ai).toMatchObject({ text: "AI: Inkoopbot", ai: true });
     expect(ai?.tip).toContain("Eigenaar: Eva (via Proces)");
+    expect(ai?.rows).toEqual([["Eigenaar", "Eva (via Proces)"], ["Uitvoerder", "Inkoopbot · AI-agent"]]);
     expect(who(item("b", "B", { people: { owner, performer: null } }) as never)).toMatchObject({ text: "eigenaar: Eva", ai: false });
     expect(who(item("c", "C") as never)).toBeUndefined();
   });
