@@ -35,7 +35,7 @@ describe("MCP", () => {
 
   it("biedt lezende tools plus voorstellen (nooit publiceren)", async () => {
     const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
-    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_context", "get_guardrails", "get_page", "list_library", "propose_change", "search_library"]);
+    expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_context", "get_guardrails", "get_page", "list_knowledge", "list_library", "propose_change", "search_knowledge", "search_library"]);
   });
 
   it("list_library toont zichtbare structuur, onzichtbaar niet", async () => {
@@ -59,6 +59,12 @@ describe("MCP", () => {
     expect((await call(c, "get_page", { id: ids.open })).data).toMatchObject({ title: "Handboek", path: ["Handboek"] });
     const hidden = await call(c, "get_page", { id: ids.geheim });
     expect(hidden).toMatchObject({ isError: true, data: { error: "not_found" } });
+  });
+
+  it("search_knowledge en list_knowledge zijn aliassen van de oude namen", async () => {
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    expect((await call(c, "list_knowledge", {})).data).toEqual((await call(c, "list_library", {})).data);
+    expect((await call(c, "search_knowledge", { query: "welkom" })).data).toEqual((await call(c, "search_library", { query: "welkom" })).data);
   });
 
   it("search_library vindt alleen zichtbare, gepubliceerde pagina's", async () => {

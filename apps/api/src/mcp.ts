@@ -26,7 +26,7 @@ function buildServer(id: Identity) {
   const run = <T>(fn: Parameters<typeof withContext<T>>[2]) => withContext(id.tenantId, id.userId, fn);
 
   server.registerTool("get_page", {
-    description: "Geeft één goedgekeurde pagina met versie, pad en eigenaar.",
+    description: "Geeft één goedgekeurd item met versie, pad en eigenaar.",
     inputSchema: { id: z.string() },
   }, async ({ id: pageId }) => {
     if (!UUID.test(pageId)) return notFound;
@@ -63,22 +63,23 @@ function buildServer(id: Identity) {
     return r;
   })));
 
-  server.registerTool("search_library", {
-    description: `Zoekt in goedgekeurde pagina's. Geeft maximaal ${MAX_RESULTS} titels met id, geen volledige inhoud.`,
-    inputSchema: { query: z.string().min(2).max(200) },
-  }, async ({ query }) => text(await run(async (tx) => (await governanceFor(tx))?.search(tx, query, MAX_RESULTS) ?? [])));
-
-  server.registerTool("list_library", {
-    description: "Toont de structuur van de kennisbank (afdelingen, processen, taken, stappen, pagina's): titels en id's, ook van pagina's zonder " +
-      "goedgekeurde inhoud. Zonder parent_id de bovenste laag. Gebruik dit om een pagina te vinden voor propose_change.",
-    inputSchema: { parent_id: z.string().optional() },
-  }, async ({ parent_id }) => {
+  // Neutrale namen (search_knowledge/list_knowledge); de oude namen blijven werken.
+  const searchDesc = `Zoekt in goedgekeurde inhoud. Geeft maximaal ${MAX_RESULTS} titels met id, geen volledige inhoud.`;
+  const searchShape = { query: z.string().min(2).max(200) };
+  const searchFn = async ({ query }: { query: string }) =>
+    text(await run(async (tx) => (await governanceFor(tx))?.search(tx, query, MAX_RESULTS) ?? []));
+  const listDesc = "Toont de structuur van de kennisbank (de lagen en items van de gekozen methodiek): titels en id's, ook van items zonder " +
+    "goedgekeurde inhoud. Zonder parent_id de bovenste laag. Gebruik dit om een item te vinden voor propose_change.";
+  const listShape = { parent_id: z.string().optional() };
+  const listFn = async ({ parent_id }: { parent_id?: string }) => {
     if (parent_id && !UUID.test(parent_id)) return text([]);
     return text(await run(async (tx) => (await governanceFor(tx))?.list(tx, parent_id) ?? []));
-  });
+  };
+  for (const name of ["search_knowledge", "search_library"]) server.registerTool(name, { description: searchDesc, inputSchema: searchShape }, searchFn);
+  for (const name of ["list_knowledge", "list_library"]) server.registerTool(name, { description: listDesc, inputSchema: listShape }, listFn);
 
   server.registerTool("propose_change", {
-    description: "Dient een voorstel in voor de inhoud van een pagina (Markdown, de volledige nieuwe tekst). De eigenaar " +
+    description: "Dient een voorstel in voor de inhoud van een item (Markdown, de volledige nieuwe tekst). De eigenaar " +
       "beoordeelt het in NordStyr; er wordt nooit iets gepubliceerd. Alleen voor gebruikers die mogen bijdragen.",
     inputSchema: { page_id: z.string(), content: z.string().min(1).max(100_000), summary: z.string().max(2000).optional() },
   }, async ({ page_id, content, summary }) => {
