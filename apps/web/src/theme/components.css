@@ -258,3 +258,18 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .pflow .sw-wait { background: var(--ns-revise-bg); border: 1.5px dashed var(--ns-revise); }
 .pflow .sw-gap { border: 1px dashed var(--ns-slate-3); }
 .pflow .sw-dep { height: 0; border-top: 1px dashed var(--ns-slate-3); border-radius: 0; }
+
+/* Overzichtspagina's per pijler: KPI-tegels, balken, aandachtblok */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ns-space-16); }
+.kpi { text-decoration: none; color: inherit; }
+a.kpi:hover { border-color: var(--ns-fjord-600); }
+.kpi.warn { border-color: var(--ns-revise); background: var(--ns-revise-bg); }
+.bars { display: flex; flex-direction: column; gap: var(--ns-space-12); }
+.bar { display: grid; grid-template-columns: minmax(80px, 1.4fr) 2fr auto; align-items: center; gap: var(--ns-space-12); }
+.bar > a, .bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 8px; border-radius: var(--ns-r-tag); background: var(--ns-mist); overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--ns-fjord-600); }
+.bar-n { font-family: var(--ns-mono); font-size: 12px; color: var(--ns-muted); }
+.att .ci { display: flex; justify-content: space-between; align-items: center; gap: var(--ns-space-12); padding: var(--ns-space-8) 0; border-bottom: var(--ns-hair); }
+.att .ci:last-child { border-bottom: 0; }
+.att .ci > span { display: flex; flex-direction: column; min-width: 0; }

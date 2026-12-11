@@ -73,3 +73,42 @@ deliveries.get("/facets", async (c) => {
       from app.deliveries where client_name is not null or client_id is null order by 1`).map((r) => r.c as string),
   })));
 });
+
+// Overzicht (Deliver): aantallen per AI-toepassing, vragen zonder context en geleverde pagina's met een open voorstel.
+// Alles via withContext, dus RLS bepaalt wat de lezer ziet (eigen leveringen, of de hele organisatie met audit.read).
+// Geteld per toepassing, nooit per persoon. Geen opslag van cijfers.
+export const overview = new Hono<Env>();
+const DAYS = 7;
+
+overview.get("/deliver", async (c) => {
+  const { tenantId, userId } = c.get("identity");
+  return c.json(await withContext(tenantId, userId, async (tx) => {
+    const since = tx`now() - ${DAYS} * interval '1 day'`;
+    const perClient = await tx`select coalesce(client_name, case when client_id is null then 'NordStyr-app' else 'Onbekende AI-toepassing' end) as client,
+        count(*)::int as n from app.deliveries where at >= ${since} group by 1 order by n desc, 1`;
+    const empty = await tx`select query, coalesce(client_name, case when client_id is null then 'NordStyr-app' else 'Onbekende AI-toepassing' end) as client,
+        count(*)::int as n from app.deliveries
+      where at >= ${since} and jsonb_array_length(items) = 0 and query is not null
+      group by 1, 2 order by n desc, 1 limit 10`;
+    const emptyTotal = await tx`select count(*)::int as n from app.deliveries where at >= ${since} and jsonb_array_length(items) = 0 and query is not null`;
+    const tops = await tx`select i->>'id' as id, count(*)::int as n from app.deliveries d, jsonb_array_elements(d.items) i
+      where d.at >= ${since} group by 1 order by n desc limit 5`;
+    const hit = await tx`select i->>'id' as id, count(*)::int as n from app.deliveries d, jsonb_array_elements(d.items) i
+      where d.at >= ${since} group by 1`;
+    const gov = await governanceFor(tx), ref = await referenceFor(tx);
+    const ids = [...new Set([...tops.map((r) => r.id as string), ...hit.map((r) => r.id as string)])];
+    const titles = new Map([...((await gov?.titles(tx, ids)) ?? []), ...((await ref?.titles(tx, ids)) ?? [])]);
+    const open = (await gov?.openProposals?.(tx, hit.map((r) => r.id as string))) ?? new Map();
+    const touched = hit.filter((r) => open.has(r.id as string))
+      .map((r) => ({ id: r.id as string, title: open.get(r.id as string)!.title, version: open.get(r.id as string)!.version, deliveries: r.n as number }))
+      .sort((a, b) => b.deliveries - a.deliveries);
+    const total = perClient.reduce((s, r) => s + (r.n as number), 0);
+    const all = (await tx`select app.has_permission('audit.read') as ok`)[0].ok as boolean;
+    return {
+      days: DAYS, scope: all ? "organization" : "own", total, clients: perClient,
+      no_context: { total: emptyTotal[0].n as number, items: empty },
+      top_pages: tops.filter((r) => titles.has(r.id as string)).map((r) => ({ id: r.id as string, title: titles.get(r.id as string)!, deliveries: r.n as number })),
+      open_proposals: touched,
+    };
+  }));
+});

@@ -12,6 +12,7 @@ import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
 import { Home } from "./pages/Home";
 import { Deliveries } from "./pages/Deliveries";
+import { DeliverOverview } from "./pages/DeliverOverview";
 import { Library } from "./pages/Library";
 import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
@@ -20,7 +21,7 @@ import { Roles } from "./pages/Roles";
 import { Reference } from "./pages/Reference";
 import { Structure } from "./pages/Structure";
 import { Users } from "./pages/Users";
-import { useRoute } from "./router";
+import { go, useRoute } from "./router";
 import { useApi } from "./useApi";
 
 export function App() {
@@ -103,7 +104,7 @@ function Shell() {
         {PILLARS.map(g => (
           <div className="navgroup" key={g.id}>
             <button type="button" className="navhead" aria-expanded={openPillar === g.id} aria-controls={`nav-${g.id}`}
-              onClick={() => setOpenPillar(openPillar === g.id ? null : g.id)}>
+              onClick={() => { setOpenPillar(openPillar === g.id ? null : g.id); if (g.home) go(g.home); }}>
               <span className="l"><Icon d={g.icon} />{g.id}</span><span className="chev" aria-hidden="true" />
             </button>
             {openPillar === g.id && <div className="navsub" id={`nav-${g.id}`}>{g.items.map(([href, label]) => link(href, label, section === href))}</div>}
@@ -144,6 +145,7 @@ function Shell() {
           {section === "home" && <Home />}
           {section === "library" && <Library id={a} describe={b === "beschrijf"} />}
           {section === "connect" && <Connect />}
+          {section === "deliver" && <DeliverOverview />}
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
           {section === "capture" && <Capture />}
@@ -191,13 +193,14 @@ const Logo = () => (
   </span>
 );
 
-const PILLARS: { id: string; icon: string; items: [string, string][] }[] = [
+const PILLARS: { id: string; icon: string; home?: string; items: [string, string][] }[] = [
   { id: "Capture", icon: ICON.cap, items: [["capture", "Kennis vastleggen"]] },
   { id: "Govern", icon: ICON.gov, items: [["proposals", "Voorstellen"], ["library", "Bibliotheek"]] },
-  { id: "Deliver", icon: ICON.ask, items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
+  { id: "Deliver", icon: ICON.ask, home: "deliver", items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
 ];
 function crumbsFor(section: string | undefined): string[] {
   if (section === "home") return ["Start"];
+  if (section === "deliver") return ["Deliver"];
   if (section === "admin") return ["Instellingen"];
   if (section === "platform") return ["Platform"];
   for (const g of PILLARS) { const it = g.items.find(([h]) => h === section); if (it) return [g.id, it[1]]; }
