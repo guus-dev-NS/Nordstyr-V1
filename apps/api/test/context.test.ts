@@ -236,6 +236,16 @@ describe("Test de context (webapp)", () => {
     expect(log.items.some((i: { tool: string; query: string }) => i.tool === "get_context" && i.query?.includes("klacht"))).toBe(true);
   });
 
+  it("voorbeeldvragen zijn echte goedgekeurde pagina's van de eigen tenant", async () => {
+    const get = async (t: string, u: string) => (await app.request("/v1/context-test/suggestions",
+      { headers: { authorization: `Bearer ${await token({ tenant_id: t, app_user_id: u })}` } })).json();
+    const mine = (await get(ids.t, ids.reader)).items as string[];
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.length).toBeLessThanOrEqual(3);
+    expect(mine).toContain("Klachtenproces");
+    expect((await get(ids.t2, ids.other)).items).not.toContain("Klachtenproces");
+  });
+
   it("andere tenant krijgt niets; ongeldige vraag = 400", async () => {
     const r = await (await ask(ids.t2, ids.other, { question: "klacht gedragscode" })).json();
     expect([...r.guardrails, ...r.pages]).toEqual([]);

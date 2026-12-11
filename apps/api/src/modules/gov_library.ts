@@ -90,6 +90,15 @@ export const govLibrary: GovernanceModule = {
     return pages;
   },
 
+  // Voorbeeldvragen voor de startpagina: echte, goedgekeurde pagina's (RLS: alleen leesbaar), Proces/Taak vóór rest.
+  async suggestions(tx, limit) {
+    const rows = await tx`select n.title from gov_library.nodes n
+      join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      join gov_library.level_types l on l.id = n.level_type_id
+      order by (l.position in (3, 4)) desc, v.created_at desc limit ${limit}`;
+    return rows.map((r) => r.title as string);
+  },
+
   // Positie van een Taak/Stap in het proces als tekst. RLS verbergt onzichtbare buren, takken springen erover
   // (visible_target), dus ook hier geldt: onzichtbaar bestaat niet. Alleen titels, geen inhoud van buren.
   async processText(tx, ids) {

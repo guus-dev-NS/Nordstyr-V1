@@ -38,6 +38,8 @@ export interface GovernanceModule {
   /** Meest relevante goedgekeurde pagina's voor een vraag (zoektermen), met inhoud, pad en eigenaar; zonder
    *  de ids in `exclude` (bijv. guardrails die al geleverd zijn). Alleen wat de gebruiker mag lezen. */
   relevant(tx: Tx, terms: string[], limit: number, exclude: string[]): Promise<Page[]>;
+  /** Titels van goedgekeurde pagina's die de gebruiker mag lezen (diepste niveau eerst), als voorbeeldvragen. */
+  suggestions?(tx: Tx, limit: number): Promise<string[]>;
   /** Positie in het proces als leesbare tekst, per Taak/Stap-id (andere ids ontbreken). Alleen zichtbare buren. */
   processText?(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** Titels van items die de gebruiker mag zien; onzichtbare ids ontbreken in het resultaat. */
