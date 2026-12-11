@@ -46,23 +46,23 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
     const cx = n.x + n.w / 2, w = n.kind === "task" && n.who, cy = n.y + n.h / 2 - (w ? 8 : 0);
     if (n.kind === "fork" || n.kind === "join") return <rect className="n-bar" x={n.x} y={n.y} width={n.w} height={n.h} rx={3} />;
     const cls = n.kind === "start" || n.kind === "end" ? "n-term" : n.kind === "stub" ? "n-stub"
-      : n.readiness === "ready" ? "n-st-ready" : n.readiness === "waiting" ? "n-st-wait" : n.readiness === "gap" ? "n-st-gap" : "n-step";
+      : n.kind === "decision" && !n.readiness ? "n-dec" : n.readiness === "ready" ? "n-st-ready" : n.readiness === "waiting" ? "n-st-wait" : n.readiness === "gap" ? "n-st-gap" : "n-step";
     const body = n.kind === "decision"
       ? <polygon className={cls} points={`${n.x},${cy} ${cx},${n.y} ${n.x + n.w},${cy} ${cx},${n.y + n.h}`} />
       : <rect className={cls} x={n.x} y={n.y} width={n.w} height={n.h} rx={n.kind === "start" || n.kind === "end" ? n.h / 2 : 8} />;
     const lines = n.kind === "stub" ? [`↗ ${n.lines[0] ?? ""}`, ...n.lines.slice(1)] : n.lines;
     const b = n.readiness ? BADGE[n.readiness] : null;
-    const bx = n.kind === "decision" ? cx + n.w / 4 : n.x + n.w - 2;
-    const by = n.kind === "decision" ? n.y + n.h / 4 : n.y + 2;
+    const bx = n.kind === "decision" ? cx + n.w / 4 : n.x + n.w - 14;
+    const by = n.kind === "decision" ? n.y + n.h / 4 + 4 : n.y + 14;
     return (
       <>
         {body}
         {w && <text textAnchor="middle" className={`t-who${n.who!.ai ? " t-who-ai" : ""}`} x={cx} y={n.y + n.h - 9}>{n.who!.text}</text>}
         {n.side && <text className="t-lane" x={n.x + 4} y={n.y - 4}>zijtak</text>}
-        <text textAnchor="middle" className={n.readiness === "gap" ? "t-ghost" : n.kind === "stub" ? "t-stub" : undefined}>
+        <text textAnchor="middle" className={n.readiness === "gap" ? "t-ghost" : n.kind === "stub" ? "t-stub" : n.kind === "start" || n.kind === "end" ? "t-term" : undefined}>
           {lines.map((l, i) => <tspan key={i} x={cx} y={cy + (i - (lines.length - 1) / 2) * 16 + 5}>{l}</tspan>)}
         </text>
-        {b && <><circle className={b[0]} cx={bx} cy={by} r={9} /><text className="bdg" textAnchor="middle" x={bx} y={by + 4}>{b[1]}</text></>}
+        {b && <><circle className={b[0]} cx={bx} cy={by} r={8} /><text className="bdg" textAnchor="middle" x={bx} y={by + 4}>{b[1]}</text></>}
       </>);
   };
 

@@ -249,7 +249,14 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .flow-grip { color: var(--ns-slate-3); cursor: grab; }
 .flow-no { color: var(--ns-muted); font-variant-numeric: tabular-nums; min-width: 1.5em; }
 .flow-title { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
-.flow-actions { margin-left: auto; }
+.flow-menu { margin-left: auto; }
+.flow-menu > summary { min-width: 32px; justify-content: center; font-size: 18px; line-height: 1; }
+.flow-menu-pop { position: absolute; right: 0; top: calc(100% + var(--ns-space-4)); z-index: 3; min-width: 160px; display: flex; flex-direction: column;
+  padding: var(--ns-space-4); background: var(--ns-surface-solid); border: var(--ns-hair); border-radius: var(--ns-r-ctl); }
+.flow-mi { background: none; border: 0; text-align: left; font: inherit; color: var(--ns-ink); padding: var(--ns-space-8) var(--ns-space-12); border-radius: var(--ns-r-tag); cursor: pointer; }
+.flow-mi:hover:not(:disabled) { background: var(--ns-mist); }
+.flow-mi:disabled { color: var(--ns-muted); cursor: default; }
+.flow-mi-bad { color: var(--ns-bad); }
 .flow-sub { display: flex; flex-wrap: wrap; gap: var(--ns-space-4) var(--ns-space-16); font-size: 13px; margin: var(--ns-space-4) 0 0 calc(1.5em + var(--ns-space-8)); }
 .flow-opts { margin: var(--ns-space-8) 0 var(--ns-space-8) calc(1.5em + var(--ns-space-8)); padding: var(--ns-space-12); border: var(--ns-hair); border-radius: var(--ns-r-ctl); background: var(--ns-surface); }
 .check { display: inline-flex; align-items: center; gap: var(--ns-space-8); }
@@ -257,30 +264,32 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .toast { position: fixed; left: 50%; bottom: var(--ns-space-24); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: var(--ns-space-12);
   padding: var(--ns-space-8) var(--ns-space-16); border-radius: var(--ns-r-ctl); background: var(--ns-ink); color: var(--ns-paper); max-width: calc(100vw - var(--ns-space-24)); }
 .toast .btn { color: inherit; border-color: currentColor; }
-@media (max-width: 800px) { .flow-actions { margin-left: 0; } .flow-item.side { margin-left: var(--ns-space-12); } }
+@media (max-width: 800px) { .flow-menu { margin-left: auto; } .flow-item.side { margin-left: var(--ns-space-12); } }
 
 /* Processchema (ProcessFlow): stijl van prototype v18 flowSVG, alleen tokens. */
 .pflow { margin-bottom: var(--ns-space-16); }
 .pflow-scroll { position: relative; overflow-x: auto; background: var(--ns-surface); border: var(--ns-hair); border-radius: var(--ns-r-card); padding: var(--ns-space-12); }
 .pflow svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .pflow text { font-family: var(--ns-font); font-size: 14px; fill: var(--ns-ink); }
-.pflow .el { font-family: var(--ns-mono); font-size: 12px; fill: var(--ns-muted); }
+.pflow .el { font-family: var(--ns-font); font-size: 12px; fill: var(--ns-slate-2); paint-order: stroke; stroke: var(--ns-surface); stroke-width: 4px; stroke-linejoin: round; }
 .pflow .t-lane { font-family: var(--ns-mono); font-size: 12px; fill: var(--ns-muted); }
 .pflow .t-ghost { fill: var(--ns-muted); font-style: italic; }
 .pflow .t-who { font-family: var(--ns-mono); font-size: 12px; fill: var(--ns-muted); }
-.pflow .t-who-ai { fill: var(--ns-fjord-600); font-weight: 600; }
+.pflow .t-who-ai { fill: var(--ns-slate); font-weight: 600; }
 .pflow .t-stub { fill: var(--ns-muted); font-size: 13px; }
 .pflow .edge { fill: none; stroke: var(--ns-slate-3); stroke-width: 1; }
 .pflow .edge-dep { stroke-dasharray: 4 3; }
 .pflow .arr { fill: var(--ns-slate-3); }
 .pflow .n-step { fill: var(--ns-surface-solid); stroke: var(--ns-slate); stroke-width: 1; }
-.pflow .n-term { fill: var(--ns-mist); stroke: none; }
+.pflow .n-term { fill: var(--ns-slate-2); stroke: none; }
+.pflow .n-term + text, .pflow text.t-term { fill: var(--ns-paper); }
+.pflow .n-dec { fill: var(--ns-mist); stroke: var(--ns-slate-2); stroke-width: 1.5; }
 .pflow .n-bar { fill: var(--ns-slate-2); }
 .pflow .n-stub { fill: transparent; stroke: var(--ns-slate-3); stroke-width: 1; stroke-dasharray: 2 3; }
-.pflow .n-st-ready { fill: var(--ns-fjord-100); stroke: var(--ns-fjord-600); stroke-width: 1.5; }
-.pflow .n-st-wait { fill: var(--ns-revise-bg); stroke: var(--ns-revise); stroke-width: 1.5; stroke-dasharray: 6 3; }
+.pflow .n-st-ready { fill: var(--ns-ok-bg); stroke: var(--ns-ok); stroke-width: 1.5; }
+.pflow .n-st-wait { fill: var(--ns-warn-bg); stroke: var(--ns-warn); stroke-width: 1.5; stroke-dasharray: 6 3; }
 .pflow .n-st-gap { fill: var(--ns-surface-solid); stroke: var(--ns-slate-3); stroke-width: 1; stroke-dasharray: 4 3; }
-.pflow .sb-ready { fill: var(--ns-fjord-600); } .pflow .sb-wait { fill: var(--ns-revise); } .pflow .sb-gap { fill: var(--ns-slate-3); }
+.pflow .sb-ready { fill: var(--ns-ok); } .pflow .sb-wait { fill: var(--ns-warn); } .pflow .sb-gap { fill: var(--ns-slate-3); }
 .pflow .bdg { font-family: var(--ns-mono); font-size: 12px; font-weight: 500; fill: var(--ns-paper); }
 .pflow a { cursor: pointer; }
 .pflow a:hover rect, .pflow a:hover polygon { filter: brightness(.97); }
@@ -289,8 +298,8 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .pflow .legend { display: flex; gap: var(--ns-space-8) var(--ns-space-16); flex-wrap: wrap; margin-top: var(--ns-space-8); font-size: 13px; }
 .pflow .legend span { display: inline-flex; gap: var(--ns-space-8); align-items: center; }
 .pflow .sw { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
-.pflow .sw-ready { background: var(--ns-fjord-100); border: 1.5px solid var(--ns-fjord-600); }
-.pflow .sw-wait { background: var(--ns-revise-bg); border: 1.5px dashed var(--ns-revise); }
+.pflow .sw-ready { background: var(--ns-ok-bg); border: 1.5px solid var(--ns-ok); }
+.pflow .sw-wait { background: var(--ns-warn-bg); border: 1.5px dashed var(--ns-warn); }
 .pflow .sw-gap { border: 1px dashed var(--ns-slate-3); }
 .pflow .sw-dep { height: 0; border-top: 1px dashed var(--ns-slate-3); border-radius: 0; }
 
@@ -356,14 +365,14 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
   font-family: var(--ns-font); font-size: 13px; color: var(--ns-ink); padding: var(--ns-space-4) var(--ns-space-8); box-sizing: border-box;
   border-radius: 8px; border: 1px solid var(--ns-slate); background: var(--ns-surface-solid); }
 .fe-task { cursor: grab; }
-.fe-ready { background: var(--ns-fjord-100); border: 1.5px solid var(--ns-fjord-600); }
-.fe-waiting { background: var(--ns-revise-bg); border: 1.5px dashed var(--ns-revise); }
+.fe-ready { background: var(--ns-ok-bg); border: 1.5px solid var(--ns-ok); }
+.fe-waiting { background: var(--ns-warn-bg); border: 1.5px dashed var(--ns-warn); }
 .fe-gap { border: 1px dashed var(--ns-slate-3); color: var(--ns-muted); font-style: italic; }
 .fe-decision { border: 0; background: transparent; cursor: grab; padding: var(--ns-space-8) var(--ns-space-24); }
 .fe-dia { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .fe-dia polygon { fill: var(--ns-surface-solid); stroke: var(--ns-slate); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.fe-decision.fe-ready .fe-dia polygon { fill: var(--ns-fjord-100); stroke: var(--ns-fjord-600); }
-.fe-decision.fe-waiting .fe-dia polygon { fill: var(--ns-revise-bg); stroke: var(--ns-revise); stroke-dasharray: 6 3; }
+.fe-decision.fe-ready .fe-dia polygon { fill: var(--ns-ok-bg); stroke: var(--ns-ok); }
+.fe-decision.fe-waiting .fe-dia polygon { fill: var(--ns-warn-bg); stroke: var(--ns-warn); stroke-dasharray: 6 3; }
 .fe-decision.fe-gap .fe-dia polygon { stroke: var(--ns-slate-3); stroke-dasharray: 4 3; }
 .fe-start, .fe-end { border: 1.5px solid var(--ns-slate-3); background: var(--ns-mist); border-radius: 999px; }
 .fe-fork, .fe-join { border: 0; padding: 0; background: var(--ns-slate-2); border-radius: 3px; }
