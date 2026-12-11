@@ -118,18 +118,18 @@ describe("Procesvolgorde en beslispunten", () => {
 
 describe("Overzicht Govern", () => {
   const ov = async (who: string) => (await json("GET", "/v1/overview/govern", who)) as {
-    tasks: { total: number; ready: number }; gaps: { id: string }[]; cabinets: { id: string; total: number; ready: number }[];
+    items: { label: string; total: number; ready: number }; gaps: { id: string }[]; groups: { id: string; total: number; ready: number }[];
     waiting: { id: string }[]; review_due: unknown[] };
   it("eigenaar ziet taken zonder gepubliceerde versie per afdeling; andere tenant en onzichtbare taken tellen niet mee", async () => {
     const o = await ov("owner");
-    expect(o.tasks.total).toBeGreaterThanOrEqual(4);
+    expect(o.items.total).toBeGreaterThanOrEqual(4);
     expect(o.gaps.map((g) => g.id)).toContain(n.A);
-    const kast = o.cabinets.find((k) => k.id === ids.open)!;
+    const kast = o.groups.find((k) => k.id === ids.open)!;
     expect(kast.total).toBeGreaterThanOrEqual(4);
     expect(kast.ready).toBeLessThan(kast.total);
     const other = await ov("other");
     expect(other.gaps.some((g) => g.id === n.A)).toBe(false);
-    expect(other.cabinets.some((k) => k.id === ids.open)).toBe(false);
+    expect(other.groups.some((k) => k.id === ids.open)).toBe(false);
   });
   it("lezer ziet D (alleen C-level) niet in de gaten", async () => {
     expect((await ov("reader")).gaps.some((g) => g.id === n.D)).toBe(false);
@@ -137,11 +137,12 @@ describe("Overzicht Govern", () => {
 });
 
 describe("Overzicht Capture", () => {
-  type Cap = { imported: number; empty_total: number; empty: { id: string; level: string; path: string | null }[]; mine_waiting: unknown[] };
+  type Cap = { imported: number; empty_total: number; empty: { id: string; level: string; action: string; path: string | null }[]; mine_waiting: unknown[] };
   it("taken zonder stappen zijn lege plekken voor wie mag bijdragen; andere tenant ziet ze niet", async () => {
     const o = (await json("GET", "/v1/overview/capture", "owner")) as Cap;
     const a = o.empty.find((e) => e.id === n.A);
-    expect(a?.level).toBe("task");
+    expect(a?.level).toBe("Taak");
+    expect(a?.action).toBe("describe");
     expect(a?.path).toContain("Inkoop");
     expect(o.empty_total).toBeGreaterThanOrEqual(3);
     const other = (await json("GET", "/v1/overview/capture", "other")) as Cap;

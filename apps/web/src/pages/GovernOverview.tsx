@@ -6,9 +6,9 @@ import { useApi } from "../useApi";
 type Ov = {
   waiting: { id: string; title: string; version: number; created_at: string }[];
   review_due: { id: string; title: string; due_at: string }[];
-  tasks: { total: number; ready: number };
+  items: { label: string; total: number; ready: number };
   gaps: { id: string; title: string; path: string | null }[];
-  cabinets: { id: string; title: string; total: number; ready: number }[];
+  groups: { id: string; title: string; total: number; ready: number }[];
 };
 
 const Kpi = ({ label, value, sub, warn, href }: { label: string; value: string; sub: string; warn?: boolean; href?: string }) => {
@@ -20,7 +20,7 @@ const date = (iso: string) => new Date(iso).toLocaleDateString("nl-NL", { day: "
 export function GovernOverview() {
   const o = useApi<Ov>("/v1/overview/govern");
   const d = o.data;
-  const pct = d && d.tasks.total ? Math.round((d.tasks.ready / d.tasks.total) * 100) : null;
+  const pct = d && d.items.total ? Math.round((d.items.ready / d.items.total) * 100) : null;
   const attention = d ? d.waiting.length + d.review_due.length + d.gaps.length : 0;
   return (
     <div className="stack">
@@ -34,14 +34,14 @@ export function GovernOverview() {
         <div className="kpis">
           <Kpi label="Wachten op jou" value={String(d.waiting.length)} sub="voorstellen" warn={d.waiting.length > 0} href="#/proposals" />
           <Kpi label="Review verlopen" value={String(d.review_due.length)} sub="pagina's" warn={d.review_due.length > 0} />
-          <Kpi label="Taken zonder versie" value={String(d.tasks.total - d.tasks.ready)} sub="nog niets gepubliceerd" warn={d.tasks.total > d.tasks.ready} />
-          <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} sub={`${d.tasks.ready} van ${d.tasks.total} taken gepubliceerd`} href="#/library" />
+          <Kpi label="Taken zonder versie" value={String(d.items.total - d.items.ready)} sub="nog niets gepubliceerd" warn={d.items.total > d.items.ready} />
+          <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} sub={`${d.items.ready} van ${d.items.total} taken gepubliceerd`} href="#/library" />
         </div>
         <div className="grid2">
           <Card title="Klaar voor AI per afdeling">
-            {d.cabinets.length === 0 ? <p className="muted">Nog geen afdelingen met taken.</p> : (
+            {d.groups.length === 0 ? <p className="muted">Nog geen afdelingen met taken.</p> : (
               <div className="bars">
-                {d.cabinets.map((k) => (
+                {d.groups.map((k) => (
                   <div className="bar" key={k.id}>
                     <a href={`#/library/${k.id}`}>{k.title}</a>
                     <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${(k.ready / k.total) * 100}%` }} /></span>

@@ -119,7 +119,7 @@ overview.get("/govern", async (c) => {
   const { tenantId, userId } = c.get("identity");
   return c.json(await withContext(tenantId, userId, async (tx) => {
     const gov = await governanceFor(tx);
-    return (await gov?.overview?.(tx)) ?? { waiting: [], review_due: [], tasks: { total: 0, ready: 0 }, gaps: [], cabinets: [] };
+    return (await gov?.overview?.(tx)) ?? { waiting: [], review_due: [], items: { label: "", total: 0, ready: 0 }, gaps: [], groups: [] };
   }));
 });
 
