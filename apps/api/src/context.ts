@@ -69,7 +69,8 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
   const candidates = (await gov?.relevant(tx, stems, Math.max(CANDIDATES, maxPages), [])) ?? [];
   const found = rankPages(candidates, stems, maxPages);
   // Taak/Stap: positie in het proces (volgorde, tegelijk, pas na, beslispunten) als tekst erbij.
-  const flow = (await gov?.processText?.(tx, found.filter((p) => (p.position ?? 0) >= 4).map((p) => p.id))) ?? new Map<string, string>();
+  const flowPositions = new Set((await gov?.describe(tx))?.levels.filter((l) => l.has_flow).map((l) => l.position));
+  const flow = (await gov?.processText?.(tx, found.filter((p) => flowPositions.has(p.position ?? 0)).map((p) => p.id))) ?? new Map<string, string>();
   const pages = found.map((p) => shape({ ...p, process: flow.get(p.id) }));
   return { question, guardrails, pages,
     note: pages.length ? "Organisatiebrede guardrails gaan vóór afdelingskennis. Bij 'truncated' de volledige tekst via get_page."
