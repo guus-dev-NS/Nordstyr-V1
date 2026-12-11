@@ -1,27 +1,129 @@
 // Schema-editor zonder tekenwerk: vertaalt wat iemand op het canvas doet (pijl trekken, knoop slepen, iets neerzetten)
-// naar één aanroep van de bestaande flow-API. Puur, zodat het los te testen is; FlowCanvas.tsx voert het uit.
-import type { FlowItem } from "../api";
+// naar een concept: een lijst Op's die lokaal op de volgorde wordt toegepast (applyOp) en pas bij "Opslaan" als bestaande
+// flow-API-aanroepen in volgorde wordt uitgevoerd (execOp). impact() vat samen wat opslaan verandert. Puur en los te testen.
+import { api, type FlowItem } from "../api";
 import type { GNode } from "./flowGraph";
 
-export type Call = { url: string; method: "POST" | "PATCH" | "DELETE"; body?: object; text: string };
+export type Op =
+  | { t: "move"; id: string; after: string | null }
+  | { t: "add"; id: string; kind: "task" | "decision"; title: string; after: string | null }
+  | { t: "remove"; id: string }
+  | { t: "branch"; decision: string; bid: string; label: string; kind: "node" | "end"; target_id?: string; end_label?: string }
+  | { t: "unbranch"; decision: string; bid: string }
+  | { t: "dep"; node: string; did: string; after_id: string; title: string }
+  | { t: "undep"; node: string; did: string };
+
+let seq = 0;
+export const tmpId = () => `new:${++seq}`;
+const isTmp = (id: string) => id.startsWith("new:");
+const lib = "/v1/library/nodes";
+
+/** Het concept op de volgorde toegepast (lokaal, niets naar de server). */
+export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
+  const place = (list: FlowItem[], it: FlowItem, after: string | null) => {
+    const at = after ? list.findIndex((i) => i.id === after) + 1 : 0;
+    return [...list.slice(0, at), it, ...list.slice(at)];
+  };
+  switch (o.t) {
+    case "move": { const it = items.find((i) => i.id === o.id); return it ? place(items.filter((i) => i.id !== o.id), it, o.after) : items; }
+    case "add": return place(items, { id: o.id, title: o.title, flow_kind: o.kind, flow_lane: "main", flow_parallel: false, readiness: "gap", depends_on: [],
+      branches: o.kind === "decision" ? [{ id: `${o.id}:ja`, label: "Ja", kind: "next", target_id: null, end_label: null },
+        { id: `${o.id}:nee`, label: "Nee", kind: "end", target_id: null, end_label: "Einde" }] : [] }, o.after);
+    case "remove": return items.filter((i) => i.id !== o.id).map((i) => ({ ...i, branches: i.branches.filter((b) => b.target_id !== o.id), depends_on: i.depends_on.filter((d) => d.node_id !== o.id) }));
+    case "branch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: [...i.branches, { id: o.bid, label: o.label, kind: o.kind, target_id: o.target_id ?? null, end_label: o.end_label ?? null }] });
+    case "unbranch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: i.branches.filter((b) => b.id !== o.bid) });
+    case "dep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: [...i.depends_on, { id: o.did, node_id: o.after_id, title: o.title }] });
+    case "undep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: i.depends_on.filter((d) => d.id !== o.did) });
+  }
+}
+export const draftItems = (base: FlowItem[], ops: Op[]) => ops.reduce(applyOp, base);
+
+/** Voegt een handeling toe aan het concept. Wat een nieuw (nog niet opgeslagen) ding ongedaan maakt, haalt het gewoon weg. */
+export function addOp(base: FlowItem[], ops: Op[], o: Op): Op[] {
+  const cur = draftItems(base, ops);
+  const drop = (id: string, ownAfter?: string | null): Op[] =>
+    ops.filter((x) => !Object.entries(x).some(([k, v]) => k !== "after" && v === id)).map((x) =>
+      (x.t === "move" || x.t === "add") && x.after === id ? { ...x, after: ownAfter ?? null } : x);
+  if (o.t === "remove") {
+    const prev = cur[cur.findIndex((i) => i.id === o.id) - 1]?.id ?? null;
+    const rest = drop(o.id, prev);
+    return isTmp(o.id) ? rest : [...rest, o];
+  }
+  if (o.t === "unbranch" && isTmp(o.bid)) return ops.filter((x) => !(x.t === "branch" && x.bid === o.bid));
+  if (o.t === "undep" && isTmp(o.did)) return ops.filter((x) => !(x.t === "dep" && x.did === o.did));
+  if (o.t === "move") return [...ops.filter((x) => !(x.t === "move" && x.id === o.id)), o];
+  return [...ops, o];
+}
+
+/** Voert één handeling uit op de flow-API; `ids` vertaalt nieuwe tijdelijke ids naar echte. */
+export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
+  const r = (x: string | null | undefined) => (x ? ids.get(x) ?? x : x ?? null);
+  const call = (url: string, method: "POST" | "PATCH" | "DELETE", body?: object) => api<{ id: string }>(url, { method, body });
+  switch (o.t) {
+    case "move": await call(`${lib}/${o.id}/flow`, "PATCH", { after: r(o.after) }); break;
+    case "add": {
+      const n = await call(lib, "POST", { parent_id: parent, title: o.title });
+      ids.set(o.id, n.id);
+      await call(`${lib}/${n.id}/flow`, "PATCH", { after: r(o.after), ...(o.kind === "decision" ? { flow_kind: "decision" } : {}) });
+      if (o.kind === "decision") {
+        await call(`${lib}/${n.id}/branches`, "POST", { label: "Ja", kind: "next" });
+        await call(`${lib}/${n.id}/branches`, "POST", { label: "Nee", kind: "end", end_label: "Einde" });
+      }
+      break;
+    }
+    case "remove": await call(`${lib}/${o.id}`, "DELETE"); break;
+    case "branch": await call(`${lib}/${r(o.decision)}/branches`, "POST", { label: o.label, kind: o.kind, ...(o.target_id ? { target_id: r(o.target_id) } : {}), ...(o.end_label ? { end_label: o.end_label } : {}) }); break;
+    case "unbranch": await call(`${lib}/${o.decision}/branches/${o.bid}`, "DELETE"); break;
+    case "dep": await call(`${lib}/${r(o.node)}/dependencies`, "POST", { after_id: r(o.after_id) }); break;
+    case "undep": await call(`${lib}/${o.node}/dependencies/${o.did}`, "DELETE"); break;
+  }
+}
+
+/** Wat opslaan verandert, voor de impactmelding. `severe` = iets met inhoud of een verwijzing buiten dit proces. */
+export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: boolean } {
+  const title = (id: string) => base.find((i) => i.id === id)?.title ?? ops.flatMap((o) => (o.t === "add" && o.id === id ? [o.title] : []))[0] ?? "onderdeel";
+  const inProc = (id: string) => base.some((i) => i.id === id) || ops.some((o) => o.t === "add" && o.id === id);
+  const lines: string[] = []; let severe = false;
+  const adds = ops.filter((o) => o.t === "add") as Extract<Op, { t: "add" }>[];
+  if (adds.length) lines.push(`Nieuw: ${adds.map((a) => `${a.kind === "decision" ? "beslispunt" : "onderdeel"} "${a.title}"`).join(", ")}`);
+  for (const o of ops) if (o.t === "remove") {
+    const it = base.find((i) => i.id === o.id);
+    const note = it?.readiness === "ready" ? " (heeft gepubliceerde inhoud)" : it?.readiness === "waiting" ? " (heeft een voorstel in behandeling)" : "";
+    if (note) severe = true;
+    lines.push(`Verwijderd, met alles wat eronder staat: "${it?.title ?? "onderdeel"}"${note}`);
+    for (const i of base) for (const d of i.depends_on) if (d.node_id === o.id && !ops.some((x) => x.t === "remove" && x.id === i.id))
+      lines.push(`"${i.title}" gaat niet meer "pas na" "${it?.title}"`);
+  }
+  const moves = ops.filter((o) => o.t === "move");
+  if (moves.length) lines.push(`Volgorde gewijzigd: ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
+  for (const o of ops) {
+    if (o.t === "branch") lines.push(`Tak "${o.label}" toegevoegd aan "${title(o.decision)}"`);
+    if (o.t === "unbranch") lines.push(`Tak "${base.find((i) => i.id === o.decision)?.branches.find((b) => b.id === o.bid)?.label ?? ""}" verwijderd van "${title(o.decision)}"`);
+    if (o.t === "dep") { const out = !inProc(o.after_id); if (out) severe = true;
+      lines.push(`"${title(o.node)}" pas na "${o.title}"${out ? " (ander proces: raakt dat proces)" : ""}`); }
+    if (o.t === "undep") { const d = base.find((i) => i.id === o.node)?.depends_on.find((x) => x.id === o.did); const out = !!d && !inProc(d.node_id); if (out) severe = true;
+      lines.push(`"${title(o.node)}" niet meer pas na "${d?.title ?? ""}"${out ? " (ander proces)" : ""}`); }
+  }
+  return { lines, severe };
+}
 
 /** Pijl van `from` naar `to`. Beslispunt: nieuwe tak (naar onderdeel of einde). Taak of verwijzing: "pas na". */
-export function connect(from: GNode | undefined, to: GNode | undefined, items: FlowItem[]): Call | { error: string } {
+export function connect(from: GNode | undefined, to: GNode | undefined, items: FlowItem[]): (Op & { text: string }) | { error: string } {
   if (!from || !to || from.id === to.id) return { error: "Die pijl kan niet." };
-  const lib = "/v1/library/nodes";
   if (from.kind === "decision") {
     const d = items.find((i) => i.id === from.id);
     const n = d?.branches.length ?? 0;
     const label = n === 0 ? "Ja" : n === 1 ? "Nee" : `Optie ${n + 1}`;
-    if (to.kind === "end") return { url: `${lib}/${from.id}/branches`, method: "POST", body: { label, kind: "end", end_label: to.label }, text: `Tak "${label}" naar ${to.label}` };
-    if (to.kind === "task" || to.kind === "decision") return { url: `${lib}/${from.id}/branches`, method: "POST", body: { label, kind: "node", target_id: to.id }, text: `Tak "${label}" naar ${to.label}` };
+    const bid = tmpId();
+    if (to.kind === "end") return { t: "branch", decision: from.id, bid, label, kind: "end", end_label: to.label, text: `Tak "${label}" naar ${to.label}` };
+    if (to.kind === "task" || to.kind === "decision") return { t: "branch", decision: from.id, bid, label, kind: "node", target_id: to.id, text: `Tak "${label}" naar ${to.label}` };
     return { error: "Een tak gaat naar een taak, beslispunt of einde." };
   }
   const src = from.kind === "stub" ? from.ref : from.kind === "task" ? from.id : undefined;
   if (!src) return { error: "Trek een pijl vanaf een taak of beslispunt." };
   if (to.kind !== "task" && to.kind !== "decision") return { error: "Een \"pas na\"-pijl gaat naar een taak of beslispunt." };
   if (items.find((i) => i.id === to.id)?.depends_on.some((d) => d.node_id === src)) return { error: "Die afhankelijkheid bestaat al." };
-  return { url: `${lib}/${to.id}/dependencies`, method: "POST", body: { after_id: src }, text: `${to.label} pas na ${from.label}` };
+  return { t: "dep", node: to.id, did: tmpId(), after_id: src, title: from.label, text: `${to.label} pas na ${from.label}` };
 }
 
 /**
