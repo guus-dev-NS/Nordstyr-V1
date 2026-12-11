@@ -31,8 +31,9 @@ export function Home() {
   const first = (me.data?.display_name ?? "").split(" ")[0];
   return (
     <div className="home stack">
-      <section className="card hero">
+      <section className="hero">
         <h1>{greeting()}{first ? `, ${first}` : ""}</h1>
+        <p className="muted">Welke goedgekeurde kennis krijgt jouw AI bij een taak? Test het hieronder.</p>
         <ContextTest />
       </section>
       <Kpis />
@@ -62,14 +63,14 @@ function ContextTest() {
     </a>);
   return (
     <section className="stack ctx">
-      <h2>Test de context voor een taak</h2>
-      {/* Laat zien welke goedgekeurde context jouw AI krijgt, met jouw rechten. */}
-      <form className="row ctx-form" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-        <input className="input grow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
+      <h2 className="visually-hidden">Test de context voor een taak</h2>
+      <form className="askbar" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+        <svg className="icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.4 10.4L13.5 13.5" /></svg>
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
           placeholder="Beschrijf een taak, bijvoorbeeld: een klant meldt een beschadigd product" />
-        <button className="btn btn-primary" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
       </form>
-      <div className="row chips"><span className="muted">Probeer:</span>{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
+      <div className="row chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
       <ErrorNote error={error} />
       {res && (
         <Card title="Je AI zou dit krijgen">

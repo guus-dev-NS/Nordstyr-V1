@@ -207,18 +207,22 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 /* Startpagina */
 .home .grow { flex: 1; min-width: 180px; }
 .home { max-width: 1200px; }
-/* Begroeting met context-test: één kaart met accentrand bovenaan. */
-.hero { display: flex; flex-direction: column; gap: var(--ns-space-12); border-top: 4px solid var(--ns-fjord-600); }
-.hero h1 { font-size: 22px; }
+/* Begroeting + context-test: gecentreerd, zonder kaart; zoekbalk als één pil met knop erin. */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--ns-space-8); padding: var(--ns-space-16) 0 var(--ns-space-8); }
+.hero h1 { font-size: 26px; }
+.hero > p { margin: 0; }
+.ctx { align-self: stretch; align-items: center; margin-top: var(--ns-space-8); }
+.ctx > .card { align-self: stretch; text-align: left; }
+.askbar { display: flex; align-items: center; gap: var(--ns-space-8); width: min(720px, 100%); height: 52px; padding: 0 6px 0 var(--ns-space-16);
+  background: var(--ns-surface-solid); border: var(--ns-hair); border-radius: var(--ns-r-tag); box-shadow: var(--ns-card-shadow); color: var(--ns-muted);
+  transition: border-color var(--ns-fast), box-shadow var(--ns-fast); }
+.askbar:focus-within { border-color: var(--ns-fjord-600); box-shadow: var(--ns-glow-1); }
+.askbar input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 15px; color: var(--ns-ink); }
+.askbar .btn { height: 40px; flex-shrink: 0; }
+.ctx .chips { justify-content: center; flex-wrap: wrap; }
 .home .card { padding: 20px; }
 .home .card > .head h2 { font-size: 16px; }
 .home .kpi .muted { font-size: 13px; }
-.ctx h2 { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ns-muted); }
-.ctx p { margin: 0; }
-.ctx .row { flex-wrap: nowrap; }
-.ctx .btn { flex-shrink: 0; }
-.ctx-form { max-width: 760px; }
-.ctx-form .input, .ctx-form .btn { height: 40px; }
 .home .kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .home .kpi .progress { align-self: stretch; margin-top: auto; }
 .kpi .badge .icon { width: 16px; height: 16px; }
