@@ -16,6 +16,7 @@ const fake = (fail = false): ExtractionModel => ({
   name: "Test m1", provider: "Test", modelId: "m1",
   extract: async () => { calls++; if (fail) throw new Error("kapot"); return { title: "t", purpose: "", steps: [], roles: [], exceptions: [], open_questions: [] }; },
   extractProcess: async () => { calls++; return {} as never; },
+  analyze: async () => { calls++; return {}; },
 });
 const settings = (method: string, who: string, body?: unknown) => app.request("/v1/settings/ai-limits", {
   method, headers: { authorization: `Bearer ${tk[who]}`, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
