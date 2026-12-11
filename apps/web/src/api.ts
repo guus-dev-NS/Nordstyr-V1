@@ -40,7 +40,12 @@ export type Crumb = { id: string; title: string; level: string; position: number
 /** Vaste ladder: 1 Kennisbank, 2 Kast, 3 Proces, 4 Taak, 5 Stap (namen per tenant). */
 export type LevelType = { id: string; name: string; position: number };
 export type Source = { id?: string; system: string; label: string; ref: string };
-export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
+/** Eigenaar (altijd een mens) en uitvoerder (collega of AI-agent); via = niveau waarvan geërfd, null = eigen. */
+export type Person = { kind: "user" | "agent"; id: string; name: string | null; via: string | null };
+export type People = { owner: Person | null; performer: Person | null };
+/** AI-agent: benoemde AI-uitvoerder (Instellingen > AI-agents). */
+export type Agent = { id: string; name: string; description: string | null; model: string | null; status: "active" | "retired"; created_at: string };
+export type Page = Item & { people?: People; version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 export type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded" | "rejected"; content: Record<string, unknown>;
   note?: string | null; review_note?: string | null; source_name?: string | null;
   created_at: string; created_by: string | null };
@@ -51,5 +56,5 @@ export type FlowLook = { label?: string; from?: "t" | "r" | "b" | "l"; to?: "t" 
 /** Procesvolgorde (GET /v1/library/nodes/:id/flow): taken van een Proces of stappen van een Taak, in volgorde. */
 export type FlowBranch = { id: string; label: string; kind: "next" | "node" | "end"; target_id: string | null; end_label: string | null; look?: FlowLook };
 export type FlowItem = { id: string; title: string; flow_kind: "task" | "decision"; flow_lane: "main" | "side"; flow_parallel: boolean; x?: number | null; y?: number | null;
-  look?: FlowLook; readiness: "ready" | "waiting" | "gap" | null; depends_on: { id: string; node_id: string; title: string; look?: FlowLook }[]; branches: FlowBranch[] };
+  look?: FlowLook; readiness: "ready" | "waiting" | "gap" | null; people?: People; depends_on: { id: string; node_id: string; title: string; look?: FlowLook }[]; branches: FlowBranch[] };
 export type Flow = { id: string; title: string; position: number; can_edit: boolean; items: FlowItem[] };

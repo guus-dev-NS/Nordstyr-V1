@@ -1,7 +1,7 @@
 // Zichtbaarheid per afdeling, boek of pagina (eigenaar): wie mag lezen, voorstellen doen of beheren,
 // overerving van boven aan/uit, en wie het nu werkelijk ziet. De database rekent het effect uit.
 import { useState } from "react";
-import { api } from "../api";
+import { api, type Agent, type People } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
 
@@ -10,7 +10,7 @@ type Directory = { users: Opt[]; groups: Opt[]; roles: Opt[]; departments: Opt[]
 type Grant = { id: string; subject_type: Subject; subject_id: string; permission: Perm; min_level_rank: number | null };
 type Subject = "user" | "group" | "role" | "department";
 type Perm = "read" | "contribute" | "own";
-type NodeCfg = { owner_user_id: string; inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
+type NodeCfg = { owner_user_id: string | null; performer_user_id: string | null; performer_agent_id: string | null; people?: People; inherit: boolean; visible_upward: boolean; department_id: string | null; org_level_id: string | null; parent_id: string | null };
 
 const subjectLabel: Record<Subject, string> = { user: "Persoon", group: "Groep", role: "Rol", department: "Afdeling" };
 const permLabel: Record<Perm, string> = { read: "Lezen", contribute: "Voorstellen doen", own: "Beheren" };
@@ -22,6 +22,7 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
   const grants = useApi<Grant[]>(open ? `/v1/library/nodes/${id}/grants` : null);
   const audience = useApi<{ user_id: string; name: string; permission: Perm }[]>(open ? `/v1/library/nodes/${id}/audience` : null);
   const dir = useApi<Directory>(open ? "/v1/directory" : null);
+  const agents = useApi<{ agents: Agent[] }>(open ? "/v1/agents" : null);
   const [add, setAdd] = useState<{ type: Subject; subject: string; perm: Perm; rank: string }>({ type: "department", subject: "", perm: "read", rank: "" });
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -44,11 +45,23 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
       <ErrorNote error={error ?? node.error ?? grants.error ?? dir.error} />
       {n && d && (
         <div className="stack">
-          <Field label="Eigenaar"><select className="input" value={n.owner_user_id} onChange={(e) => act(async () => {
+          <Field label="Eigenaar (mens, keurt goed)"><select className="input" value={n.owner_user_id ?? ""} onChange={(e) => act(async () => {
             // Overdragen: je verliest zelf het beheer (tenzij via rol of toekenning), dus pagina opnieuw laden.
             await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { owner_user_id: e.target.value } }); window.location.reload();
           })}>
+            {!n.owner_user_id && <option value="" disabled>{n.people?.owner ? `${n.people.owner.name} (via ${n.people.owner.via})` : "Erft van boven"}</option>}
             {d.users.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+          {/* Uitvoerder: wie het werk doet, een collega of een AI-agent. Geeft geen rechten. */}
+          <Field label="Uitvoerder (collega of AI-agent)"><select className="input"
+            value={n.performer_agent_id ? `agent:${n.performer_agent_id}` : n.performer_user_id ? `user:${n.performer_user_id}` : ""}
+            onChange={(e) => { const [kind, pid] = e.target.value.split(":"); act(() => api(`/v1/library/nodes/${id}`, { method: "PATCH",
+              body: { performer: e.target.value ? { kind, id: pid } : null } })); }}>
+            <option value="">{n.parent_id ? `Erft van boven${n.people?.performer?.via ? `: ${n.people.performer.name} (via ${n.people.performer.via})` : ""}` : "Niet ingesteld"}</option>
+            <optgroup label="Collega's">{d.users.map((o) => <option key={o.id} value={`user:${o.id}`}>{o.name}</option>)}</optgroup>
+            <optgroup label="AI-agents">{(agents.data?.agents ?? []).filter((a) => a.status === "active" || a.id === n.performer_agent_id)
+              .map((a) => <option key={a.id} value={`agent:${a.id}`}>{a.name}{a.status === "retired" ? " (buiten dienst)" : ""}</option>)}</optgroup>
+          </select></Field>
+          {agents.data && !agents.data.agents.length && <p className="muted">Nog geen AI-agents. Een beheerder voegt ze toe onder Instellingen, AI-agents.</p>}
           <div className="row">
             {<Field label="Afdeling"><select className="input" value={n.department_id ?? ""} onChange={(e) => patch({ department_id: e.target.value || null })}>
               {n.parent_id && <option value="">Erft van boven</option>}

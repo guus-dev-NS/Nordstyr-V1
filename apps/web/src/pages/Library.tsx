@@ -5,6 +5,7 @@ import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
 import { FlowEditor } from "./FlowEditor";
+import { PeopleTags } from "../components/People";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
 import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
@@ -76,7 +77,7 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
             <h1>{p.title}</h1>
             <div className="row">
               {p.version ? <span className="tag tag-ok">v{p.version} goedgekeurd</span> : <span className="tag tag-line">nog niet goedgekeurd</span>}
-              {p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
+              {p.people ? <PeopleTags people={p.people} /> : p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
           {/* Eigenaren beheren in tabbladen; wie alleen leest of bijdraagt ziet alleen de inhoud. */}
