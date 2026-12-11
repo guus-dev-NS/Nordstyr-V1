@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
-import { topLevel, useMethodology } from "../methodology";
+import { childOf, levelName, plural, topLevel, useMethodology } from "../methodology";
 
 type Options = { model: string | null; max_bytes: number };
 const errors: Record<string, string> = {
@@ -12,7 +12,7 @@ const errors: Record<string, string> = {
   too_large: "Het bestand is te groot.",
   no_model: "Er is geen taalmodel beschikbaar om het document te splitsen. Kies onder Instellingen > AI-model een model, of zet het splitsen uit.",
   model_failed: "Het taalmodel kon dit document niet splitsen. Probeer het opnieuw of importeer zonder splitsen.",
-  level: "Splitsen in proces, taken en stappen kan alleen op een afdeling of een proces.",
+  level: "Importeren kan niet op dit onderdeel. Kies een andere afdeling of pagina.",
 };
 
 export function Capture() {
@@ -29,6 +29,11 @@ export function Capture() {
   const [done, setDone] = useState<{ href: string; title: string; detail?: string } | null>(null);
   // Splitsen = een heel proces in een afdeling (alleen afdelingen). Anders: aanvullen op een bestaande pagina, met pad.
   const tree = !!options.data?.model && split;
+  const top = topLevel(meth);
+  const proc = top === undefined ? undefined : childOf(meth, top);          // laag die een import aanmaakt
+  const task = proc === undefined ? undefined : childOf(meth, proc);
+  const step = task === undefined ? undefined : childOf(meth, task);
+  const lc = (p?: number) => (p === undefined ? "" : levelName(meth, p).toLowerCase());
   const kasten = targets.data?.filter((t) => t.position === topLevel(meth)) ?? [];
   const pages = (targets.data ?? []).map((t) => ({ ...t, label: [...(t.path ?? []), t.title].join(" › ") }))
     .sort((a, b) => a.label.localeCompare(b.label, "nl"));
@@ -47,7 +52,7 @@ export function Capture() {
     try {
       if (tree) {
         const r = await api<{ id: string; tasks: number; decisions: number; steps: number }>(`/v1/library/nodes/${node}/import`, { method: "POST", body: form });
-        setDone({ href: `#/proposals/import/${r.id}`, title, detail: `${r.tasks} taken, ${r.decisions} beslispunten, ${r.steps} stappen` });
+        setDone({ href: `#/proposals/import/${r.id}`, title, detail: `${r.tasks} ${task === undefined ? "onderdelen" : plural(lc(task))}, ${r.decisions} beslispunten, ${r.steps} ${step === undefined ? "onderdelen" : plural(lc(step))}` });
       } else {
         const r = await api<{ version: number }>(`/v1/library/nodes/${node}/import`, { method: "POST", body: form });
         setDone({ href: `#/proposals/${node}/${r.version}`, title });
@@ -70,7 +75,7 @@ export function Capture() {
           : <form className="stack import-form" onSubmit={submit}>
             {options.data?.model && <div className="row" role="radiogroup" aria-label="Wat wil je importeren?">
               <label className="check"><input type="radio" name="mode" checked={split} onChange={() => pick(true)} />
-                <span>Nieuw proces (wordt proces, taken, stappen en schema)</span></label>
+                <span>Nieuw {lc(proc) || "onderdeel"} (wordt {[proc, task, step].filter((x) => x !== undefined).map((x, i) => i === 0 ? lc(x) : plural(lc(x))).join(", ")} en schema)</span></label>
               <label className="check"><input type="radio" name="mode" checked={!split} onChange={() => pick(false)} />
                 <span>Bestaande pagina aanvullen</span></label>
             </div>}
