@@ -1,6 +1,6 @@
 // Volgorde van taken (op een Proces) of stappen (op een Taak): lijst met slepen en pijltjes, beslispunten met takken,
 // "tegelijk" en "pas na". Wie 'own' heeft bewerkt direct (met audit); anderen lezen. Het schema (ProcessFlow + elkjs)
-// staat achter "Toon schema", standaard dicht, en wordt pas geladen als iemand het opent; open/dicht onthoudt de browser.
+// staat achter "Toon schema", standaard dicht, en wordt pas geladen als iemand het opent; open/dicht wordt niet onthouden.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, type Flow, type FlowBranch, type FlowItem, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
@@ -9,8 +9,6 @@ import { useApi } from "../useApi";
 const ready = { ready: ["klaar", "tag-ok"], waiting: ["wacht", "tag-revise"], gap: ["gat", "tag-line"] } as const;
 type Toast = { text: string; undo?: () => Promise<unknown> };
 const ProcessFlow = lazy(() => import("../components/ProcessFlow"));
-const SCHEMA_KEY = "nordstyr.flowSchema";
-const schemaOpen = () => { try { return localStorage.getItem(SCHEMA_KEY) === "open"; } catch { return false; } };
 
 export function FlowEditor({ id }: { id: string }) {
   const flow = useApi<Flow>(`/v1/library/nodes/${id}/flow`);
@@ -19,8 +17,8 @@ export function FlowEditor({ id }: { id: string }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const drag = useRef<number | null>(null);
-  const [schema, setSchema] = useState(schemaOpen);
-  const toggle = () => { const v = !schema; setSchema(v); try { localStorage.setItem(SCHEMA_KEY, v ? "open" : "closed"); } catch { /* privémodus */ } };
+  const [schema, setSchema] = useState(false); // standaard dicht, op elke pagina
+  const toggle = () => setSchema(!schema);
   useEffect(() => { if (flow.data) setItems(flow.data.items); }, [flow.data]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 8000); return () => clearTimeout(t); }, [toast]);
   const f = flow.data;
