@@ -27,7 +27,7 @@ function prune(ns: TNode[], off: Set<string>, titles: Record<string, string>): T
 function asFlow(tasks: TNode[]): FlowItem[] {
   const title = new Map(tasks.map((t) => [t.key, t.title]));
   return tasks.map((t) => ({ id: t.key, title: t.title, flow_kind: t.kind ?? "task", flow_lane: t.lane ?? "main", flow_parallel: !!t.parallel,
-    readiness: t.text?.trim() ? "ready" : "gap",
+    readiness: t.text?.trim() ? "waiting" : "gap",
     depends_on: (t.depends_on ?? []).filter((d) => title.has(d)).map((d) => ({ id: `${t.key}>${d}`, node_id: d, title: title.get(d)! })),
     branches: t.kind === "decision" ? (t.branches ?? []).map((b, i) => {
       const target = b.kind === "node" && b.target && title.has(b.target) ? b.target : null;
@@ -103,7 +103,7 @@ export function ImportReview({ id }: { id: string }) {
 
   return (
     <>
-      <div className="crumbs"><a href="#/proposals">Voorstellen</a><span>/ Import {d.title}</span></div>
+      <div className="crumbs"><a href="#/proposals">Voorstellen</a><span className="cur">Import {d.title}</span></div>
       <div className="head"><h1>{d.title} · importvoorstel</h1></div>
       <ErrorNote error={error ?? p.error} />
       {d.status === "applied" && <div className="notice">Goedgekeurd en aangemaakt.{" "}

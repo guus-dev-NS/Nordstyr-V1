@@ -152,4 +152,17 @@ describe("importvoorstel met boom", () => {
     expect((await upload("owner", ids.open)).status).toBe(503);
     vi.stubEnv("MISTRAL_API_KEY", "test-key");
   });
+
+  it("lege kop-taak gevolgd door de taak met stappen wordt één taak; geen 'pas na' tussen opeenvolgende taken", () => {
+    const t = (key: string, title: string, o: object = {}) => ({ key, title, kind: "task", side: false, parallel_with_previous: false, role: "", description: "",
+      rules: [], branches: [], depends_on: [], steps: [], ...o });
+    const x = { process_title: "Retour", purpose: "", roles: [], rules: [], exceptions: [], open_questions: [], tasks: [
+      t("t1", "Retour aanmelden"),
+      t("t2", "Retouraanmelding controleren", { description: "Controleer de aanmelding.", steps: [{ title: "Order zoeken", description: "" }, { title: "Reden noteren", description: "" }] }),
+      t("t3", "Terugbetaling verwerken", { description: "Betaal terug.", depends_on: ["t2"] })] };
+    const tasks = toImportTree(validateTree(x), 3).nodes;
+    expect(tasks.map((n) => n.title)).toEqual(["Retour aanmelden", "Terugbetaling verwerken"]);
+    expect(tasks[0].children).toHaveLength(2);
+    expect(tasks[1].depends_on).toEqual([]);
+  });
 });

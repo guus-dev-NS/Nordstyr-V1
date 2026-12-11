@@ -57,7 +57,7 @@ function Review({ node, version, onDone }: { node: string; version: number; onDo
   };
   return (
     <>
-      <div className="crumbs"><a href="#/proposals">Voorstellen</a><span>/ {page.data?.title}</span></div>
+      <div className="crumbs"><a href="#/proposals">Voorstellen</a><span className="cur">{page.data?.title}</span></div>
       <div className="head"><h1>{page.data?.title} · voorstel v{version}</h1>
         <a className="btn btn-sm btn-quiet" href={`#/library/${node}`}>Naar pagina</a></div>
       <ErrorNote error={error ?? versions.error} />

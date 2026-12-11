@@ -81,9 +81,14 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
         </svg>
       </div>
       <div className="legend muted">
-        <span><i className="sw sw-ready" />✓ klaar voor AI</span>
-        <span><i className="sw sw-wait" />… wacht op goedkeuring</span>
-        <span><i className="sw sw-gap" />! nog niet beschreven</span>
+        {preview ? <>
+          <span><i className="sw sw-wait" />voorstel: nog niets goedgekeurd</span>
+          <span><i className="sw sw-gap" />! geen beschrijving</span>
+        </> : <>
+          <span><i className="sw sw-ready" />✓ klaar voor AI</span>
+          <span><i className="sw sw-wait" />… wacht op goedkeuring</span>
+          <span><i className="sw sw-gap" />! nog niet beschreven</span>
+        </>}
         <span><i className="sw sw-dep" />pas na</span>
       </div>
     </div>);
