@@ -112,7 +112,9 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [relabel, setRelabel] = useState<{ g: GEdge; label: string } | null>(null);
-  const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string } | null>(null);
+  const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string; at?: { x: number; y: number } } | null>(null);
+  // Start en Einde staan los in de editor; pas als je er zelf een pijl naartoe/vandaan trekt, wordt die getekend.
+  const [linked, setLinked] = useState({ start: false, end: false });
   const [ops, setOps] = useState<Op[]>([]);
   const hist = useRef<{ past: Op[][]; future: Op[][]; ops: Op[]; clip: { kind: Kind; title: string }[] }>({ past: [], future: [], ops: [], clip: [] });
   const [sel, setSel] = useState<string[]>([]);
@@ -185,8 +187,9 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   };
   // Kanten van elke pijl volgen waar de blokken nu staan (ook tijdens slepen).
   const shown = useMemo(() => { const m = new Map(nodes.map((n) => [n.id, n]));
-    return edges.map((e) => { const l = e.data?.g.look, s = sides(m.get(e.source), m.get(e.target), l?.bx != null && l.by != null ? { x: l.bx, y: l.by } : null);
-      return { ...e, sourceHandle: l?.from ?? s.sourceHandle, targetHandle: l?.to ?? s.targetHandle }; }); }, [nodes, edges]);
+    return edges.filter((e) => !(e.source === "start" && !linked.start) && !(e.target.startsWith("end:") && !e.data?.g.branch && !linked.end))
+      .map((e) => { const l = e.data?.g.look, s = sides(m.get(e.source), m.get(e.target), l?.bx != null && l.by != null ? { x: l.bx, y: l.by } : null);
+      return { ...e, sourceHandle: l?.from ?? s.sourceHandle, targetHandle: l?.to ?? s.targetHandle }; }); }, [nodes, edges, linked]);
   // Uiterlijk opslaan kan op een tak, een "pas na" of een volgordepijl uit een onderdeel; niet op nog niet opgeslagen takken
   // of afhankelijkheden, en niet op pijlen van Start of een groepsbalk (die hebben geen eigenaar).
   const lookable = (g?: GEdge) => !!g && (g.branch ? !isNew(g.branch.id) : g.dep ? !isNew(g.dep.id) : !!g.owner);
@@ -200,6 +203,11 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const gnode = (nid: string | null) => nodes.find((n) => n.id === nid)?.data;
 
   const onConnect = (c: Connection) => {
+    const a = gnode(c.source), b = gnode(c.target);
+    const main = items.filter((i) => i.flow_lane !== "side");
+    if (mode === "seq" && a?.kind === "start" && b && b.id === main[0]?.id) { setLinked((l) => ({ ...l, start: true })); return; }
+    if (mode === "seq" && b?.kind === "end" && a?.kind === "task" && a.id === items[items.length - 1]?.id) { setLinked((l) => ({ ...l, end: true })); return; }
+    if (mode === "seq" && (a?.kind === "start" || b?.kind === "end") && a?.kind !== "decision") setLinked((l) => ({ start: l.start || a?.kind === "start", end: l.end || b?.kind === "end" }));
     const r = connect(gnode(c.source), gnode(c.target), items, mode);
     if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text, ...op } = r; push(op as Op); setMsg({ text }); }
   };
@@ -284,17 +292,19 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     }
   };
 
-  const start = (kind: Kind, after: string | null) => setAdding({ kind, after, title: "" });
+  const start = (kind: Kind, after: string | null, at?: { x: number; y: number }) => setAdding({ kind, after, title: "", at });
   const onDrop = (e: DragEvent) => {
     const kind = e.dataTransfer.getData(DND) as Kind;
     if (kind !== "task" && kind !== "decision") return;
     e.preventDefault();
     const pos = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    start(kind, afterAt(items, ys(), pos.y));
+    start(kind, afterAt(items, ys(), pos.y), pos);
   };
   const add = () => {
     if (!adding || !adding.title.trim()) return;
-    push({ t: "add", id: tmpId(), kind: adding.kind, title: adding.title.trim(), after: adding.after });
+    const nid = tmpId();
+    push({ t: "add", id: nid, kind: adding.kind, title: adding.title.trim(), after: adding.after });
+    if (adding.at) push({ t: "pos", id: nid, x: Math.round(adding.at.x - 80), y: Math.round(adding.at.y - 24) });   // blok blijft waar je hem neerzet
     setAdding(null);
   };
   const label = (k: Kind) => (k === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`);
@@ -307,9 +317,6 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     <Actions.Provider value={actions}>
     <div className="fe" onKeyDown={keys}>
       <div className="fe-bar row">
-        <span className="muted">Sleep naar het schema:</span>
-        {chip("task")}{chip("decision")}
-        <span className="fe-sep" />
         <span className="muted">Nieuwe pijl:</span>
         <span className="fe-seg" role="group" aria-label="Soort pijl">
           <button className={`btn btn-sm ${mode === "seq" ? "btn-secondary" : "btn-quiet"}`} aria-pressed={mode === "seq"} onClick={() => setMode("seq")}>Volgende stap</button>
@@ -359,6 +366,12 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
           </div>
         </div>); })()}
       {msg && <p className={msg.error ? "fe-msg fe-err" : "fe-msg muted"} role="status">{msg.text}</p>}
+      <div className="fe-body">
+      <aside className="fe-palette" aria-label="Blokken">
+        <span className="muted fe-pal-h">Blokken</span>
+        {chip("task")}{chip("decision")}
+        <span className="muted fe-pal-n">Sleep een blok naar het canvas en verbind het met een pijl. Start en Einde staan er al; ze zijn pas verbonden als je zelf een pijl trekt.</span>
+      </aside>
       <div className="fe-canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
         <ReactFlow<FNode, FEdge> nodes={nodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} connectionMode={ConnectionMode.Loose}
           // Verwijderen loopt via onBeforeDelete (altijd false), dus hier alleen positie, maat en selectie.
@@ -375,6 +388,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable />
         </ReactFlow>
+      </div>
       </div>
     </div>
     </Actions.Provider>);
