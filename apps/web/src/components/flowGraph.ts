@@ -4,13 +4,14 @@
 // een beslispunt gaat alleen verder via zijn takken; een zijtak hangt aan de takken die ernaar wijzen en sluit daarna
 // weer aan op de volgende; "pas na" is een stippelpijl, van buiten dit proces een verwijzing. Wat de API niet levert
 // (onzichtbaar, 404-regel) bestaat hier niet: een tak naar een onzichtbaar onderdeel wordt weggelaten.
-import type { FlowItem } from "../api";
+import type { FlowItem, FlowLook } from "../api";
 
 export type GNode = { id: string; kind: "start" | "end" | "task" | "decision" | "fork" | "join" | "stub"; label: string;
   readiness?: FlowItem["readiness"]; side?: boolean; ref?: string };
-/** branch/dep: welke rij in de flow-API deze pijl is (voor de editor: verwijderen). Overige pijlen volgen uit de volgorde. */
+/** branch/dep: welke rij in de flow-API deze pijl is (voor de editor: verwijderen). Overige pijlen volgen uit de volgorde;
+ * owner = het onderdeel waar zo'n volgordepijl uit komt (daar staat zijn uiterlijk). look = opgeslagen uiterlijk. */
 export type GEdge = { id: string; from: string; to: string; label?: string; dashed?: boolean;
-  branch?: { decision: string; id: string }; dep?: { node: string; id: string } };
+  branch?: { decision: string; id: string }; dep?: { node: string; id: string }; owner?: string; look?: FlowLook };
 export type Graph = { nodes: GNode[]; edges: GEdge[] };
 
 export function buildGraph(items: FlowItem[]): Graph {
@@ -22,8 +23,9 @@ export function buildGraph(items: FlowItem[]): Graph {
     if (!ends.has(label)) { const id = `end:${ends.size}`; ends.set(label, id); nodes.push({ id, kind: "end", label }); }
     return ends.get(label)!;
   };
-  const edge = (from: string, to: string, label?: string, dashed?: boolean, meta: Pick<GEdge, "branch" | "dep"> = {}) => {
-    if (!edges.some((e) => e.from === from && e.to === to && e.label === label)) edges.push({ id: `e${edges.length}`, from, to, label, dashed, ...meta });
+  const edge = (from: string, to: string, label?: string, dashed?: boolean, meta: Pick<GEdge, "branch" | "dep" | "owner" | "look"> = {}) => {
+    const had = edges.find((e) => e.from === from && e.to === to && e.label === label);
+    if (had) Object.assign(had, meta); else edges.push({ id: `e${edges.length}`, from, to, label, dashed, ...meta });
   };
 
   // Hoofdlijn in eenheden: één taak, of een groep die tegelijk start.
@@ -72,14 +74,15 @@ export function buildGraph(items: FlowItem[]): Graph {
   items.forEach((it, i) => {
     if (it.flow_kind === "decision") {
       for (const b of it.branches) {
-        const m = { branch: { decision: it.id, id: b.id } };
+        const m = { branch: { decision: it.id, id: b.id }, look: b.look ?? null };
         if (b.kind === "next") edge(it.id, proceed(it, i), b.label, false, m);
         else if (b.kind === "end") edge(it.id, end(b.end_label || "Einde"), b.label, false, m);
         else if (b.target_id && known.has(b.target_id)) edge(it.id, b.target_id, b.label, false, m);
       }
       if (!it.branches.length) edge(it.id, proceed(it, i));
-    } else if (it.flow_lane === "side" || unitOf.get(it.id)?.members.length === 1) {
-      edge(it.id, proceed(it, i));
+    } else {
+      // In een groep bestaat de pijl naar de samenvoegbalk al; hier krijgt hij zijn eigenaar en uiterlijk.
+      edge(it.id, proceed(it, i), undefined, false, { owner: it.id, look: it.look ?? null });
     }
     // Een zijtak zonder tak die ernaar wijst hangt aan het onderdeel ervoor, zodat hij niet los zweeft.
     if (it.flow_lane === "side" && !targeted.has(it.id)) {
@@ -101,7 +104,7 @@ export function buildGraph(items: FlowItem[]): Graph {
     && !(unitOf.get(from) && unitOf.get(from) === unitOf.get(to) && unitOf.get(to)!.members.length > 1);
   for (const it of items) {
     for (const d of it.depends_on) {
-      const m = { dep: { node: it.id, id: d.id } };
+      const m = { dep: { node: it.id, id: d.id }, look: d.look ?? null };
       if (known.has(d.node_id)) { if (!implied(d.node_id, it.id)) edge(d.node_id, it.id, "pas na", true, m); }
       else {
         const id = `stub:${d.node_id}`;

@@ -144,3 +144,21 @@ describe("tak wijzigen", () => {
     expect(addOp(items, nb, { t: "rebranch", decision: "d", bid: "new:5", label: "Afgewezen" })).toEqual([{ ...nb[0], label: "Afgewezen" }]);
   });
 });
+
+describe("uiterlijk van pijlen", () => {
+  const seq = [item("a", "A", { look: { label: "klaar" } }), item("b", "B")];
+  it("volgordepijl draagt eigenaar en uiterlijk; tak en pas na hun eigen uiterlijk", () => {
+    const g = buildGraph(seq);
+    expect(g.edges.find((e) => e.from === "a" && e.to === "b")).toMatchObject({ owner: "a", look: { label: "klaar" } });
+    const dec = [item("d", "D?", { flow_kind: "decision", branches: [{ id: "x", label: "Ja", kind: "end", target_id: null, end_label: "Einde", look: { bx: 1, by: 2 } }] })];
+    expect(buildGraph(dec).edges.find((e) => e.branch)?.look).toEqual({ bx: 1, by: 2 });
+  });
+  it("één wijziging per pijl; terug naar het origineel valt weg; impact telt pijlen", () => {
+    let ops = addOp(seq, [], { t: "look", id: "a", look: { label: "klaar", bx: 5, by: 6 } });
+    ops = addOp(seq, ops, { t: "look", id: "a", look: { label: "klaar", bx: 7, by: 8 } });
+    expect(ops).toHaveLength(1);
+    expect(draftItems(seq, ops)[0].look).toEqual({ label: "klaar", bx: 7, by: 8 });
+    expect(impact(seq, ops).lines.join(" ")).toContain("1 pijl");
+    expect(addOp(seq, ops, { t: "look", id: "a", look: { label: "klaar" } })).toHaveLength(0);
+  });
+});
