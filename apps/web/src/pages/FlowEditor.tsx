@@ -6,7 +6,7 @@ import { api, type Flow, type FlowBranch, type FlowItem, type Item } from "../ap
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
 
-const ready = { ready: ["klaar", "tag-ok"], waiting: ["wacht", "tag-revise"], gap: ["gat", "tag-line"] } as const;
+const ready = { ready: ["klaar", "tag-ok"], waiting: ["wacht", "tag-revise"], gap: ["nog te beschrijven", "tag-line"] } as const;
 type Toast = { text: string; undo?: () => Promise<unknown> };
 const ProcessFlow = lazy(() => import("../components/ProcessFlow"));
 

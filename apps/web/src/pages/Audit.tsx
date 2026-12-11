@@ -14,12 +14,12 @@ const tableLabel: Record<string, string> = {
   "app.user_roles": "Roltoewijzingen", "app.tenant_modules": "Modules", "app.tenant_identity_providers": "Inlogkoppelingen",
   "gov_library.level_types": "Indeling bibliotheek", "gov_library.nodes": "Bibliotheek: kasten en pagina's",
   "gov_library.node_versions": "Bibliotheek: versies", "gov_library.grants": "Bibliotheek: zichtbaarheid",
-  "gov_library.version_sources": "Bibliotheek: importbestanden",
+  "gov_library.version_sources": "Bibliotheek: importbestanden", "gov_library.import_proposals": "Bibliotheek: importvoorstellen",
   "app.deliveries": "Leveringslog", "app.notification_state": "Meldingen gezien",
 };
 const fieldLabel: Record<string, string> = {
   name: "naam", position: "volgorde", title: "titel", status: "status", sort_key: "volgorde", owner_id: "eigenaar", department_id: "afdeling",
-  email: "e-mail", display_name: "naam", active: "actief", content: "inhoud", description: "omschrijving",
+  email: "e-mail", display_name: "naam", active: "actief", content: "inhoud", description: "omschrijving", proposal_status: "status", source_name: "bestandsnaam", version: "versie", review_due: "herzieningsdatum", visibility: "zichtbaarheid",
 };
 const fieldOf = (c: string) => fieldLabel[c] ?? c.replace(/_/g, " ");
 // Meerdere wijzigingen van dezelfde persoon aan hetzelfde onderdeel binnen enkele seconden = één handeling.
@@ -35,7 +35,7 @@ function group(items: Item[]): Group[] {
   return out;
 }
 const actionLabel: Record<string, string> = { insert: "toegevoegd", update: "gewijzigd", delete: "verwijderd" };
-export const labelOf = (t: string) => tableLabel[t] ?? t;
+export const labelOf = (t: string) => tableLabel[t] ?? (t.split(".").pop() ?? t).replace(/_/g, " ");
 
 export function Audit() {
   const facets = useApi<Facets>("/v1/audit/facets");

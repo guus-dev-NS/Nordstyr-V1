@@ -1,6 +1,7 @@
 // Instellingen > AI-model: de klant kiest zelf het taalmodel voor documentimport (recht tenant.settings).
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { isPlatformAdmin } from "../auth";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
 
@@ -43,6 +44,8 @@ function LimitsCard() {
 }
 
 function ModelCard() {
+  const [platform, setPlatform] = useState(false);
+  useEffect(() => { isPlatformAdmin().then(setPlatform); }, []);
   const s = useApi<State>("/v1/settings/ai-model");
   const [provider, setProvider] = useState("default");
   const [model, setModel] = useState("");
@@ -83,7 +86,7 @@ function ModelCard() {
             : <input className="input" value={model} placeholder={chosen.default_model || "naam van het model of de deployment"}
                 onChange={(e) => setModel(e.target.value)} required={!chosen.default_model} />}
         </Field>}
-        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; NordStyr beheert de sleutels als secret van de API. Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</p>}
+        {s.data.providers.some((p) => !p.available) && <p className="muted">Aanbieders zonder sleutel zijn grijs; Deze zijn nog niet door NordStyr geactiveerd. Wil je er een gebruiken? Neem contact op met NordStyr.{platform && <> Ontbrekend: {s.data.providers.filter((p) => !p.available).map((p) => `${p.label} (${p.missing.length ? p.missing.join(", ") : "model nodig"})`).join("; ")}.</>}</p>}
         <div className="row"><button className="btn btn-primary">Opslaan</button>{saved && <span className="muted">Opgeslagen.</span>}</div>
       </form>}
     </Card>

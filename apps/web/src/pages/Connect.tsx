@@ -45,7 +45,7 @@ export function Connect() {
             <li>Authenticatie: OAuth 2.0, type "Dynamic discovery". Kies Create en daarna Next.</li>
             <li>Maak een verbinding, log in met Microsoft, kies Toestaan en dan "Add to agent".</li>
           </ol>
-          <p className="muted">Nog in test. Werkt het niet, laat het ons weten.</p>
+          <p className="muted">Deze koppeling is nieuw en wordt nog getest. Loop je ergens vast, laat het ons dan weten.</p>
         </Card>
       </div>
       <p className="muted">Andere toepassingen die MCP met OAuth ondersteunen werken met dezelfde URL. Wat er aan elke toepassing geleverd is, zie je in het <a href="#/deliveries">leveringslog</a>.</p>
