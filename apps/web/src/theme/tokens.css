@@ -36,6 +36,7 @@
   --ns-space-4: 4px; --ns-space-8: 8px; --ns-space-12: 12px; --ns-space-16: 16px;
   --ns-space-24: 24px; --ns-space-32: 32px; --ns-space-48: 48px;
   --ns-r-tag: 999px; --ns-r-ctl: 12px; --ns-r-card: 20px; --ns-r-panel: 24px; --ns-r-btn: 999px;
+  --ns-brand-bg: #0F1E4A; --ns-brand-fg: #FFFFFF;
   --ns-rail-width: 84px; --ns-sub-width: 232px;
   --ns-hair: 1px solid var(--ns-line);
   --ns-fast: 120ms ease-out;
@@ -49,6 +50,7 @@
 }
 
 [data-theme="dark"] {
+  --ns-brand-bg: #1E3A8A; --ns-brand-fg: #FFFFFF;
   --ns-paper: #04060C; --ns-surface: rgba(255,255,255,.04); --ns-surface-solid: #0A0F1C; --ns-scrim: rgba(0,0,0,.65); --ns-mist: rgba(255,255,255,.07); --ns-line: rgba(255,255,255,.12);
   --ns-ink: #EEF2F8; --ns-muted: #9AA6B8; --ns-on-accent: #04060C;
   --ns-slate: #EEF2F8; --ns-slate-2: #CBD5E1; --ns-slate-3: rgba(255,255,255,.34); --ns-slate-4: rgba(255,255,255,.18);
