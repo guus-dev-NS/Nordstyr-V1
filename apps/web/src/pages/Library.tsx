@@ -245,6 +245,8 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const [top, setTop] = useState(2);
   const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
   if (!types?.length) return null;
   const next = parent ? position + 1 : top;
   if (parent && (position <= 1 || next > 5)) return null;   // onder een bibliotheekstuk en een stap kan niets
@@ -253,26 +255,30 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
     <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
   if (!parent && !depts.data) return null;
   const create = async () => {
+    if (busy || !title.trim()) return;
+    setBusy(true); setError(null); setAdded(null);
     try {
       const d = dept || depts.data?.[0]?.id;
       const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
         ...(parent ? {} : { level_type_id: types.find((t) => t.position === top)!.id,
           department_id: d }) } });
-      setTitle(""); onDone(); go(`library/${n.id}`);
+      setTitle(""); setAdded(n.title ?? title); onDone();
     } catch (e) { setError(e as Error); }
+    finally { setBusy(false); }
   };
   return (
     <Card title={`${label} toevoegen`}>
       <ErrorNote error={error} />
-      <div className="row">
+      <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         {!parent && <Field label="Soort"><select className="input" value={top} onChange={(e) => setTop(Number(e.target.value))}>
           <option value={2}>{nameAt(types, 2)} (afdeling)</option>
           <option value={1}>{nameAt(types, 1)} (strategie, missie, visie, besluit)</option></select></Field>}
         {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
-        <Field label="Titel"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <button className="btn btn-primary" disabled={!title.trim()} onClick={create}>Toevoegen</button>
-      </div>
+        <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
+        <button type="submit" className="btn btn-primary" disabled={!title.trim() || busy}>{busy ? "Bezig…" : "Toevoegen"}</button>
+      </form>
+      {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
     </Card>
   );
 }
