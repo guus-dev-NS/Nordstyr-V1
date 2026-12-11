@@ -4,7 +4,14 @@ import { useApi } from "./useApi";
 export type MethodLevel = { position: number; name: string; children: number[]; has_flow: boolean; org_wide: boolean };
 export type Methodology = { module: string; levels: MethodLevel[] };
 
-export const useMethodology = () => useApi<Methodology>("/v1/methodology");
+// Standaardnamen uit oudere tenants kunnen Engels zijn: toon altijd de Nederlandse laagnaam.
+const NL: Record<string, string> = { task: "Taak", process: "Proces", step: "Stap", department: "Afdeling" };
+export const nlLevel = (n: string) => NL[n.trim().toLowerCase()] ?? n;
+
+export const useMethodology = () => {
+  const r = useApi<Methodology>("/v1/methodology");
+  return r.data?.levels ? { ...r, data: { ...r.data, levels: r.data.levels.map((l) => ({ ...l, name: nlLevel(l.name) })) } } : r;
+};
 
 const at = (m: Methodology | null | undefined, pos: number) => m?.levels?.find((l) => l.position === pos);
 /** Laag voor stukken van de hele organisatie (strategie, missie, visie). */

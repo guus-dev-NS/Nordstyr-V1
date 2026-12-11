@@ -30,7 +30,6 @@ export function DrawProcess() {
 
   return (
     <div className="stack">
-      <div className="crumbs"><a href="#/import">Kennis vastleggen</a><span className="cur">Proces tekenen</span></div>
       <PageHead title="Proces tekenen" text={started ? title : "Teken een nieuw proces en dien het in als voorstel."}
         actions={<button type="button" className="btn btn-quiet btn-sm" onClick={() => started && dirty && !window.confirm("Je tekening gaat verloren. Annuleren?") ? undefined : go("import")}>Annuleren</button>} />
       <ol className="steps" aria-label="Stappen">

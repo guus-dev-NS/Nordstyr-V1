@@ -76,8 +76,8 @@ export function Capture() {
   const model = options.data?.model;
   const recent = useApi<Recent[]>("/v1/library/import-proposals?status=all");
   const noTargets = targets.data && targets.data.length === 0;
-  const steps = ["Kies een methode", "Kies de plek", "Kies het bestand"];
-  const stepNo = method !== "import" ? 1 : !node ? 2 : 3;
+  const steps = [tree ? "Kies de afdeling" : "Kies de pagina", "Kies het bestand"];
+  const stepNo = !node ? 1 : !file ? 2 : 3;
   return (
     <div className="stack">
       <div className="head"><div><h1>Kennis vastleggen</h1>
@@ -140,6 +140,7 @@ export function Capture() {
               : !model && <p className="muted">Er is geen taalmodel actief: het document wordt alleen omgezet naar tekst. Kijk bij <a href="#/admin/ai-model">Instellingen › AI-model</a> wat er ontbreekt.</p>}
             <div className="row">
               <button className="btn btn-primary" disabled={busy || !node || !file}>{busy ? (tree ? "Bezig met splitsen (kan een minuut duren)..." : "Bezig met importeren...") : "Importeren"}</button>
+              {!busy && (!node || !file) && <span className="muted" role="note">{!node && !file ? `Kies ${tree ? "een afdeling" : "een pagina"} en een bestand` : !node ? `Kies ${tree ? "een afdeling" : "een pagina"}` : "Kies een bestand"}</span>}
               <button type="button" className="btn btn-secondary" onClick={() => setMethod(null)}>Andere methode</button>
             </div>
           </form>}
