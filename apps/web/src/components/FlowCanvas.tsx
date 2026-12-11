@@ -57,6 +57,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
   const [nodes, setNodes] = useState<FNode[]>([]);
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [relabel, setRelabel] = useState<{ decision: string; bid: string; label: string } | null>(null);
   const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string } | null>(null);
   const [ops, setOps] = useState<Op[]>([]);
   const hist = useRef<{ past: Op[][]; future: Op[][]; ops: Op[]; clip: { kind: Kind; title: string }[] }>({ past: [], future: [], ops: [], clip: [] });
@@ -100,7 +101,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
           selectable: editable, deletable: editable, data: { ...n, editable: editable || n.kind === "stub" } };
       }));
       setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "smoothstep",
-        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: !!(e.branch || e.dep), deletable: !!(e.branch || e.dep),
+        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: !!(e.branch || e.dep), deletable: !!(e.branch || e.dep), reconnectable: !!(e.branch || e.dep) ? "target" : false,
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { g: e } })));
     }, () => live && setMsg({ text: "Het schema kon niet worden opgebouwd.", error: true }));
     return () => { live = false; };
@@ -182,6 +183,20 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
   const actions = useMemo(() => ({ busy, single: sel.length <= 1, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
     remove: (nid: string) => void rf.deleteElements({ nodes: [{ id: nid }] }) }), [busy, base, rf, sel.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const onReconnect = (old: FEdge, c: Connection) => {
+    const g = old.data?.g, from = gnode(c.source), to = gnode(c.target);
+    if (!g || !from || !to || c.source !== old.source) { setMsg({ text: "Hang een pijl alleen om aan de kant van het doel.", error: true }); return; }
+    if (g.branch) {
+      if (to.kind === "end") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "end", target_id: null, end_label: to.label });
+      else if (to.kind === "task" || to.kind === "decision") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "node", target_id: to.id, end_label: null });
+      else setMsg({ text: "Een tak gaat naar een taak, beslispunt of einde.", error: true });
+    } else if (g.dep) {
+      const r = connect(from, to, items);
+      if ("error" in r) { setMsg({ text: r.error, error: true }); return; }
+      push({ t: "undep", node: g.dep.node, did: g.dep.id }); const { text: _t, ...op } = r; push(op as Op);
+    }
+  };
+
   const start = (kind: Kind, after: string | null) => setAdding({ kind, after, title: "" });
   const onDrop = (e: DragEvent) => {
     const kind = e.dataTransfer.getData(DND) as Kind;
@@ -214,7 +229,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.clip.length} onClick={paste} title="Ctrl+V">Plak</button>
         {sel.length > 1 && <button className="btn btn-quiet btn-sm" disabled={busy} onClick={removeSel}>Verwijder selectie ({sel.length})</button>}
         <button className="btn btn-quiet btn-sm" disabled={busy} onClick={arrange}>Automatisch ordenen</button>
-        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Niets wordt bewaard tot je op Opslaan klikt.</span>
+        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een tak om hem een naam te geven; sleep het pijlpunt om een tak of "pas na" om te hangen. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
       {adding && (
         <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -230,6 +245,13 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>Opslaan…</button>
           <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => commit([])}>Wijzigingen weggooien</button>
         </div>)}
+      {relabel && (
+        <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); if (relabel.label.trim()) { push({ t: "rebranch", decision: relabel.decision, bid: relabel.bid, label: relabel.label.trim() }); setRelabel(null); } }}>
+          <label className="field"><span>Naam van de tak</span>
+            <input className="input" autoFocus value={relabel.label} onChange={(e) => setRelabel({ ...relabel, label: e.target.value })} /></label>
+          <button className="btn btn-primary btn-sm" disabled={!relabel.label.trim()}>Wijzigen</button>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setRelabel(null)}>Annuleren</button>
+        </form>)}
       {confirming && (() => { const im = impact(base, ops); return (
         <div className="fe-panel" role="alertdialog" aria-label="Opslaan bevestigen">
           <p><strong>Dit heeft impact op de bibliotheek:</strong></p>
@@ -245,7 +267,8 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
         <ReactFlow<FNode, FEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes}
           // Verwijderen loopt via onBeforeDelete (altijd false), dus hier alleen positie, maat en selectie.
           onNodesChange={(ch) => setNodes((ns) => ch.applyTo(ns))} onEdgesChange={(ch) => setEdges((es) => ch.applyTo(es))}
-          onConnect={onConnect} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
+          onConnect={onConnect} onReconnect={onReconnect}
+          onEdgeDoubleClick={(_, e) => { const b = e.data?.g.branch; const cur = b && items.find((i) => i.id === b.decision)?.branches.find((x) => x.id === b.id); if (b && cur) setRelabel({ decision: b.decision, bid: b.id, label: cur.label }); }} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
           snapToGrid snapGrid={[16, 16]} onSelectionChange={({ nodes: ns }) => setSel(ns.map((n) => n.id))}
           nodesConnectable={!busy} nodesDraggable={!busy} connectionRadius={48} deleteKeyCode={["Backspace", "Delete"]} fitView minZoom={0.3} maxZoom={1.5}
           proOptions={{ hideAttribution: true }}>

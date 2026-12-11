@@ -102,3 +102,14 @@ describe("hernoemen en plek", () => {
     expect(ops).toEqual([{ t: "remove", id: "c" }]);
   });
 });
+
+describe("tak wijzigen", () => {
+  it("wijzigingen aan dezelfde tak worden samengevoegd; nieuwe tak neemt ze over", () => {
+    let ops: Op[] = addOp(items, [], { t: "rebranch", decision: "d", bid: "x", label: "Akkoord" });
+    ops = addOp(items, ops, { t: "rebranch", decision: "d", bid: "x", kind: "node", target_id: "c" });
+    expect(ops).toEqual([{ t: "rebranch", decision: "d", bid: "x", label: "Akkoord", kind: "node", target_id: "c" }]);
+    expect(draftItems(items, ops)[1].branches[0]).toMatchObject({ label: "Akkoord", kind: "node", target_id: "c" });
+    const nb: Op[] = [{ t: "branch", decision: "d", bid: "new:5", label: "Nee", kind: "end", end_label: "Einde" }];
+    expect(addOp(items, nb, { t: "rebranch", decision: "d", bid: "new:5", label: "Afgewezen" })).toEqual([{ ...nb[0], label: "Afgewezen" }]);
+  });
+});
