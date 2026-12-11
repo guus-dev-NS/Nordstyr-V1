@@ -307,14 +307,17 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-decision.fe-ready .fe-dia polygon { fill: var(--ns-fjord-100); stroke: var(--ns-fjord-600); }
 .fe-decision.fe-waiting .fe-dia polygon { fill: var(--ns-revise-bg); stroke: var(--ns-revise); stroke-dasharray: 6 3; }
 .fe-decision.fe-gap .fe-dia polygon { stroke: var(--ns-slate-3); stroke-dasharray: 4 3; }
-.fe-start, .fe-end { border: 0; background: var(--ns-mist); border-radius: var(--ns-r-tag); }
+.fe-start, .fe-end { border: 1.5px solid var(--ns-slate-3); background: var(--ns-mist); border-radius: 999px; }
 .fe-fork, .fe-join { border: 0; padding: 0; background: var(--ns-slate-2); border-radius: 3px; }
 .fe-stub { border: 1px dashed var(--ns-slate-3); background: transparent; color: var(--ns-muted); }
 .fe-sel { box-shadow: 0 0 0 2px var(--ns-fjord-600); }
 .fe-decision.fe-sel { box-shadow: none; } .fe-decision.fe-sel .fe-dia polygon { stroke: var(--ns-fjord-600); stroke-width: 2.5; }
 .fe-label { overflow-wrap: anywhere; line-height: 1.25; }
 .fe-canvas .react-flow__handle:not(.connectable) { opacity: 0; pointer-events: none; }
-.fe-canvas .react-flow__handle.target { opacity: 0; }
+.fe-canvas .react-flow__handle { opacity: 0; transition: opacity .12s; }
+.fe-canvas .react-flow__node:hover .react-flow__handle.connectable, .fe-canvas .react-flow__node.selected .react-flow__handle.connectable,
+.fe-canvas .react-flow__handle.connectingto { opacity: 1; }
+.fe-seg { display: inline-flex; gap: 2px; }
 .fe-input { width: 100%; font: inherit; text-align: center; border: 0; border-bottom: 1px solid var(--ns-fjord-600); background: transparent; color: inherit; outline: none; }
 .fe-toolbar { display: flex; flex-direction: column; gap: var(--ns-space-1, 4px); }
 .fe-sep { width: 1px; align-self: stretch; background: var(--ns-border, currentColor); opacity: .3; }

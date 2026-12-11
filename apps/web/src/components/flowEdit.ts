@@ -5,7 +5,7 @@ import { api, type FlowItem } from "../api";
 import type { GNode } from "./flowGraph";
 
 export type Op =
-  | { t: "move"; id: string; after: string | null }
+  | { t: "move"; id: string; after: string | null; parallel?: boolean }
   | { t: "add"; id: string; kind: "task" | "decision"; title: string; after: string | null }
   | { t: "remove"; id: string }
   | { t: "rename"; id: string; title: string }
@@ -28,7 +28,8 @@ export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
     return [...list.slice(0, at), it, ...list.slice(at)];
   };
   switch (o.t) {
-    case "move": { const it = items.find((i) => i.id === o.id); return it ? place(items.filter((i) => i.id !== o.id), it, o.after) : items; }
+    case "move": { const it = items.find((i) => i.id === o.id);
+      return it ? place(items.filter((i) => i.id !== o.id), o.parallel === undefined ? it : { ...it, flow_parallel: o.parallel }, o.after) : items; }
     case "add": return place(items, { id: o.id, title: o.title, flow_kind: o.kind, flow_lane: "main", flow_parallel: false, readiness: "gap", depends_on: [],
       branches: o.kind === "decision" ? [{ id: `${o.id}:ja`, label: "Ja", kind: "next", target_id: null, end_label: null },
         { id: `${o.id}:nee`, label: "Nee", kind: "end", target_id: null, end_label: "Einde" }] : [] }, o.after);
@@ -83,7 +84,7 @@ export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
   const r = (x: string | null | undefined) => (x ? ids.get(x) ?? x : x ?? null);
   const call = (url: string, method: "POST" | "PATCH" | "DELETE", body?: object) => api<{ id: string }>(url, { method, body });
   switch (o.t) {
-    case "move": await call(`${lib}/${o.id}/flow`, "PATCH", { after: r(o.after) }); break;
+    case "move": await call(`${lib}/${o.id}/flow`, "PATCH", { after: r(o.after), ...(o.parallel === undefined ? {} : { flow_parallel: o.parallel }) }); break;
     case "add": {
       const n = await call(lib, "POST", { parent_id: parent, title: o.title });
       ids.set(o.id, n.id);
@@ -137,9 +138,18 @@ export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: 
   return { lines, severe };
 }
 
-/** Pijl van `from` naar `to`. Beslispunt: nieuwe tak (naar onderdeel of einde). Taak of verwijzing: "pas na". */
-export function connect(from: GNode | undefined, to: GNode | undefined, items: FlowItem[]): (Op & { text: string }) | { error: string } {
+export type ArrowMode = "seq" | "dep";
+type Conn = (Op & { text: string }) | { error: string };
+
+/**
+ * Pijl van `from` naar `to`, zoals in een gewone flowchart-maker. Beslispunt: nieuwe tak (naar onderdeel of einde).
+ * Volgorde (mode "seq", standaard): `to` komt direct na `from`; heeft `from` al een volgende, dan start `to` tegelijk met
+ * die volgende (tweede pijl = parallel). `insert` (pijlpunt omhangen) voegt altijd tussen. Start = vooraan, naar Einde = achteraan.
+ * mode "dep" of vanaf een verwijzing: "pas na".
+ */
+export function connect(from: GNode | undefined, to: GNode | undefined, items: FlowItem[], mode: ArrowMode = "seq", insert = false): Conn {
   if (!from || !to || from.id === to.id) return { error: "Die pijl kan niet." };
+  if (to.kind === "start") return { error: "Er gaat geen pijl naar Start." };
   if (from.kind === "decision") {
     const d = items.find((i) => i.id === from.id);
     const n = d?.branches.length ?? 0;
@@ -149,11 +159,34 @@ export function connect(from: GNode | undefined, to: GNode | undefined, items: F
     if (to.kind === "task" || to.kind === "decision") return { t: "branch", decision: from.id, bid, label, kind: "node", target_id: to.id, text: `Tak "${label}" naar ${to.label}` };
     return { error: "Een tak gaat naar een taak, beslispunt of einde." };
   }
-  const src = from.kind === "stub" ? from.ref : from.kind === "task" ? from.id : undefined;
-  if (!src) return { error: "Trek een pijl vanaf een taak of beslispunt." };
-  if (to.kind !== "task" && to.kind !== "decision") return { error: "Een \"pas na\"-pijl gaat naar een taak of beslispunt." };
-  if (items.find((i) => i.id === to.id)?.depends_on.some((d) => d.node_id === src)) return { error: "Die afhankelijkheid bestaat al." };
-  return { t: "dep", node: to.id, did: tmpId(), after_id: src, title: from.label, text: `${to.label} pas na ${from.label}` };
+  if (mode === "dep" || from.kind === "stub") {
+    const src = from.kind === "stub" ? from.ref : from.kind === "task" ? from.id : undefined;
+    if (!src) return { error: "Trek een \"pas na\"-pijl vanaf een taak." };
+    if (to.kind !== "task" && to.kind !== "decision") return { error: "Een \"pas na\"-pijl gaat naar een taak of beslispunt." };
+    if (items.find((i) => i.id === to.id)?.depends_on.some((d) => d.node_id === src)) return { error: "Die afhankelijkheid bestaat al." };
+    return { t: "dep", node: to.id, did: tmpId(), after_id: src, title: from.label, text: `${to.label} pas na ${from.label}` };
+  }
+  if (from.kind !== "start" && from.kind !== "task") return { error: "Trek een pijl vanaf een onderdeel of Start." };
+  const last = items[items.length - 1]?.id ?? null;
+  if (to.kind === "end") {
+    if (from.kind === "start") return { error: "Van Start direct naar Einde kan niet." };
+    if (from.id === last) return { error: "Dit onderdeel is al het laatste." };
+    return { t: "move", id: from.id, after: last, parallel: false, text: `${from.label} is nu het laatste onderdeel` };
+  }
+  if (to.kind !== "task" && to.kind !== "decision") return { error: "Een pijl gaat naar een onderdeel of Einde." };
+  const after = from.kind === "start" ? null : from.id;
+  const at = after ? items.findIndex((i) => i.id === after) : -1;
+  // De volgende op de hoofdlijn na `from` (met de rest van zijn groep): daar komt een tweede pijl naast.
+  let k = at + 1;
+  while (items[k] && items[k].flow_lane === "side") k++;
+  const next = items[k];
+  if (next?.id === to.id && !next.flow_parallel) return { error: "Die pijl bestaat al." };
+  if (!insert && next && next.id !== to.id) {
+    let g = k; while (items[g + 1]?.flow_parallel) g++;
+    if (items.slice(k, g + 1).some((i) => i.id === to.id)) return { error: "Die pijl bestaat al." };
+    return { t: "move", id: to.id, after: items[g].id, parallel: true, text: `${to.label} start nu tegelijk met ${next.title}` };
+  }
+  return { t: "move", id: to.id, after, parallel: false, text: from.kind === "start" ? `${to.label} is nu het eerste onderdeel` : `${to.label} komt nu direct na ${from.label}` };
 }
 
 /**
