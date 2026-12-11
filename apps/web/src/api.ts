@@ -46,8 +46,10 @@ export type Version = { version: number; status: "draft" | "proposed" | "publish
   created_at: string; created_by: string | null };
 export type MyRight = { read: boolean; contribute: boolean; own: boolean };
 
+/** Uiterlijk van een pijl in de schema-editor (alleen weergave): label, vaste kanten, één knikpunt. */
+export type FlowLook = { label?: string; from?: "t" | "r" | "b" | "l"; to?: "t" | "r" | "b" | "l"; bx?: number; by?: number } | null;
 /** Procesvolgorde (GET /v1/library/nodes/:id/flow): taken van een Proces of stappen van een Taak, in volgorde. */
-export type FlowBranch = { id: string; label: string; kind: "next" | "node" | "end"; target_id: string | null; end_label: string | null };
+export type FlowBranch = { id: string; label: string; kind: "next" | "node" | "end"; target_id: string | null; end_label: string | null; look?: FlowLook };
 export type FlowItem = { id: string; title: string; flow_kind: "task" | "decision"; flow_lane: "main" | "side"; flow_parallel: boolean; x?: number | null; y?: number | null;
-  readiness: "ready" | "waiting" | "gap" | null; depends_on: { id: string; node_id: string; title: string }[]; branches: FlowBranch[] };
+  look?: FlowLook; readiness: "ready" | "waiting" | "gap" | null; depends_on: { id: string; node_id: string; title: string; look?: FlowLook }[]; branches: FlowBranch[] };
 export type Flow = { id: string; title: string; position: number; can_edit: boolean; items: FlowItem[] };

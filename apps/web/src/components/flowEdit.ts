@@ -1,7 +1,7 @@
 // Schema-editor zonder tekenwerk: vertaalt wat iemand op het canvas doet (pijl trekken, knoop slepen, iets neerzetten)
 // naar een concept: een lijst Op's die lokaal op de volgorde wordt toegepast (applyOp) en pas bij "Opslaan" als bestaande
 // flow-API-aanroepen in volgorde wordt uitgevoerd (execOp). impact() vat samen wat opslaan verandert. Puur en los te testen.
-import { api, type FlowItem } from "../api";
+import { api, type FlowItem, type FlowLook } from "../api";
 import type { GNode } from "./flowGraph";
 
 export type Op =
@@ -14,7 +14,11 @@ export type Op =
   | { t: "unbranch"; decision: string; bid: string }
   | { t: "rebranch"; decision: string; bid: string; label?: string; kind?: "node" | "end"; target_id?: string | null; end_label?: string | null }
   | { t: "dep"; node: string; did: string; after_id: string; title: string }
-  | { t: "undep"; node: string; did: string };
+  | { t: "undep"; node: string; did: string }
+  // Uiterlijk van een pijl: volgordepijl uit een onderdeel, een tak of een "pas na".
+  | { t: "look"; id: string; look: FlowLook }
+  | { t: "branchlook"; decision: string; bid: string; look: FlowLook }
+  | { t: "deplook"; node: string; did: string; look: FlowLook };
 
 let seq = 0;
 export const tmpId = () => `new:${++seq}`;
@@ -42,6 +46,9 @@ export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
     case "unbranch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: i.branches.filter((b) => b.id !== o.bid) });
     case "dep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: [...i.depends_on, { id: o.did, node_id: o.after_id, title: o.title }] });
     case "undep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: i.depends_on.filter((d) => d.id !== o.did) });
+    case "look": return items.map((i) => i.id === o.id ? { ...i, look: o.look } : i);
+    case "branchlook": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: i.branches.map((b) => b.id === o.bid ? { ...b, look: o.look } : b) });
+    case "deplook": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: i.depends_on.map((d) => d.id === o.did ? { ...d, look: o.look } : d) });
   }
 }
 export const draftItems = (base: FlowItem[], ops: Op[]) => ops.reduce(applyOp, base);
@@ -75,6 +82,14 @@ export function addOp(base: FlowItem[], ops: Op[], o: Op): Op[] {
     const was = base.find((i) => i.id === o.id);
     return was && (was.x ?? null) === o.x && (was.y ?? null) === o.y ? rest : [...rest, o];
   }
+  if (o.t === "look" || o.t === "branchlook" || o.t === "deplook") {   // één uiterlijk per pijl; terug naar het origineel = weg
+    const key = (x: Op) => x.t === "look" ? `n:${x.id}` : x.t === "branchlook" ? `b:${x.bid}` : x.t === "deplook" ? `d:${x.did}` : null;
+    const rest = ops.filter((x) => key(x) !== key(o));
+    const was = o.t === "look" ? base.find((i) => i.id === o.id)?.look
+      : o.t === "branchlook" ? base.find((i) => i.id === o.decision)?.branches.find((b) => b.id === o.bid)?.look
+      : base.find((i) => i.id === o.node)?.depends_on.find((d) => d.id === o.did)?.look;
+    return JSON.stringify(was ?? null) === JSON.stringify(o.look ?? null) ? rest : [...rest, o];
+  }
   if (o.t === "move") return [...ops.filter((x) => !(x.t === "move" && x.id === o.id)), o];
   return [...ops, o];
 }
@@ -103,6 +118,9 @@ export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
     case "unbranch": await call(`${lib}/${o.decision}/branches/${o.bid}`, "DELETE"); break;
     case "dep": await call(`${lib}/${r(o.node)}/dependencies`, "POST", { after_id: r(o.after_id) }); break;
     case "undep": await call(`${lib}/${o.node}/dependencies/${o.did}`, "DELETE"); break;
+    case "look": await call(`${lib}/${r(o.id)}/flow`, "PATCH", { look: o.look }); break;
+    case "branchlook": await call(`${lib}/${o.decision}/branches/${o.bid}`, "PATCH", { look: o.look }); break;
+    case "deplook": await call(`${lib}/${o.node}/dependencies/${o.did}`, "PATCH", { look: o.look }); break;
   }
 }
 
@@ -124,6 +142,8 @@ export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: 
   for (const o of ops) if (o.t === "rename") lines.push(`Hernoemd: "${title(o.id)}" wordt "${o.title}"`);
   const placed = ops.filter((o) => o.t === "pos" && !ops.some((x) => x.t === "remove" && x.id === o.id)).length;
   if (placed) lines.push(`Plek in het schema gewijzigd: ${placed} ${placed === 1 ? "onderdeel" : "onderdelen"} (de volgorde blijft bepalend voor AI)`);
+  const looks = ops.filter((o) => o.t === "look" || o.t === "branchlook" || o.t === "deplook").length;
+  if (looks) lines.push(`Uiterlijk van ${looks} ${looks === 1 ? "pijl" : "pijlen"} gewijzigd (label of knik; alleen weergave)`);
   const moves = ops.filter((o) => o.t === "move");
   if (moves.length) lines.push(`Volgorde gewijzigd: ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
   for (const o of ops) {

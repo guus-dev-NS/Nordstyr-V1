@@ -3,11 +3,11 @@
 // concept (flowEdit.ts: lijst Op's, lokaal toegepast); pas bij "Opslaan" en na de impactmelding gaan ze als bestaande
 // API-aanroepen naar de server, in volgorde (niet atomair: bij een fout stopt het en laadt de lijst opnieuw). Vrije posities
 // worden bewaard (flow_x/flow_y). Geladen pas als iemand "Bewerk schema" opent. React Flow-logo verborgen (proOptions.hideAttribution).
-import { Background, ConnectionMode, Controls, Handle, MiniMap, NodeToolbar, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
-  type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, getSmoothStepPath, Handle, MiniMap, NodeToolbar, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+  type Connection, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/style.css";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { api, type FlowItem } from "../api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { api, type FlowItem, type FlowLook } from "../api";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
 import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type ArrowMode, type Op } from "./flowEdit";
 import { layout } from "./flowLayout";
@@ -18,8 +18,9 @@ type FEdge = Edge<{ g: GEdge }>;
 type Kind = "task" | "decision";
 const DND = "application/x-nordstyr-flow";
 
-const Actions = createContext<{ rename: (id: string, title: string) => void; remove: (id: string) => void; busy: boolean; single: boolean }>(
-  { rename: () => {}, remove: () => {}, busy: false, single: true });
+type Act = { rename: (id: string, title: string) => void; remove: (id: string) => void; busy: boolean; single: boolean;
+  lookable: (g?: GEdge) => boolean; setLook: (g: GEdge, look: FlowLook) => void; toFlow: (x: number, y: number) => { x: number; y: number } };
+const Actions = createContext<Act>({ rename: () => {}, remove: () => {}, busy: false, single: true, lookable: () => false, setLook: () => {}, toFlow: (x, y) => ({ x, y }) });
 const href = (d: Data) => d.id.startsWith("new:") ? null : d.readiness === "gap" ? `#/library/${d.id}/beschrijf` : `#/library/${d.id}`;
 
 function FlowNode({ id, data, selected }: NodeProps<FNode>) {
@@ -45,6 +46,34 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
     </div>);
 }
 const nodeTypes = { flow: FlowNode };
+
+// Pijl met eigen uiterlijk: label en één knikpunt. Geselecteerd verschijnt een bolletje: slepen = buigen, dubbelklik = recht.
+function LookEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, label, selected, data }: EdgeProps<FEdge>) {
+  const act = useContext(Actions);
+  const g = data?.g, look = g?.look ?? null;
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const bend = drag ?? (look?.bx != null && look.by != null ? { x: look.bx, y: look.by } : null);
+  let path: string, lx: number, ly: number;
+  if (bend) { path = `M${sourceX},${sourceY} L${bend.x},${bend.y} L${targetX},${targetY}`; lx = bend.x; ly = bend.y; }
+  else [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const text = g?.branch ? label : look?.label ?? label;
+  const can = selected && act.lookable(g);
+  const at = (dy: number) => ({ transform: `translate(-50%, -50%) translate(${lx}px, ${ly + dy}px)` });
+  return (<>
+    <BaseEdge id={id} path={path} markerEnd={markerEnd} />
+    <EdgeLabelRenderer>
+      {text && <div className="fe-elabel" style={at(can ? -16 : 0)}>{text}</div>}
+      {can && g && (
+        <div className="fe-bend nodrag nopan" style={at(0)} title="Sleep om de pijl te buigen; dubbelklik om hem recht te zetten"
+          onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); setDrag(act.toFlow(e.clientX, e.clientY)); }}
+          onPointerMove={(e) => { if (drag) setDrag(act.toFlow(e.clientX, e.clientY)); }}
+          onPointerUp={() => { if (drag) act.setLook(g, { ...look, bx: Math.round(drag.x), by: Math.round(drag.y) }); setDrag(null); }}
+          onDoubleClick={(e) => { e.stopPropagation(); const { bx: _x, by: _y, ...rest } = look ?? {}; act.setLook(g, rest); }} />)}
+    </EdgeLabelRenderer>
+  </>);
+}
+const edgeTypes = { look: LookEdge };
+const isNew = (id: string) => id.startsWith("new:");
 // Handvatten op alle vier de kanten (ConnectionMode.Loose: elk handvat is begin en eind). Een pijl kiest zelf de kanten
 // die naar elkaar toe wijzen, op basis van waar de blokken staan.
 const SIDES = [["t", Position.Top], ["r", Position.Right], ["b", Position.Bottom], ["l", Position.Left]] as const;
@@ -53,12 +82,20 @@ const seqEdge = (ns: GNode[], from: string, to: string) => {
   const k = (id: string) => ns.find((n) => n.id === id)?.kind;
   return (k(from) === "start" || k(from) === "task") && k(to) !== "fork" && k(to) !== "join";
 };
-function sides(a: FNode | undefined, b: FNode | undefined): { sourceHandle: string; targetHandle: string } {
-  if (!a || !b) return { sourceHandle: "b", targetHandle: "t" };
-  const c = (n: FNode) => ({ x: n.position.x + (n.width ?? 0) / 2, y: n.position.y + (n.height ?? 0) / 2 });
-  const dx = c(b).x - c(a).x, dy = c(b).y - c(a).y;
-  if (Math.abs(dy) >= Math.abs(dx) / 2) return dy >= 0 ? { sourceHandle: "b", targetHandle: "t" } : { sourceHandle: "t", targetHandle: "b" };
-  return dx >= 0 ? { sourceHandle: "r", targetHandle: "l" } : { sourceHandle: "l", targetHandle: "r" };
+type Pt = { x: number; y: number };
+const mid = (n?: FNode): Pt | null => n ? { x: n.position.x + (n.width ?? 0) / 2, y: n.position.y + (n.height ?? 0) / 2 } : null;
+const side = (from: Pt, to: Pt): "t" | "r" | "b" | "l" => {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  return Math.abs(dy) >= Math.abs(dx) / 2 ? (dy >= 0 ? "b" : "t") : (dx >= 0 ? "r" : "l");
+};
+const flip = { t: "b", b: "t", l: "r", r: "l" } as const;
+/** Kanten van een pijl: naar elkaar toe; met een knik: het begin wijst naar de knik en het eind komt uit de knik. */
+function sides(a?: FNode, b?: FNode, bend?: Pt | null): { sourceHandle: string; targetHandle: string } {
+  const pa = mid(a), pb = mid(b);
+  if (!pa || !pb) return { sourceHandle: "b", targetHandle: "t" };
+  if (bend) return { sourceHandle: side(pa, bend), targetHandle: side(pb, bend) };
+  const s0 = side(pa, pb);
+  return { sourceHandle: s0, targetHandle: flip[s0] };
 }
 
 // draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de kennisbank maar geeft het getekende schema aan
@@ -74,12 +111,15 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const [nodes, setNodes] = useState<FNode[]>([]);
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const [relabel, setRelabel] = useState<{ decision: string; bid: string; label: string } | null>(null);
+  const [relabel, setRelabel] = useState<{ g: GEdge; label: string } | null>(null);
   const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string } | null>(null);
   const [ops, setOps] = useState<Op[]>([]);
   const hist = useRef<{ past: Op[][]; future: Op[][]; ops: Op[]; clip: { kind: Kind; title: string }[] }>({ past: [], future: [], ops: [], clip: [] });
   const [sel, setSel] = useState<string[]>([]);
   const [mode, setMode] = useState<ArrowMode>("seq");
+  // React Flow eist een stabiele onSelectionChange; anders blijft hij opnieuw renderen ("Maximum update depth").
+  const onSel = useCallback(({ nodes: ns }: { nodes: FNode[] }) => setSel((cur) => {
+    const next = ns.map((n) => n.id); return next.length === cur.length && next.every((x, i) => x === cur[i]) ? cur : next; }), []);
   const commit = (next: Op[]) => { hist.current.past.push(hist.current.ops); hist.current.future = []; hist.current.ops = next; setOps(next); };
   const reset = () => { hist.current = { ...hist.current, past: [], future: [], ops: [] }; setOps([]); };
   const undo = () => { const h = hist.current; const p = h.past.pop(); if (!p) return; h.future.push(h.ops); h.ops = p; setOps(p); setMsg(null); };
@@ -118,7 +158,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         return { id: n.id, type: "flow", position: own ? { x: it!.x!, y: it!.y! } : { x: n.x, y: n.y }, width: n.w, height: n.h, draggable: editable,
           selectable: editable, deletable: editable, data: { ...n, editable: editable || n.kind === "stub" } };
       }));
-      setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "smoothstep",
+      setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "look",
         className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: true, deletable: !!(e.branch || e.dep),
         reconnectable: e.branch || e.dep ? "target" : seqEdge(pl.nodes, e.from, e.to),
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { g: e } })));
@@ -145,7 +185,17 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   };
   // Kanten van elke pijl volgen waar de blokken nu staan (ook tijdens slepen).
   const shown = useMemo(() => { const m = new Map(nodes.map((n) => [n.id, n]));
-    return edges.map((e) => ({ ...e, ...sides(m.get(e.source), m.get(e.target)) })); }, [nodes, edges]);
+    return edges.map((e) => { const l = e.data?.g.look, s = sides(m.get(e.source), m.get(e.target), l?.bx != null && l.by != null ? { x: l.bx, y: l.by } : null);
+      return { ...e, sourceHandle: l?.from ?? s.sourceHandle, targetHandle: l?.to ?? s.targetHandle }; }); }, [nodes, edges]);
+  // Uiterlijk opslaan kan op een tak, een "pas na" of een volgordepijl uit een onderdeel; niet op nog niet opgeslagen takken
+  // of afhankelijkheden, en niet op pijlen van Start of een groepsbalk (die hebben geen eigenaar).
+  const lookable = (g?: GEdge) => !!g && (g.branch ? !isNew(g.branch.id) : g.dep ? !isNew(g.dep.id) : !!g.owner);
+  const lookOp = (g: GEdge, l: FlowLook): Op | null => {
+    const clean = Object.fromEntries(Object.entries(l ?? {}).filter(([, v]) => v !== undefined && v !== "")) as NonNullable<FlowLook>;
+    const look = Object.keys(clean).length ? clean : null;
+    return g.branch ? { t: "branchlook", decision: g.branch.decision, bid: g.branch.id, look }
+      : g.dep ? { t: "deplook", node: g.dep.node, did: g.dep.id, look } : g.owner ? { t: "look", id: g.owner, look } : null;
+  };
   const ys = () => new Map(rf.getNodes().filter((n) => n.data.editable).map((n) => [n.id, n.position.y + (n.height ?? 0) / 2]));
   const gnode = (nid: string | null) => nodes.find((n) => n.id === nid)?.data;
 
@@ -182,6 +232,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const arrange = () => {
     let next = hist.current.ops;
     for (const i of items) if (i.x != null) next = addOp(base, next, { t: "pos", id: i.id, x: null, y: null });
+    for (const e of graph.edges) if (e.look?.bx != null && lookable(e)) next = addOp(base, next, lookOp(e, (({ bx: _x, by: _y, ...r }) => r)(e.look))!);   // knikken horen bij de oude plek
     setMsg(null); commit(next); setTick((t) => t + 1);
   };
   const keys = (e: KeyboardEvent) => {
@@ -208,8 +259,10 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     return false;
   };
 
-  const actions = useMemo(() => ({ busy, single: sel.length <= 1, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
-    remove: (nid: string) => void rf.deleteElements({ nodes: [{ id: nid }] }) }), [busy, base, rf, sel.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const actions = useMemo<Act>(() => ({ busy, single: sel.length <= 1, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
+    remove: (nid: string) => void rf.deleteElements({ nodes: [{ id: nid }] }), lookable: (g) => !busy && lookable(g),
+    setLook: (g, look) => { const o = lookOp(g, look); if (o) push(o); }, toFlow: (x, y) => rf.screenToFlowPosition({ x, y }) }),
+  [busy, base, rf, sel.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onReconnect = (old: FEdge, c: Connection) => {
     const g = old.data?.g, from = gnode(c.source), to = gnode(c.target);
@@ -269,7 +322,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.clip.length} onClick={paste} title="Ctrl+V">Plak</button>
         {sel.length > 1 && <button className="btn btn-quiet btn-sm" disabled={busy} onClick={removeSel}>Verwijder selectie ({sel.length})</button>}
         <button className="btn btn-quiet btn-sm" disabled={busy} onClick={arrange}>Automatisch ordenen</button>
-        <span className="muted fe-help">Trek een pijl vanaf een punt aan elke kant van een blok naar een ander blok: dat blok komt direct erna; een tweede pijl uit hetzelfde blok laat het tegelijk starten; vanaf een beslispunt wordt het een tak. Sleep een pijlpunt naar een ander blok om de pijl om te hangen. Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een tak om hem een naam te geven. Niets wordt bewaard tot je op Opslaan klikt.</span>
+        <span className="muted fe-help">Trek een pijl vanaf een punt aan elke kant van een blok naar een ander blok: dat blok komt direct erna; een tweede pijl uit hetzelfde blok laat het tegelijk starten; vanaf een beslispunt wordt het een tak. Sleep een pijlpunt naar een ander blok om de pijl om te hangen. Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een pijl voor een tekst (bij een tak: de naam); selecteer een pijl en sleep het bolletje om hem te buigen, dubbelklik op het bolletje om hem recht te zetten. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
       {adding && (
         <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -286,10 +339,13 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
           <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => commit([])}>Wijzigingen weggooien</button>
         </div>)}
       {relabel && (
-        <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); if (relabel.label.trim()) { push({ t: "rebranch", decision: relabel.decision, bid: relabel.bid, label: relabel.label.trim() }); setRelabel(null); } }}>
-          <label className="field"><span>Naam van de tak</span>
+        <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); const t = relabel.label.trim(), g = relabel.g;
+          if (g.branch) { if (!t) return; push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, label: t }); }
+          else { const o = lookOp(g, { ...g.look, label: t || undefined }); if (o) push(o); }
+          setRelabel(null); }}>
+          <label className="field"><span>{relabel.g.branch ? "Naam van de tak" : "Tekst bij de pijl (leeg = geen)"}</span>
             <input className="input" autoFocus value={relabel.label} onChange={(e) => setRelabel({ ...relabel, label: e.target.value })} /></label>
-          <button className="btn btn-primary btn-sm" disabled={!relabel.label.trim()}>Wijzigen</button>
+          <button className="btn btn-primary btn-sm" disabled={!!relabel.g.branch && !relabel.label.trim()}>Wijzigen</button>
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => setRelabel(null)}>Annuleren</button>
         </form>)}
       {confirming && (() => { const im = impact(base, ops); return (
@@ -304,12 +360,15 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         </div>); })()}
       {msg && <p className={msg.error ? "fe-msg fe-err" : "fe-msg muted"} role="status">{msg.text}</p>}
       <div className="fe-canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
-        <ReactFlow<FNode, FEdge> nodes={nodes} edges={shown} nodeTypes={nodeTypes} connectionMode={ConnectionMode.Loose}
+        <ReactFlow<FNode, FEdge> nodes={nodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} connectionMode={ConnectionMode.Loose}
           // Verwijderen loopt via onBeforeDelete (altijd false), dus hier alleen positie, maat en selectie.
           onNodesChange={(ch) => setNodes((ns) => ch.applyTo(ns))} onEdgesChange={(ch) => setEdges((es) => ch.applyTo(es))}
           onConnect={onConnect} onReconnect={onReconnect}
-          onEdgeDoubleClick={(_, e) => { const b = e.data?.g.branch; const cur = b && items.find((i) => i.id === b.decision)?.branches.find((x) => x.id === b.id); if (b && cur) setRelabel({ decision: b.decision, bid: b.id, label: cur.label }); }} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
-          snapToGrid snapGrid={[16, 16]} onSelectionChange={({ nodes: ns }) => setSel(ns.map((n) => n.id))}
+          onEdgeDoubleClick={(_, e) => { const g = e.data?.g; if (!g) return;
+            if (g.branch) { const cur = items.find((i) => i.id === g.branch!.decision)?.branches.find((x) => x.id === g.branch!.id); if (cur) setRelabel({ g, label: cur.label }); }
+            else if (lookable(g)) setRelabel({ g, label: g.look?.label ?? "" });
+            else setMsg({ text: "Deze pijl hoort bij Start of een groep en krijgt geen eigen tekst.", error: true }); }} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
+          snapToGrid snapGrid={[16, 16]} onSelectionChange={onSel}
           nodesConnectable={!busy} nodesDraggable={!busy} connectionRadius={48} deleteKeyCode={["Backspace", "Delete"]} fitView minZoom={0.3} maxZoom={1.5}
           proOptions={{ hideAttribution: true }}>
           <Background gap={16} size={1} />
