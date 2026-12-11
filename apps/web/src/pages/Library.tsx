@@ -36,7 +36,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
       <ErrorNote error={children.error} />
       {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && meth && (
         <>
-          <ItemList title={levelName(meth, 1) || "Kompas"} items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
+          <ItemList title="Beleid & strategie" items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
           <ItemList title="Afdelingen" items={items.filter((n) => !isOrgWide(meth, n.position ?? 0))} empty="Nog geen afdelingen." />
         </>)}
@@ -87,11 +87,11 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
       )}
       {(!own || tab === "inhoud") && (
         <>
+          {p && flowChild(meth, p.position ?? 0) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
           {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload}
             describe={describe && !p.version && tick === 0 ? levelName(meth, p.position ?? 0).toLowerCase() : undefined} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
-          {p && flowChild(meth, p.position ?? 0) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
         </>
       )}
@@ -245,6 +245,7 @@ function NewNode({ parent, position, level, types: given, onDone }: { parent: st
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   if (!types?.length) return null;
   const next = parent ? childOf(meth, position) : top;
   if (!meth || next === undefined) return null;
@@ -264,15 +265,16 @@ function NewNode({ parent, position, level, types: given, onDone }: { parent: st
     } catch (e) { setError(e as Error); }
     finally { setBusy(false); }
   };
+  if (!open && !added) return <div className="row"><button className="btn btn-secondary" onClick={() => setOpen(true)}>+ {label}</button></div>;
   return (
-    <Card title={`${label} toevoegen`}>
+    <Card title={`${label} toevoegen`} actions={<button className="btn btn-sm btn-quiet" onClick={() => { setOpen(false); setAdded(null); }}>Sluiten</button>}>
       <ErrorNote error={error} />
       <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         {!parent && level === undefined && <Field label="Soort"><select className="input" value={next} onChange={(e) => setTop(Number(e.target.value))}>
           {meth.levels.filter((l) => l.org_wide || l.position === topLevel(meth)).sort((a, b) => b.position - a.position).map((l) =>
-            <option key={l.position} value={l.position}>{l.name} {l.org_wide ? "(strategie, missie, visie, besluit)" : "(afdeling)"}</option>)}</select></Field>}
+            <option key={l.position} value={l.position}>{l.name} {l.org_wide ? "(beleid & strategie)" : ""}</option>)}</select></Field>}
         {!parent && !orgNext && noDepts && <p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p>}
-        {!parent && !orgNext && !noDepts && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
+        {!parent && !orgNext && !noDepts && depts.data!.length > 1 && <Field label="Organisatieonderdeel"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
         <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
         <button type="submit" className="btn btn-primary" disabled={!title.trim() || busy || (!parent && !orgNext && noDepts)}>{busy ? "Bezig…" : "Toevoegen"}</button>
