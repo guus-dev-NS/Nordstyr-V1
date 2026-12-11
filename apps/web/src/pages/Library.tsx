@@ -73,7 +73,6 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
       <ErrorNote error={page.error} />
       {p && (
         <>
-          <Breadcrumb page={p} />
           <div className="head">
             <h1>{p.title}</h1>
             <div className="row">
@@ -102,18 +101,6 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
       {own && p && tab === "instellingen" && <NodeSettings id={id} inline onSaved={reload} />}
     </>
   );
-}
-
-// Kruimelpad: waar je bent (bijv. Kast: Sales / Proces: Offerte / Taak: Offerte maken). Elke stap is klikbaar.
-function Breadcrumb({ page }: { page: Page }) {
-  const trail = page.trail ?? [];
-  return (
-    <nav className="crumbs" aria-label="Waar je bent">
-      <a href="#/library">Kennisbank</a>
-      {trail.map((c, i) => i < trail.length - 1
-        ? <span key={c.id}><a href={`#/library/${c.id}`}><span className="crumb-level">{c.level}</span> {c.title}</a></span>
-        : <span key={c.id} className="cur" aria-current="page"><span className="crumb-level">{c.level}</span> {c.title}</span>)}
-    </nav>);
 }
 
 // Schrijven: eigenaar bewaart een concept of publiceert direct; bijdrager dient een voorstel in.
