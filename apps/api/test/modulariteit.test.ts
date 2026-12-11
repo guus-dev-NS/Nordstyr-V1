@@ -105,6 +105,13 @@ describe("modulariteit: web -> governance-module", () => {
     }
   });
 
+  it("web kent de ladder niet: geen vaste laagnummers (position === N), lagen komen uit /v1/methodology", () => {
+    for (const f of files) {
+      const n = count(readFileSync(f, "utf8"), /\bposition\s*(?:===|!==|<=|>=|<|>)\s*\d/g);
+      expect(n, `${rel(f)} vergelijkt position met een vast getal ${n}x: gebruik apps/web/src/methodology.ts`).toBe(0);
+    }
+  });
+
   it("allowlist web bevat geen verouderde tellers", () => {
     for (const [f, max] of Object.entries(WEB_LIBRARY_CALLS)) {
       const n = count(readFileSync(join(root, f), "utf8"), /\/v1\/library/g);

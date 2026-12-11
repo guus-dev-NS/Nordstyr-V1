@@ -49,7 +49,7 @@ const nodeTypes = { flow: FlowNode };
 
 // draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de kennisbank maar geeft het getekende schema aan
 // onSubmit (dat er een importvoorstel van maakt). Zelfde editor, zelfde concept en dezelfde impactmelding.
-export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void; onDirty?: (dirty: boolean) => void;
+export type Props = { id: string; items: FlowItem[]; noun: string; onChange: () => void; onDirty?: (dirty: boolean) => void;
   draft?: { onSubmit: (items: FlowItem[]) => Promise<void> } };
 export default function FlowCanvas(p: Props) {
   return <ReactFlowProvider><Canvas {...p} /></ReactFlowProvider>;
@@ -219,7 +219,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     push({ t: "add", id: tmpId(), kind: adding.kind, title: adding.title.trim(), after: adding.after });
     setAdding(null);
   };
-  const label = (k: Kind) => (k === "decision" ? "Beslispunt" : noun === "taak" ? "Taak" : "Stap");
+  const label = (k: Kind) => (k === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`);
   const chip = (k: Kind) => (
     <button key={k} className={`btn btn-secondary btn-sm fe-chip fe-chip-${k}`} draggable disabled={busy}
       onDragStart={(e) => { e.dataTransfer.setData(DND, k); e.dataTransfer.effectAllowed = "move"; }}

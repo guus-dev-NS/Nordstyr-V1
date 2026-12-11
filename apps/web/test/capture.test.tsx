@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { isMethodology, methodologyResponse } from "./methodology";
 vi.mock("../src/auth", () => ({ accessToken: async () => "tk" }));
 const { Capture } = await import("../src/pages/Capture");
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -9,6 +10,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("importeert een document als voorstel, met modelkeuze", async () => {
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (isMethodology(url)) return methodologyResponse();
     calls.push({ url, body: init?.body });
     const body = url.endsWith("/contributable-nodes") ? [{ id: "n1", title: "Retourbeleid", position: 3, path: ["Klantenservice"] },
       { id: "k1", title: "Klantenservice", position: 2, path: [] }]
@@ -36,6 +38,7 @@ it("importeert een document als voorstel, met modelkeuze", async () => {
 it("nieuw proces: kiest een afdeling en maakt een importvoorstel met boom", async () => {
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (isMethodology(url)) return methodologyResponse();
     calls.push({ url, body: init?.body });
     const body = url.endsWith("/contributable-nodes") ? [{ id: "k1", title: "Finance", position: 2, path: [] }]
       : url.endsWith("/import-options") ? { model: "Mistral m", max_bytes: 1 } : { id: "ip1", tasks: 10, decisions: 3, steps: 3 };

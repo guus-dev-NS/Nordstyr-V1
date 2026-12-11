@@ -7,6 +7,7 @@ import { go } from "../router";
 import { FlowEditor } from "./FlowEditor";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
+import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
 
 
 // Vaste ladder (10 dec 2026): Organisatiebreed en Afdeling bovenaan, daaronder Proces > Taak > Stap.
@@ -27,15 +28,16 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
   const types = useApi<LevelType[]>("/v1/library/level-types");
   const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/library/review-due");
+  const meth = useMethodology().data;
   const items = children.data ?? [];
   const list = (
     <>
       <ErrorNote error={children.error} />
-      {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && (
+      {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && meth && (
         <>
-          <ItemList title="Organisatie" items={items.filter((n) => n.position === 1)}
+          <ItemList title="Organisatie" items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
-          <ItemList title="Afdelingen" items={items.filter((n) => n.position !== 1)} empty="Nog geen afdelingen." />
+          <ItemList title="Afdelingen" items={items.filter((n) => !isOrgWide(meth, n.position ?? 0))} empty="Nog geen afdelingen." />
         </>)}
     </>);
   return (
@@ -57,6 +59,7 @@ type Tab = "inhoud" | "versies" | "bronnen" | "zichtbaarheid" | "instellingen";
 function PageView({ id, describe, onChange, list }: { id: string; describe?: boolean; onChange: () => void; list: ReactNode }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
+  const meth = useMethodology().data;
   const [tick, setTick] = useState(0);
   const [tab, setTab] = useState<Tab>("inhoud");
   const p = page.data;
@@ -85,9 +88,9 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
         <>
           {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
           {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload}
-            describe={describe && !p.version && tick === 0 ? (p.position === 5 ? "stap" : "taak") : undefined} />}
+            describe={describe && !p.version && tick === 0 ? levelName(meth, p.position ?? 0).toLowerCase() : undefined} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
-          {p && (p.position === 3 || p.position === 4) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
+          {p && flowChild(meth, p.position ?? 0) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
         </>
       )}
@@ -162,6 +165,7 @@ function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; o
   const node = useApi<Node>(open ? `/v1/library/nodes/${id}` : null);
   const owned = useApi<Owned[]>(open ? "/v1/library/owned-nodes" : null);
   const types = useApi<LevelType[]>(open ? "/v1/library/level-types" : null);
+  const meth = useMethodology().data;
   const [form, setForm] = useState<{ title: string; parent: string } | null>(null);
   const [sure, setSure] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -173,7 +177,7 @@ function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; o
   const byId = new Map((owned.data ?? []).map((o) => [o.id, o]));
   const path = (o: Owned): string => { const up = o.parent_id && byId.get(o.parent_id); return up ? `${path(up)} / ${o.title}` : o.title; };
   const below = (o: Owned): boolean => o.id === id || (!!o.parent_id && !!byId.get(o.parent_id) && below(byId.get(o.parent_id)!));
-  const targets = (owned.data ?? []).filter((o) => !below(o) && o.position === pos - 1).map((o) => ({ id: o.id, label: path(o) })).sort((a, b) => a.label.localeCompare(b.label, "nl"));
+  const targets = (owned.data ?? []).filter((o) => !below(o) && o.position === parentOf(meth, pos)).map((o) => ({ id: o.id, label: path(o) })).sort((a, b) => a.label.localeCompare(b.label, "nl"));
   const save = async () => {
     if (!f || !n) return;
     setError(null);
@@ -195,7 +199,7 @@ function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; o
           <Field label="Titel"><input className="input" value={f.title} onChange={(e) => setForm({ ...f, title: e.target.value })} /></Field>
           <Field label="Laag"><input className="input" value={types.data?.find((t) => t.position === pos)?.name ?? ""} disabled /></Field>
           <Field label="Valt onder"><select className="input" value={f.parent} onChange={(e) => setForm({ ...f, parent: e.target.value })}>
-            {pos <= 2 && <option value="">Bovenaan</option>}
+            {(isOrgWide(meth, pos) || pos === topLevel(meth)) && <option value="">Bovenaan</option>}
             {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
           <div className="row">
             <button className="btn btn-primary" disabled={!f.title.trim()} onClick={save}>Opslaan</button>
@@ -243,14 +247,17 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const types = given ?? fetched.data;
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
   const [title, setTitle] = useState("");
-  const [top, setTop] = useState(2);
+  const meth = useMethodology().data;
+  const [topSel, setTop] = useState<number | null>(null);
+  const top = topSel ?? topLevel(meth);
   const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   if (!types?.length) return null;
-  const next = parent ? position + 1 : top;
-  if (parent && (position <= 1 || next > 5)) return null;   // onder een stuk van de hele organisatie en een stap kan niets
+  const next = parent ? childOf(meth, position) : top;
+  if (!meth || next === undefined) return null;
+  if (parent && isOrgWide(meth, position)) return null;   // onder een stuk van de hele organisatie en onder de laagste laag kan niets
   const label = nameAt(types, next);
   if (!parent && depts.data && !depts.data.length) return (
     <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
@@ -261,7 +268,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
     try {
       const d = dept || depts.data?.[0]?.id;
       const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
-        ...(parent ? {} : { level_type_id: types.find((t) => t.position === top)!.id,
+        ...(parent ? {} : { level_type_id: types.find((t) => t.position === next)!.id,
           department_id: d }) } });
       setTitle(""); setAdded(n.title ?? title); onDone();
     } catch (e) { setError(e as Error); }
@@ -271,9 +278,9 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
     <Card title={`${label} toevoegen`}>
       <ErrorNote error={error} />
       <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        {!parent && <Field label="Soort"><select className="input" value={top} onChange={(e) => setTop(Number(e.target.value))}>
-          <option value={2}>{nameAt(types, 2)} (afdeling)</option>
-          <option value={1}>{nameAt(types, 1)} (strategie, missie, visie, besluit)</option></select></Field>}
+        {!parent && <Field label="Soort"><select className="input" value={next} onChange={(e) => setTop(Number(e.target.value))}>
+          {meth.levels.filter((l) => l.org_wide || l.position === topLevel(meth)).sort((a, b) => b.position - a.position).map((l) =>
+            <option key={l.position} value={l.position}>{l.name} {l.org_wide ? "(strategie, missie, visie, besluit)" : "(afdeling)"}</option>)}</select></Field>}
         {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
         <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>

@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, type Flow, type FlowBranch, type FlowItem, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
+import { flowChild, plural, useMethodology } from "../methodology";
 
 const ready = { ready: ["klaar", "tag-ok"], waiting: ["wacht", "tag-revise"], gap: ["nog te beschrijven", "tag-line"] } as const;
 type Toast = { text: string; undo?: () => Promise<unknown> };
@@ -13,6 +14,7 @@ const FlowCanvas = lazy(() => import("../components/FlowCanvas"));
 
 export function FlowEditor({ id }: { id: string }) {
   const flow = useApi<Flow>(`/v1/library/nodes/${id}/flow`);
+  const meth = useMethodology().data;
   const [items, setItems] = useState<FlowItem[]>([]);
   const [error, setError] = useState<Error | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -49,10 +51,11 @@ export function FlowEditor({ id }: { id: string }) {
     void act(() => at(next[to - 1]?.id ?? null), { text: "Volgorde gewijzigd", undo: async () => { await at(prev); flow.reload(); } }, false);
   };
   const title = (tid: string | null) => items.find((i) => i.id === tid)?.title ?? "onbekend";
-  const noun = f.position === 3 ? "taak" : "stap";
+  const noun = (flowChild(meth, f.position)?.name ?? "").toLowerCase();
+  const nouns = plural(noun);
 
   return (
-    <Card title={f.position === 3 ? "Taken in volgorde" : "Stappen in volgorde"}
+    <Card title={`${nouns[0]?.toUpperCase() ?? ""}${nouns.slice(1)} in volgorde`}
       actions={<span className="row">
         {edit && <button className="btn btn-quiet btn-sm desk-only" aria-pressed={editing} aria-controls={`schema-${id}`}
           onClick={() => { if (editing && dirty) { setLeaving(true); return; } setEditing(!editing); setSchema(false); }}>{editing ? "Klaar met bewerken" : "Bewerk schema"}</button>}
@@ -76,7 +79,7 @@ export function FlowEditor({ id }: { id: string }) {
             <ProcessFlow items={items} title={f.title} noun={noun} />
           </Suspense>)}
       </div>
-      {!items.length && <p className="muted">Nog geen {noun === "taak" ? "taken" : "stappen"}.</p>}
+      {!items.length && <p className="muted">Nog geen {nouns}.</p>}
       <ol className="flow" aria-label="Volgorde">
         {items.map((it, i) => (
           <li key={it.id} className={`flow-item${it.flow_kind === "decision" ? " dec" : ""}${it.flow_lane === "side" ? " side" : ""}`}
@@ -115,7 +118,7 @@ export function FlowEditor({ id }: { id: string }) {
             {edit && open === it.id && <Options it={it} first={i === 0} items={items} act={act} patch={patch} />}
           </li>))}
       </ol>
-      {edit && <p className="muted">Sleep aan ⋮⋮ of gebruik de pijltjes. Nieuwe {noun === "taak" ? "taken" : "stappen"} voeg je hieronder toe; markeer ze hier via Opties als beslispunt.</p>}
+      {edit && <p className="muted">Sleep aan ⋮⋮ of gebruik de pijltjes. Nieuwe {nouns} voeg je hieronder toe; markeer ze hier via Opties als beslispunt.</p>}
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>

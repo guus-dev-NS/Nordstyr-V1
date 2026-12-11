@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { isMethodology, methodologyResponse } from "./methodology";
 vi.mock("../src/auth", () => ({ accessToken: async () => "tk" }));
 const calls: { url: string; method: string; body?: unknown }[] = [];
 const item = (id: string, title: string, extra = {}) => ({ id, title, flow_kind: "task", flow_lane: "main", flow_parallel: false, readiness: "ready", depends_on: [], branches: [], ...extra });
@@ -13,6 +14,7 @@ const flow = (can_edit: boolean) => ({ id: "p", title: "Inkoop", position: 3, ca
 function mockApi(can_edit: boolean) {
   calls.length = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (isMethodology(url)) return methodologyResponse();
     calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body as string) : undefined });
     return new Response(JSON.stringify(url.endsWith("/flow") && (init?.method ?? "GET") === "GET" ? flow(can_edit) : {}), { status: 200, headers: { "content-type": "application/json" } });
   }));
