@@ -242,7 +242,7 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 
 /* Processchema (ProcessFlow): stijl van prototype v18 flowSVG, alleen tokens. */
 .pflow { margin-bottom: var(--ns-space-16); }
-.pflow-scroll { overflow-x: auto; background: var(--ns-surface); border: var(--ns-hair); border-radius: var(--ns-r-card); padding: var(--ns-space-12); }
+.pflow-scroll { position: relative; overflow-x: auto; background: var(--ns-surface); border: var(--ns-hair); border-radius: var(--ns-r-card); padding: var(--ns-space-12); }
 .pflow svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .pflow text { font-family: var(--ns-font); font-size: 14px; fill: var(--ns-ink); }
 .pflow .el { font-family: var(--ns-mono); font-size: 11px; fill: var(--ns-muted); }
@@ -338,6 +338,14 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-task { flex-direction: column; gap: 2px; }
 .fe-who { font-family: var(--ns-mono); font-size: 10px; color: var(--ns-muted); }
 .fe-who-ai { color: var(--ns-fjord-600); font-weight: 600; }
+/* Pop-up bij hover: eigenaar en uitvoerder van een blok (schema en editor). */
+.flow-pop { position: absolute; transform: translate(-50%, 6px); z-index: 20; pointer-events: none; white-space: nowrap; text-align: left;
+  background: var(--ns-surface-solid); color: var(--ns-ink); border: var(--ns-hair); border-radius: 8px; box-shadow: var(--ns-card-shadow);
+  padding: var(--ns-space-8) var(--ns-space-12); font-family: var(--ns-font); font-size: 12px; line-height: 1.5; }
+.pflow-scroll .flow-pop { margin-top: var(--ns-space-12); margin-left: var(--ns-space-12); }
+.fe-pop { display: none; left: 50%; top: 100%; }
+.fe-node:hover .fe-pop { display: block; }
+.fe-canvas .react-flow__node:hover { z-index: 1000 !important; }
 .fe-who-pick { width: auto; max-width: 220px; padding: 2px 6px; font-size: 12px; }
 .fe-canvas .react-flow__handle:not(.connectable) { opacity: 0; pointer-events: none; }
 .fe-canvas .react-flow__handle { opacity: 0; transition: opacity .12s; }

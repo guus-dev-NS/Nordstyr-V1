@@ -15,6 +15,7 @@ type PNode = Placed["nodes"][number];
 export default function ProcessFlow({ items, title, noun, preview = false }: { items: FlowItem[]; title: string; noun: string; preview?: boolean }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hover, setHover] = useState<PNode | null>(null);   // pop-up met eigenaar en uitvoerder
   useEffect(() => {
     let live = true;
     layout(buildGraph(items)).then((p) => {
@@ -55,7 +56,6 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
     const by = n.kind === "decision" ? n.y + n.h / 4 : n.y + 2;
     return (
       <>
-        {n.who && <title>{n.who.tip}</title>}
         {body}
         {w && <text textAnchor="middle" className={`t-who${n.who!.ai ? " t-who-ai" : ""}`} x={cx} y={n.y + n.h - 9}>{n.who!.text}</text>}
         {n.side && <text className="t-lane" x={n.x + 4} y={n.y - 4}>zijtak</text>}
@@ -82,9 +82,12 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
             </g>))}
           {placed.nodes.map((n) => n.ref && !preview
             ? <a key={n.id} href={href(n)} aria-label={name(n)} data-node={n.id}
+                onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n)} onBlur={() => setHover(null)}
                 onClick={n.readiness === "waiting" ? (ev) => { ev.preventDefault(); void openWaiting(n.ref!); } : undefined}>{shape(n)}</a>
-            : <g key={n.id} aria-hidden="true">{shape(n)}</g>)}
+            : <g key={n.id} aria-hidden="true" onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)}>{shape(n)}</g>)}
         </svg>
+        {hover?.who && <div className="flow-pop" role="tooltip" style={{ left: hover.x + hover.w / 2, top: hover.y + hover.h }}>
+          {hover.who.rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span> {v}</div>)}</div>}
       </div>
       <div className="legend muted">
         {preview ? <>

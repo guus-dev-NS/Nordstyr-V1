@@ -40,7 +40,8 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
             onBlur={(e) => { const t = e.currentTarget.value.trim(); if (t && t !== data.label) act.rename(id, t); }}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = data.label; e.currentTarget.blur(); } }} />
         : <span className="fe-label">{k === "stub" ? `↗ ${data.label}` : data.label}</span>}
-      {k === "task" && data.who && <span className={`fe-who${data.who.ai ? " fe-who-ai" : ""}`} title={data.who.tip}>{data.who.text}</span>}
+      {k === "task" && data.who && <span className={`fe-who${data.who.ai ? " fe-who-ai" : ""}`}>{data.who.text}</span>}
+      {data.who && <div className="flow-pop fe-pop" role="tooltip">{data.who.rows.map(([r, v]) => <div key={r}><span className="muted">{r}</span> {v}</div>)}</div>}
       {data.editable && (
         <NodeToolbar isVisible={selected && act.single} position={Position.Right} offset={10} className="fe-toolbar">
           <button className="btn btn-quiet btn-sm" disabled={act.busy} onClick={() => act.remove(id)}>Verwijderen</button>
