@@ -60,13 +60,15 @@ describe("App", () => {
     expect(await screen.findByRole("link", { name: "Instellingen" })).toBeTruthy();
   });
 
-  it("iconenbalk + submenu: Kennisbank toont de bovenste items, submenu klapt in en uit", async () => {
+  it("iconenbalk + submenu: Kennisbank valt onder Govern, submenu klapt in en uit", async () => {
     session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
     const { container } = render(<App />);
-    const subnav = within(await screen.findByRole("navigation", { name: "Menu Kennisbank" }));
-    expect(await subnav.findByRole("link", { name: "Handboek" })).toBeTruthy();
+    const subnav = within(await screen.findByRole("navigation", { name: "Menu Govern" }));
+    for (const l of ["Overzicht", "Kennisbank", "Voorstellen"]) expect(subnav.getByRole("link", { name: l })).toBeTruthy();
+    expect(subnav.getByRole("link", { name: "Kennisbank" }).getAttribute("aria-current")).toBe("page");
     const rail = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
-    expect(rail.getByRole("link", { name: "Kennisbank" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.queryByRole("link", { name: "Kennisbank" })).toBeNull();
+    expect(rail.getByRole("link", { name: "Govern" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByRole("button", { name: "Submenu inklappen" }));
     expect(container.querySelector(".nav")!.getAttribute("data-sub")).toBe("closed");
     fireEvent.click(screen.getByRole("button", { name: "Submenu uitklappen" }));

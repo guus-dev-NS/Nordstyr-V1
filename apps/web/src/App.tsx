@@ -1,7 +1,7 @@
 // App-shell: inloggen, navigatie en routes. Beheeritems alleen bij access.manage (de API dwingt dat ook af).
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ApiError, type Item, type Me } from "./api";
+import { ApiError, type Me } from "./api";
 import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
@@ -59,8 +59,6 @@ function Shell() {
   const me = useApi<Me>("/v1/me");
   // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
   const waiting = useApi<unknown[]>("/v1/proposals").data?.length ?? 0;
-  // Kennisbank-submenu: de bovenste items (afdelingen en organisatiebreed), alleen opgehaald als de Kennisbank open is.
-  const roots = useApi<Item[]>(railOf(route[0]) === "library" ? "/v1/nodes" : null);
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
   // Mobiel: hoofdmenu als lade; sluit bij elke navigatie en met Escape.
@@ -105,9 +103,8 @@ function Shell() {
   const subItems = (() => {
     if (rs === "capture") return [sub("capture", "Overzicht", section === "capture"), sub("import", "Kennis vastleggen", section === "import" && a !== "teken"),
       sub("import/teken", "Proces tekenen", section === "import" && a === "teken")];
-    if (rs === "govern") return [sub("govern", "Overzicht", section === "govern" && !a), sub("proposals", "Voorstellen", section === "proposals", waiting),
-      sub("govern/review", "Review verlopen", section === "govern" && a === "review"), sub("govern/gaps", "Taken zonder versie", section === "govern" && a === "gaps")];
-    if (rs === "library") return [sub("library", "Alles", section === "library" && !a), ...(roots.data ?? []).map(n => sub(`library/${n.id}`, n.title, a === n.id))];
+    if (rs === "govern") return [sub("govern", "Overzicht", section === "govern"), sub("library", "Kennisbank", section === "library"),
+      sub("proposals", "Voorstellen", section === "proposals", waiting)];
     if (rs === "deliver") return [sub("deliver", "Overzicht", section === "deliver"), sub("connect", "AI koppelen", section === "connect"),
       sub("deliveries", "Leveringslog", section === "deliveries")];
     if (rs === "admin") return [
@@ -195,7 +192,6 @@ const ICON = {
   ask: "M3 8a5 5 0 1 1 2 4l-2.5 1 .8-2.3A5 5 0 0 1 3 8z",
   lock: "M4.5 7.5h7v6h-7zM6 7.5V5.5a2 2 0 0 1 4 0v2",
   home: "M2.5 7.5L8 3l5.5 4.5v6h-11z",
-  book: "M3 2.5h7.5L13 5v8.5H3zM5.5 7h5M5.5 9.5h5",
   gear: "M8 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
 };
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) =>
@@ -219,15 +215,14 @@ const Logo = () => (
 const RAIL: { id: string; label: string; home: string; icon: string; sections: string[] }[] = [
   { id: "home", label: "Start", home: "home", icon: ICON.home, sections: ["home"] },
   { id: "capture", label: "Capture", home: "capture", icon: ICON.cap, sections: ["capture", "import"] },
-  { id: "govern", label: "Govern", home: "govern", icon: ICON.gov, sections: ["govern", "proposals"] },
-  { id: "library", label: "Kennisbank", home: "library", icon: ICON.book, sections: ["library"] },
+  { id: "govern", label: "Govern", home: "govern", icon: ICON.gov, sections: ["govern", "proposals", "library"] },
   { id: "deliver", label: "Deliver", home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "deliveries"] },
 ];
 const railOf = (section: string | undefined) =>
   section === "admin" || section === "platform" ? section : RAIL.find(r => r.sections.includes(section ?? ""))?.id ?? "home";
 const CRUMBS: Record<string, string[]> = {
   home: ["Start"], capture: ["Capture"], import: ["Capture", "Kennis vastleggen"], govern: ["Govern"], proposals: ["Govern", "Voorstellen"],
-  library: ["Kennisbank"], deliver: ["Deliver"], connect: ["Deliver", "AI koppelen"], deliveries: ["Deliver", "Leveringslog"],
+  library: ["Govern", "Kennisbank"], deliver: ["Deliver"], connect: ["Deliver", "AI koppelen"], deliveries: ["Deliver", "Leveringslog"],
   admin: ["Instellingen"], platform: ["Platform"],
 };
 function crumbsFor(section: string | undefined): string[] { return CRUMBS[section ?? ""] ?? []; }
