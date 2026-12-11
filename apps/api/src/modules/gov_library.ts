@@ -4,6 +4,15 @@ import type { GovernanceModule, Page } from "./types.js";
 export const govLibrary: GovernanceModule = {
   code: "gov_library",
 
+  // De vaste ladder (positie 1..5, elke laag alleen de volgende als kind); namen per tenant.
+  async describe(tx) {
+    const rows = await tx`select position, name from gov_library.level_types order by position`;
+    return { module: "gov_library", levels: rows.map((r) => {
+      const position = r.position as number;
+      return { position, name: r.name as string, children: position < 5 ? [position + 1] : [], has_flow: position >= 4, org_wide: position === 1 };
+    }) };
+  },
+
   // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant). Volgorde = sort_key, niet de titel.
   list: (tx, parent) => (parent
     ? tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id

@@ -8,9 +8,16 @@ export type Crumb = { id: string; title: string; level: string; position: number
 export type Source = { system: string; label: string; ref: string };
 export type Page = Item & { process?: string; version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 
+/** Eén laag van de methodiek van een governance-module. `has_flow`: items in deze laag hebben een plek in een
+ *  procesverloop (volgorde, beslispunten); `org_wide`: laag voor organisatiebrede items; `children`: posities die eronder mogen. */
+export type MethodLevel = { position: number; name: string; children: number[]; has_flow: boolean; org_wide: boolean };
+export type Methodology = { module: string; levels: MethodLevel[] };
+
 /** Governance-module: hoe een klant processen en kennis vastlegt (kennisbank nu; ISO, SQEME later). */
 export interface GovernanceModule {
   code: string;
+  /** Beschrijving van de methodiek van deze tenant: lagen, namen, toegestane kinderen en vlaggen. */
+  describe(tx: Tx): Promise<Methodology>;
   /** Kinderen van een item, of de bovenste laag als parent ontbreekt. Alleen zichtbare items. */
   list(tx: Tx, parent?: string): Promise<Item[]>;
   /** Eén goedgekeurd item, of null als het niet bestaat of niet zichtbaar is (wordt 404). */

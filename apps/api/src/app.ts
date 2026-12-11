@@ -68,6 +68,12 @@ app.get("/v1/me", async (c) => {
   return c.json(me);
 });
 
+// Methodiek van de tenant (lagen, namen, vlaggen), zodat de web de ladder niet hoeft te kennen. Geen module = 404.
+app.get("/v1/methodology", async (c) => {
+  const m = await run(c, async (tx) => (await governanceFor(tx))?.describe(tx) ?? null);
+  return m ? c.json(m) : c.json(notFound, 404);
+});
+
 // Inhoud komt uit de governance-module van de tenant (nu de kennisbank). Geen module, geen recht
 // of onbekend = 404 (bestaan lekt niet).
 app.get("/v1/nodes/:id", async (c) => {

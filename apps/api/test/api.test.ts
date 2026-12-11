@@ -61,6 +61,18 @@ describe("API", () => {
     expect((await get(`/v1/nodes/${ids.open}`, tk)).status).toBe(200);
   });
 
+  it("methodiek: lagen met vlaggen; zonder governance-module 404", async () => {
+    const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
+    const m = await (await get("/v1/methodology", tk)).json();
+    expect(m.module).toBe("gov_library");
+    expect(m.levels.map((l: { position: number }) => l.position)).toEqual([1, 2, 3, 4, 5]);
+    expect(m.levels.filter((l: { has_flow: boolean }) => l.has_flow).map((l: { position: number }) => l.position)).toEqual([4, 5]);
+    expect(m.levels[0]).toMatchObject({ org_wide: true, children: [2] });
+    expect(m.levels[4].children).toEqual([]);
+    await setModule(ids.t, "gov_library", false);
+    try { expect((await get("/v1/methodology", tk)).status).toBe(404); } finally { await setModule(ids.t, "gov_library", true); }
+  });
+
   it("CORS alleen voor de ingestelde webapp-origin", async () => {
     const ok = await app.request("/v1/me", { method: "OPTIONS", headers: { origin: "http://localhost:5173", "access-control-request-method": "GET" } });
     expect(ok.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
