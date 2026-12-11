@@ -116,6 +116,38 @@ export const govLibrary: GovernanceModule = {
     return new Map(rows.map((r) => [r.id as string, r.title as string]));
   },
 
+  async overview(tx) {
+    const waiting = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v
+      join gov_library.nodes n on n.id = v.node_id where v.status = 'proposed' and gov_library.can(n.id, 'own')
+      order by v.created_at limit 20`;
+    const due = await tx`select n.id, n.title, v.reviewed_at + n.review_interval as due_at
+      from gov_library.nodes n join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      where n.review_interval is not null and v.reviewed_at + n.review_interval < now() and gov_library.can(n.id, 'own')
+      order by due_at limit 20`;
+    // Taken (positie 4) per kast (positie 2), alleen wat de gebruiker mag zien (RLS).
+    const taken = await tx`with recursive t as (
+        select n.id, n.id as kast_id from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id and l.position = 2
+        union all select c.id, t.kast_id from gov_library.nodes c join t on c.parent_id = t.id)
+      select k.id as kast_id, k.title as kast, n.id, n.title, p.title as parent,
+        exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'published') as ready
+      from t join gov_library.nodes n on n.id = t.id join gov_library.level_types l on l.id = n.level_type_id and l.position = 4
+      join gov_library.nodes k on k.id = t.kast_id left join gov_library.nodes p on p.id = n.parent_id
+      order by k.title, n.title`;
+    const perKast = new Map<string, { id: string; title: string; total: number; ready: number }>();
+    for (const r of taken) {
+      const k = perKast.get(r.kast_id as string) ?? { id: r.kast_id as string, title: r.kast as string, total: 0, ready: 0 };
+      k.total++; if (r.ready) k.ready++;
+      perKast.set(k.id, k);
+    }
+    return {
+      waiting: waiting.map((r) => ({ id: r.id as string, title: r.title as string, version: r.version as number, created_at: new Date(r.created_at as string).toISOString() })),
+      review_due: due.map((r) => ({ id: r.id as string, title: r.title as string, due_at: new Date(r.due_at as string).toISOString() })),
+      tasks: { total: taken.length, ready: taken.filter((r) => r.ready).length },
+      gaps: taken.filter((r) => !r.ready).slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string, path: (r.parent as string | null) ? `${r.kast} › ${r.parent}` : (r.kast as string) })),
+      cabinets: [...perKast.values()],
+    };
+  },
+
   async openProposals(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select distinct on (v.node_id) v.node_id as id, n.title, v.version

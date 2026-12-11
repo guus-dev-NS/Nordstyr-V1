@@ -1,0 +1,22 @@
+// Overzicht Govern: tegels, balken per kast en het aandachtblok.
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { GovernOverview } from "../src/pages/GovernOverview";
+
+vi.mock("../src/api", () => ({ api: vi.fn(async () => ({
+  waiting: [{ id: "p1", title: "Inkoopproces", version: 3, created_at: "2026-12-10T10:00:00Z" }],
+  review_due: [{ id: "p2", title: "Klachtafhandeling", due_at: "2026-12-08T00:00:00Z" }],
+  tasks: { total: 4, ready: 3 },
+  gaps: [{ id: "t1", title: "Factuur controleren", path: "Finance › Facturatie" }],
+  cabinets: [{ id: "k1", title: "Finance", total: 4, ready: 3 }],
+})) }));
+afterEach(cleanup);
+
+it("toont tegels, balken per kast en aandachtspunten met actieknoppen", async () => {
+  render(<GovernOverview />);
+  await waitFor(() => expect(screen.getByText("Finance")).toBeTruthy());
+  expect(screen.getByText("75%")).toBeTruthy();
+  expect(screen.getByText("Beoordeel").getAttribute("href")).toBe("#/proposals/p1/3");
+  expect(screen.getByText(/Review verlopen: Klachtafhandeling/)).toBeTruthy();
+  expect(screen.getByText(/Factuur controleren/)).toBeTruthy();
+});
