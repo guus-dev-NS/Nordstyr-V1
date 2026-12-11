@@ -56,11 +56,10 @@ export function Capture() {
     setBusy(true); setError(null); setDone(null);
     const title = targets.data?.find((t) => t.id === node)?.title ?? "";
     try {
+      const r = await api<{ id: string; tasks: number; decisions: number; steps: number; version: number }>(`/v1/library/nodes/${node}/import`, { method: "POST", body: form });
       if (tree) {
-        const r = await api<{ id: string; tasks: number; decisions: number; steps: number }>(`/v1/library/nodes/${node}/import`, { method: "POST", body: form });
         setDone({ href: `#/proposals/import/${r.id}`, title, detail: `${r.tasks} ${task === undefined ? "onderdelen" : plural(lc(task))}, ${r.decisions} beslispunten, ${r.steps} ${step === undefined ? "onderdelen" : plural(lc(step))}` });
       } else {
-        const r = await api<{ version: number }>(`/v1/library/nodes/${node}/import`, { method: "POST", body: form });
         setDone({ href: `#/proposals/${node}/${r.version}`, title });
       }
       setFile(null); (e.target as HTMLFormElement).reset();
