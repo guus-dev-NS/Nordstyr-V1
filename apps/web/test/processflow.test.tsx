@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlowItem } from "../src/api";
 import { isMethodology, methodologyResponse } from "./methodology";
 import { buildGraph } from "../src/components/flowGraph";
-import { layout, wrap } from "../src/components/flowLayout";
+import { applyLook, layout, wrap } from "../src/components/flowLayout";
 
 vi.mock("../src/auth", () => ({ accessToken: async () => "tk" }));
 const item = (id: string, title: string, extra: Partial<FlowItem> = {}): FlowItem =>
@@ -81,6 +81,21 @@ function mockApi() {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 const { FlowEditor } = await import("../src/pages/FlowEditor");
+
+describe("applyLook (opgeslagen uiterlijk in het schema)", () => {
+  it("tekst op een pijl, een knik en een vrij geplaatst blok", async () => {
+    const items = [item("a", "A", { look: { label: "binnen 2 dagen", bx: 300, by: 90 } }), item("b", "B")];
+    const p = applyLook(await layout(buildGraph(items)), new Map());
+    const ab = p.edges.find((e) => e.from === "a" && e.to === "b")!;
+    expect(ab.label).toBe("binnen 2 dagen");
+    expect(ab.points).toHaveLength(3); expect(ab.points[1]).toEqual([300, 90]);
+    expect(p.width).toBeGreaterThanOrEqual(300);
+    const moved = applyLook(await layout(buildGraph([item("a", "A"), item("b", "B")])), new Map([["b", { x: 400, y: 10 }]]));
+    expect(moved.nodes.find((n) => n.id === "b")!.x).toBe(400);
+    expect(moved.edges.find((e) => e.from === "a" && e.to === "b")!.points).toHaveLength(2);
+    expect(moved.width).toBeGreaterThan(400);
+  });
+});
 
 describe("Toon schema", () => {
   it("standaard dicht; open tekent klikbare knopen", async () => {
