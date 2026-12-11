@@ -66,7 +66,7 @@ export function DeliverOverview() {
                 {d.no_context.items.map((q) => (
                   <div className="ci" key={q.query + q.client}>
                     <span>“{q.query}” gaf niets<span className="muted"> · {q.client} · {q.n}×</span></span>
-                    <a className="btn btn-sm btn-primary" href="#/capture">Beschrijf</a>
+                    <a className="btn btn-sm btn-primary" href="#/import">Beschrijf</a>
                   </div>))}
                 {d.open_proposals.map((p) => (
                   <div className="ci" key={p.id}>

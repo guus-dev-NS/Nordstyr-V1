@@ -8,6 +8,7 @@ import { ErrorNote } from "./components/ui";
 import { AiModel } from "./pages/AiModel";
 import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
+import { CaptureOverview } from "./pages/CaptureOverview";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
 import { GovernOverview } from "./pages/GovernOverview";
@@ -150,7 +151,8 @@ function Shell() {
           {section === "govern" && <GovernOverview />}
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
-          {section === "capture" && <Capture />}
+          {section === "capture" && <CaptureOverview />}
+          {section === "import" && <Capture />}
           {section === "platform" && platform && <Platform id={a} />}
           {section === "admin" && <div className="settings">
             <div className="head"><h1>Instellingen</h1></div>
@@ -196,12 +198,13 @@ const Logo = () => (
 );
 
 const PILLARS: { id: string; icon: string; home?: string; items: [string, string][] }[] = [
-  { id: "Capture", icon: ICON.cap, items: [["capture", "Kennis vastleggen"]] },
+  { id: "Capture", icon: ICON.cap, home: "capture", items: [["import", "Kennis vastleggen"]] },
   { id: "Govern", icon: ICON.gov, home: "govern", items: [["proposals", "Voorstellen"], ["library", "Bibliotheek"]] },
   { id: "Deliver", icon: ICON.ask, home: "deliver", items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
 ];
 function crumbsFor(section: string | undefined): string[] {
   if (section === "home") return ["Start"];
+  if (section === "capture") return ["Capture"];
   if (section === "deliver") return ["Deliver"];
   if (section === "govern") return ["Govern"];
   if (section === "admin") return ["Instellingen"];

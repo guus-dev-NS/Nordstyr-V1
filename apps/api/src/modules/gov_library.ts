@@ -148,6 +148,32 @@ export const govLibrary: GovernanceModule = {
     };
   },
 
+  async captureOverview(tx) {
+    const [imp] = await tx`select count(*)::int as n from gov_library.version_sources where created_at > now() - interval '30 days'`;
+    const mine = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id
+      where v.status = 'proposed' and v.created_by = app.current_user_id() order by v.created_at limit 20`;
+    const stale = await tx`select n.id, n.title, floor(extract(epoch from now() - v.created_at) / 86400)::int as days
+      from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id
+      where v.status = 'draft' and v.created_by = app.current_user_id() and v.created_at < now() - interval '7 days'
+      order by v.created_at limit 10`;
+    // Lege plekken: processen (positie 3) zonder taken en taken (positie 4) zonder stappen, alleen waar de lezer aan mag bijdragen.
+    const empty = await tx`select n.id, n.title, l.position as level,
+        (select string_agg(p.title, ' › ' order by d.depth desc) from (
+          with recursive up as (select n.parent_id as id, 1 as depth union all select x.parent_id, up.depth + 1 from gov_library.nodes x join up on x.id = up.id)
+          select id, depth from up where id is not null) d join gov_library.nodes p on p.id = d.id) as path
+      from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id and l.position in (3, 4)
+      where not exists (select 1 from gov_library.nodes c where c.parent_id = n.id) and gov_library.can(n.id, 'contribute')
+      order by l.position, n.title`;
+    const iso = (d: unknown) => new Date(d as string).toISOString();
+    return {
+      imported: imp.n as number,
+      mine_waiting: mine.map((r) => ({ id: r.id as string, title: r.title as string, version: r.version as number, created_at: iso(r.created_at) })),
+      stale_drafts: stale.map((r) => ({ id: r.id as string, title: r.title as string, days: r.days as number })),
+      empty_total: empty.length,
+      empty: empty.slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string, level: r.level === 3 ? "process" as const : "task" as const, path: (r.path as string | null) ?? null })),
+    };
+  },
+
   async openProposals(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select distinct on (v.node_id) v.node_id as id, n.title, v.version
