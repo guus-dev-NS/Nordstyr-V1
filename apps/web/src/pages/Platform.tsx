@@ -16,7 +16,7 @@ export function Platform({ id }: { id?: string }) {
   const tenant = tenants.data?.find((t) => t.id === id);
   return (
     <>
-      <div className="head"><h1>Platform</h1><span className="tag tag-plain">alleen team NordStyr</span></div>
+      <div className="head"><h1>Platform</h1><span className="tag tag-plain">alleen team Nordstyr</span></div>
       <ErrorNote error={tenants.error} />
       <div className="grid2">
         <div className="stack">

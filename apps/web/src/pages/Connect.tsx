@@ -22,9 +22,9 @@ export function Connect() {
         <Card title="Claude">
           <ol className="steps">
             <li>Open Claude (web of desktop), ga naar Instellingen en dan Connectors.</li>
-            <li>Kies "Aangepaste connector toevoegen", naam <b>NordStyr</b>, en plak de koppel-URL.</li>
+            <li>Kies "Aangepaste connector toevoegen", naam <b>Nordstyr</b>, en plak de koppel-URL.</li>
             <li>Klik op Verbinden, log in met Microsoft en kies Toestaan.</li>
-            <li>Vraag in een chat bijvoorbeeld: "Hoe werkt onze onboarding? Gebruik NordStyr."</li>
+            <li>Vraag in een chat bijvoorbeeld: "Hoe werkt onze onboarding? Gebruik Nordstyr."</li>
           </ol>
           <p className="muted">Bij Claude Team of Enterprise voegt een eigenaar de connector toe voor de organisatie.</p>
         </Card>
@@ -35,13 +35,13 @@ export function Connect() {
           <pre className="mono codeblock">{vscode}</pre>
           <ol className="steps" start={2}>
             <li>Start de server; VS Code opent het inloggen met Microsoft. Kies Toestaan.</li>
-            <li>Gebruik Copilot Chat in agentmodus; de NordStyr-tools staan in de lijst.</li>
+            <li>Gebruik Copilot Chat in agentmodus; de Nordstyr-tools staan in de lijst.</li>
           </ol>
         </Card>
         <Card title="Microsoft Copilot Studio">
           <ol className="steps">
             <li>Open je agent in Copilot Studio, ga naar Tools, kies "Add a tool", "New tool" en dan "Model Context Protocol".</li>
-            <li>Naam <b>NordStyr</b>, beschrijving "Goedgekeurde bedrijfskennis: processen, beleid en guardrails", en plak de koppel-URL.</li>
+            <li>Naam <b>Nordstyr</b>, beschrijving "Goedgekeurde bedrijfskennis: processen, beleid en guardrails", en plak de koppel-URL.</li>
             <li>Authenticatie: OAuth 2.0, type "Dynamic discovery". Kies Create en daarna Next.</li>
             <li>Maak een verbinding, log in met Microsoft, kies Toestaan en dan "Add to agent".</li>
           </ol>

@@ -295,7 +295,7 @@ function Sources({ id, sources, own, onChange }: { id: string; sources: Source[]
   return (
     <Card title="Externe bronnen">
       <ErrorNote error={error ?? list.error} />
-      {own && !items.length && <p className="muted">Verwijs naar kennis die in een ander systeem staat (bijv. PIM, DAM of brandbank). NordStyr slaat die inhoud niet op; de AI krijgt de verwijzing mee.</p>}
+      {own && !items.length && <p className="muted">Verwijs naar kennis die in een ander systeem staat (bijv. PIM, DAM of brandbank). Nordstyr slaat die inhoud niet op; de AI krijgt de verwijzing mee.</p>}
       <div className="list">{items.map((s, i) => (
         <div key={s.id ?? i} className="row"><a href={s.ref} target="_blank" rel="noreferrer">{s.label}</a>
           <span className="tag tag-plain">{s.system}</span><span className="spacer" />

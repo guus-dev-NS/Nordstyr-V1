@@ -38,7 +38,7 @@ export function Consent() {
         {error && <div className="notice notice-error">{error}</div>}
         {details && (<>
           <h1>{name} koppelen?</h1>
-          <p className="muted">{name}{host && ` (${host})`} vraagt toegang tot NordStyr namens jou.</p>
+          <p className="muted">{name}{host && ` (${host})`} vraagt toegang tot Nordstyr namens jou.</p>
           <ul className="muted">
             <li>Alleen lezen: goedgekeurde pagina's opzoeken en ophalen.</li>
             <li>Alleen wat jij zelf mag zien. Je rechten blijven gelden.</li>
