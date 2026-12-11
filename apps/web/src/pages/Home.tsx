@@ -11,8 +11,8 @@ type Delivery = { id: string; at: string; client: string; query: string | null; 
 type Deliveries = { items: Delivery[]; scope: "own" | "organization" };
 type GovOv = { items?: { total: number; ready: number } };
 type DelOv = { total?: number; days?: number; no_context?: { total: number } };
-type Ctx = { question: string; guardrails: Part[]; pages: Part[]; note?: string };
-type Part = { id: string; title: string; path?: string[]; owner: string | null; version: number | null };
+type Ctx = { question: string; guardrails: Part[]; documents?: Part[]; pages: Part[]; note?: string };
+type Part = { id: string; title: string; path?: string[]; owner: string | null; version: number | null; item_id?: string };
 
 const when = (d: string) => new Date(d).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = (d: string) => new Date(d).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
@@ -57,9 +57,9 @@ function ContextTest() {
     catch (e) { setError(e as Error); setRes(null); } finally { setBusy(false); }
   }
   const row = (p: Part, tag?: string) => (
-    <a key={p.id} href={tag ? `#/admin/reference/item/${p.id}` : `#/library/${p.id}`}>
+    <a key={`${p.id}-${p.title}`} href={tag ? `#/admin/reference/item/${p.item_id ?? p.id}` : `#/library/${p.id}`}>
       <span>{p.title} <span className="muted">· {p.path?.slice(0, -1).join(" › ") || "kennisbank"}{p.owner ? ` · ${p.owner}` : ""}</span></span>
-      <span className="row">{tag && <span className="tag tag-plain">{tag}</span>}<span className="tag tag-line">v{p.version}</span></span>
+      <span className="row">{tag && <span className="tag tag-plain">{tag}</span>}<span className="tag tag-line">{p.version === null ? "document" : `v${p.version}`}</span></span>
     </a>);
   return (
     <section className="stack ctx">
@@ -74,9 +74,9 @@ function ContextTest() {
       <ErrorNote error={error} />
       {res && (
         <Card title="Je AI zou dit krijgen">
-          {res.guardrails.length + res.pages.length === 0
+          {res.guardrails.length + (res.documents?.length ?? 0) + res.pages.length === 0
             ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit Nordstyr.</p>
-            : <div className="list">{res.guardrails.map((p) => row(p, "richtlijnen & bronnen"))}{res.pages.map((p) => row(p))}</div>}
+            : <div className="list">{res.guardrails.map((p) => row(p, "richtlijnen & bronnen"))}{(res.documents ?? []).map((p) => row(p, "richtlijnen & bronnen"))}{res.pages.map((p) => row(p))}</div>}
           <p className="muted">Alleen goedgekeurde versies, alleen wat jij mag lezen. Deze test staat in het leveringslog.</p>
         </Card>)}
     </section>

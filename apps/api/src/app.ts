@@ -153,7 +153,7 @@ app.post("/v1/context-test", async (c) => {
   const id = c.get("identity");
   return c.json(await run(c, async (tx) => {
     const r = await buildContext(tx, q.trim(), MAX_CONTEXT_PAGES);
-    await logDelivery(tx, id, "get_context", q.trim(), [...r.guardrails, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "api");
+    await logDelivery(tx, id, "get_context", q.trim(), [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "api");
     return r;
   }));
 });
