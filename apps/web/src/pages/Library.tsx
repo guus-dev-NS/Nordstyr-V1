@@ -9,13 +9,15 @@ import { ago, ItemStatus, ItemTable } from "../components/ItemTable";
 import { PeopleTags } from "../components/People";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
-import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
+import { type Methodology, childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
 
 
 // Vaste ladder (10 dec 2026): Kompas en Afdeling bovenaan, daaronder Proces > Taak > Stap.
 // Toevoegen is contextueel: in een afdeling alleen een proces, in een proces alleen een taak, enzovoort.
 // Eén plek voor de lagen-aanroep (modulariteitstest telt kennisbank-aanroepen per bestand).
 const LEVEL_TYPES = "/v1/library/level-types";
+const NODES_API = "/v1/library/nodes";
+const DEPTS_API = "/v1/library/owned-departments";
 const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
 
 export function Library({ id, describe }: { id?: string; describe?: boolean }) {
@@ -31,7 +33,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
     </>);
   return (
     <>
-      {id ? <PageView key={id + (describe ? "/b" : "")} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Kennisbank</h1></div>}
+      {id ? <PageView key={id + (describe ? "/b" : "")} id={id} describe={describe} onChange={children.reload} list={list} /> : <PageHead title="Kennisbank" actions={meth?.levels && <AddMenu meth={meth} types={types.data} onDone={children.reload} />} />}
       {!id && !!due.data?.length && (
         <Card title="Review nodig">
           <div className="list">{due.data.map((d) => (
@@ -39,8 +41,6 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
         </Card>
       )}
       {!id && list}
-      {!id && meth?.levels && <NewNode parent={null} position={0} level={meth.levels?.find((l) => l.org_wide)?.position} types={types.data} onDone={children.reload} />}
-      {!id && meth?.levels && <NewNode parent={null} position={0} level={topLevel(meth)} types={types.data} onDone={children.reload} />}
     </>
   );
 }
@@ -244,7 +244,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 function NewNode({ parent, position, level, types: given, onDone, open: openProp, setOpen: setOpenProp }: { parent: string | null; position: number; level?: number; types?: LevelType[] | null; onDone: () => void; open?: boolean; setOpen?: (v: boolean) => void }) {
   const fetched = useApi<LevelType[]>(given ? null : LEVEL_TYPES);
   const types = given ?? fetched.data;
-  const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
+  const depts = useApi<{ id: string; name: string }[]>(parent ? null : DEPTS_API);
   const [title, setTitle] = useState("");
   const meth = useMethodology().data;
   const [topSel, setTop] = useState<number | null>(null);
@@ -270,7 +270,7 @@ function NewNode({ parent, position, level, types: given, onDone, open: openProp
     setBusy(true); setError(null); setAdded(null);
     try {
       const d = dept || depts.data?.[0]?.id;
-      const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
+      const n = await api<Item>(NODES_API, { method: "POST", body: { parent_id: parent, title,
         ...(parent ? {} : { level_type_id: types.find((t) => t.position === next)!.id,
           department_id: orgNext ? undefined : d }) } });
       setTitle(""); setAdded(n.title ?? title); onDone();
@@ -293,6 +293,112 @@ function NewNode({ parent, position, level, types: given, onDone, open: openProp
       </form>
       {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
     </Card>
+  );
+}
+
+type Cand = { id: string; title: string; path: string };
+
+// Alle geldige ouders op een laag (positie), met kruimelpad, waar de gebruiker eigenaar is. Loopt de boom af via de generieke lijst-API.
+async function loadParents(want: number, meth: Methodology): Promise<Cand[]> {
+  const out: Cand[] = [];
+  let level: { id: string; path: string[] }[] = [{ id: "", path: [] }];
+  for (let depth = 0; depth < 8 && level.length; depth++) {
+    const lists = await Promise.all(level.map(async (n) => ({ n, kids: await api<Item[]>(n.id ? `/v1/nodes?parent=${n.id}` : "/v1/nodes") })));
+    level = [];
+    for (const { n, kids } of lists) for (const k of kids) {
+      const path = [...n.path, k.title];
+      if (k.position === want) out.push({ id: k.id, title: k.title, path: n.path.join(" › ") });
+      else if (k.position !== undefined && k.position < want && !isOrgWide(meth, k.position)) level.push({ id: k.id, path });
+    }
+  }
+  const mine = await Promise.all(out.slice(0, 80).map(async (c) => (await api<MyRight>(`${NODES_API}/${c.id}/me`).catch(() => null))?.own ? c : null));
+  return mine.filter((c): c is Cand => !!c);
+}
+
+// Zoekbare keuzelijst (combobox) met kruimelpad per optie.
+function ParentPicker({ options, value, onChange, label }: { options: Cand[]; value: string; onChange: (id: string) => void; label: string }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const sel = options.find((o) => o.id === value);
+  const shown = options.filter((o) => `${o.path} ${o.title}`.toLowerCase().includes(q.toLowerCase())).slice(0, 50);
+  return (
+    <div className="menu">
+      <input className="input" role="combobox" aria-expanded={open} aria-controls="parent-list" aria-label={label} autoComplete="off"
+        placeholder="Zoek…" value={open ? q : sel ? (sel.path ? `${sel.path} › ${sel.title}` : sel.title) : q}
+        onFocus={() => { setOpen(true); setQ(""); }} onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter" && open) { e.preventDefault(); if (shown[0]) { onChange(shown[0].id); setOpen(false); } } }} />
+      {open && <div className="flow-menu-pop" id="parent-list" role="listbox" aria-label={label} style={{ maxHeight: 240, overflowY: "auto", left: 0, right: "auto" }}>
+        {shown.length === 0 && <span className="muted">Niets gevonden.</span>}
+        {shown.map((o) => <button key={o.id} type="button" role="option" aria-selected={o.id === value} className="flow-mi"
+          onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(o.id); setOpen(false); }}>
+          <strong>{o.title}</strong>{o.path && <span className="muted"> · {o.path}</span>}</button>)}</div>}
+    </div>);
+}
+
+// Eén plus-knop voor alles wat je toevoegt. Lagen en namen komen uit de methodiek van de tenant. Bovenste lagen: direct een titel;
+// lagere lagen: eerst kiezen onder welk onderdeel het komt (zoekbare keuzelijst met pad).
+function AddMenu({ meth, types, onDone }: { meth: Methodology; types: LevelType[] | null; onDone: () => void }) {
+  const depts = useApi<{ id: string; name: string }[]>(DEPTS_API);
+  const [pos, setPos] = useState<number | null>(null);
+  const [title, setTitle] = useState("");
+  const [parent, setParent] = useState("");
+  const [dept, setDept] = useState("");
+  const [cands, setCands] = useState<Cand[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const top = topLevel(meth);
+  const levels = [...meth.levels].sort((a, b) => a.position - b.position);
+  const isTop = (p: number) => p === top || isOrgWide(meth, p);
+  const canAdd = (p: number) => !isTop(p) || isOrgWide(meth, p) || !!depts.data?.length;
+  useEffect(() => {
+    setCands(null); setParent("");
+    if (pos === null || isTop(pos)) return;
+    const up = parentOf(meth, pos);
+    if (up === undefined) { setCands([]); return; }
+    let live = true;
+    loadParents(up, meth).then((c) => { if (live) { setCands(c); if (c.length === 1) setParent(c[0]!.id); } }).catch((e) => { if (live) { setError(e as Error); setCands([]); } });
+    return () => { live = false; };
+  }, [pos]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!types?.length) return null;
+  const name = pos === null ? "" : levelName(meth, pos);
+  const create = async () => {
+    if (busy || pos === null || !title.trim()) return;
+    setBusy(true); setError(null); setAdded(null);
+    try {
+      const top1 = isTop(pos);
+      const n = await api<Item>(NODES_API, { method: "POST", body: { parent_id: top1 ? null : parent, title,
+        ...(top1 ? { level_type_id: types.find((t) => t.position === pos)!.id, department_id: isOrgWide(meth, pos) ? undefined : dept || depts.data?.[0]?.id } : {}) } });
+      setTitle(""); setAdded(n.title ?? title); onDone();
+    } catch (e) { setError(e as Error); }
+    finally { setBusy(false); }
+  };
+  const ready = pos !== null && !!title.trim() && (isTop(pos) ? isOrgWide(meth, pos) || !!depts.data?.length : !!parent);
+  return (
+    <>
+      <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.removeAttribute("open"); }}>
+        <summary className="btn btn-primary" aria-label="Toevoegen">+</summary>
+        <div className="flow-menu-pop" role="menu">{levels.filter((l) => canAdd(l.position)).map((l) =>
+          <button key={l.position} type="button" role="menuitem" className="flow-mi" onClick={() => { setPos(l.position); setAdded(null); setError(null); }}>{l.name}</button>)}</div>
+      </details>
+      {pos !== null && (
+        <div className="add-panel" style={{ position: "fixed", inset: "20% 0 auto", margin: "0 auto", width: "min(480px, 92vw)", zIndex: 5 }}>
+          <Card title={`${name} toevoegen`} actions={<button className="btn btn-sm btn-quiet" onClick={() => setPos(null)}>Sluiten</button>}>
+            <ErrorNote error={error} />
+            <form className="stack" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+              {!isTop(pos) && <Field label={`Onder welk ${levelName(meth, parentOf(meth, pos) ?? pos).toLowerCase()}?`}>
+                {cands === null ? <span className="muted">Laden…</span> : cands.length === 0
+                  ? <span className="muted">Je bent nog geen eigenaar van een {levelName(meth, parentOf(meth, pos) ?? pos).toLowerCase()}.</span>
+                  : <ParentPicker options={cands} value={parent} onChange={setParent} label="Bovenliggend onderdeel" />}</Field>}
+              {isTop(pos) && !isOrgWide(meth, pos) && (depts.data?.length ?? 0) > 1 && <Field label="Organisatieonderdeel"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
+                {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
+              <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
+              <button type="submit" className="btn btn-primary" disabled={!ready || busy}>{busy ? "Bezig…" : "Toevoegen"}</button>
+            </form>
+            {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
+          </Card>
+        </div>)}
+    </>
   );
 }
 
