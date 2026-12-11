@@ -66,7 +66,7 @@ export function PageHead({ title, text, count, pill, actions }:
   return (
     <header className="page-head">
       <div className="page-head-main">
-        <h1>{title}{count !== undefined && <span className="count page-head-count">{count}</span>}{pill}</h1>
+        <h1>{title}{count !== undefined && <span className="ct">{count}</span>}{pill}</h1>
         {text && <p className="muted">{text}</p>}
       </div>
       {actions && <div className="page-head-actions">{actions}</div>}
@@ -81,7 +81,7 @@ export function Tabs({ tabs, active, onSelect, label = "Pagina" }:
     <nav className="tabs" aria-label={label}>
       {tabs.map((t) => {
         const cur = t.key === active ? "page" : undefined;
-        const body = <>{t.label}{t.count !== undefined && <span className="count">{t.count}</span>}</>;
+        const body = <>{t.label}{t.count !== undefined && <span className="ct">{t.count}</span>}</>;
         return t.href
           ? <a key={t.key} className="tab" href={t.href} aria-current={cur}>{body}</a>
           : <button key={t.key} type="button" className="tab" aria-current={cur} onClick={() => onSelect?.(t.key)}>{body}</button>;
@@ -107,7 +107,7 @@ export function DataTable<T>({ rows, columns, rowKey, searchText, filters = [], 
   return (
     <div className="data-table stack">
       {(searchText || filters.length > 0) && <div className="dt-bar">
-        {searchText && <input type="search" className="dt-search" placeholder="Zoeken" aria-label={`Zoek in ${label}`} value={q} onChange={(e) => setQ(e.target.value)} />}
+        {searchText && <input type="search" className="input dt-search" placeholder="Zoeken" aria-label={`Zoek in ${label}`} value={q} onChange={(e) => setQ(e.target.value)} />}
         {filters.length > 0 && <div className="chips" role="group" aria-label="Filter">
           {filters.map((x) => <button key={x.key} type="button" className="chip" aria-pressed={on === x.key} onClick={() => setOn(on === x.key ? null : x.key)}>{x.label}</button>)}
         </div>}
