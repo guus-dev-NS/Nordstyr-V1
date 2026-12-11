@@ -48,7 +48,7 @@ const WEB_LIBRARY_CALLS: Record<string, number> = {
   "apps/web/src/pages/Capture.tsx": 4,
   "apps/web/src/pages/Home.tsx": 1,
   "apps/web/src/pages/Library.tsx": 16,
-  "apps/web/src/pages/Visibility.tsx": 7,
+  "apps/web/src/pages/Visibility.tsx": 1,
   "apps/web/src/pages/DrawProcess.tsx": 2,};
 
 describe("modulariteit: kern -> governance-module", () => {

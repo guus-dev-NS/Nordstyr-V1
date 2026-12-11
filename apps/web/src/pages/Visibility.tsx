@@ -18,9 +18,10 @@ const listOf = (d: Directory, t: Subject) => ({ user: d.users, group: d.groups, 
 
 export function Visibility({ id, inline, onSaved }: { id: string; inline?: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(!!inline);
-  const node = useApi<NodeCfg>(open ? `/v1/library/nodes/${id}` : null);
-  const grants = useApi<Grant[]>(open ? `/v1/library/nodes/${id}/grants` : null);
-  const audience = useApi<{ user_id: string; name: string; permission: Perm }[]>(open ? `/v1/library/nodes/${id}/audience` : null);
+  const base = `/v1/library/nodes/${id}`;
+  const node = useApi<NodeCfg>(open ? base : null);
+  const grants = useApi<Grant[]>(open ? `${base}/grants` : null);
+  const audience = useApi<{ user_id: string; name: string; permission: Perm }[]>(open ? `${base}/audience` : null);
   const dir = useApi<Directory>(open ? "/v1/directory" : null);
   const agents = useApi<{ agents: Agent[] }>(open ? "/v1/agents" : null);
   const [add, setAdd] = useState<{ type: Subject; subject: string; perm: Perm; rank: string }>({ type: "department", subject: "", perm: "read", rank: "" });
@@ -29,13 +30,13 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
   if (!open) return <div><button className="btn btn-quiet" onClick={() => setOpen(true)}>Zichtbaarheid</button></div>;
   const refresh = () => { node.reload(); grants.reload(); audience.reload(); onSaved(); };
   const act = async (fn: () => Promise<unknown>) => { setError(null); try { await fn(); refresh(); } catch (e) { setError(e as Error); } };
-  const patch = (b: Partial<NodeCfg>) => act(() => api(`/v1/library/nodes/${id}`, { method: "PATCH", body: b }));
+  const patch = (b: Partial<NodeCfg>) => act(() => api(base, { method: "PATCH", body: b }));
   const d = dir.data;
   const nameOf = (g: Grant) => d ? listOf(d, g.subject_type).find((o) => o.id === g.subject_id)?.name ?? "onbekend" : "…";
   const n = node.data;
   const options = d ? listOf(d, add.type) : [];
   const grant = () => act(async () => {
-    await api(`/v1/library/nodes/${id}/grants`, { method: "POST", body: { subject_type: add.type, subject_id: add.subject || options[0]?.id,
+    await api(`${base}/grants`, { method: "POST", body: { subject_type: add.type, subject_id: add.subject || options[0]?.id,
       permission: add.perm, min_level_rank: add.type === "department" && add.rank ? Number(add.rank) : null } });
     setAdd({ ...add, subject: "" });
   });
@@ -47,14 +48,14 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
         <div className="stack">
           <Field label="Eigenaar (mens, keurt goed)"><select className="input" value={n.owner_user_id ?? ""} onChange={(e) => act(async () => {
             // Overdragen: je verliest zelf het beheer (tenzij via rol of toekenning), dus pagina opnieuw laden.
-            await api(`/v1/library/nodes/${id}`, { method: "PATCH", body: { owner_user_id: e.target.value } }); window.location.reload();
+            await api(base, { method: "PATCH", body: { owner_user_id: e.target.value } }); window.location.reload();
           })}>
             {!n.owner_user_id && <option value="" disabled>{n.people?.owner ? `${n.people.owner.name} (via ${n.people.owner.via})` : "Erft van boven"}</option>}
             {d.users.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
           {/* Uitvoerder: wie het werk doet, een collega of een AI-agent. Geeft geen rechten. */}
           <Field label="Uitvoerder (collega of AI-agent)"><select className="input"
             value={n.performer_agent_id ? `agent:${n.performer_agent_id}` : n.performer_user_id ? `user:${n.performer_user_id}` : ""}
-            onChange={(e) => { const [kind, pid] = e.target.value.split(":"); act(() => api(`/v1/library/nodes/${id}`, { method: "PATCH",
+            onChange={(e) => { const [kind, pid] = e.target.value.split(":"); act(() => api(base, { method: "PATCH",
               body: { performer: e.target.value ? { kind, id: pid } : null } })); }}>
             <option value="">{n.parent_id ? `Erft van boven${n.people?.performer?.via ? `: ${n.people.performer.name} (via ${n.people.performer.via})` : ""}` : "Niet ingesteld"}</option>
             <optgroup label="Collega's">{d.users.map((o) => <option key={o.id} value={`user:${o.id}`}>{o.name}</option>)}</optgroup>
@@ -81,7 +82,7 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
             <tr key={g.id}>
               <td>{subjectLabel[g.subject_type]}: {nameOf(g)}{g.min_level_rank ? <span className="muted"> (vanaf {d.levels.find((l) => l.rank === g.min_level_rank)?.name ?? `niveau ${g.min_level_rank}`})</span> : null}</td>
               <td><span className="tag tag-plain">{permLabel[g.permission]}</span></td>
-              <td style={{ textAlign: "right" }}><button className="btn btn-sm btn-quiet" onClick={() => act(() => api(`/v1/library/nodes/${id}/grants/${g.id}`, { method: "DELETE" }))}>Intrekken</button></td>
+              <td style={{ textAlign: "right" }}><button className="btn btn-sm btn-quiet" onClick={() => act(() => api(`${base}/grants/${g.id}`, { method: "DELETE" }))}>Intrekken</button></td>
             </tr>))}</tbody></table>
           <div className="row">
             <select className="input" aria-label="Soort" value={add.type} onChange={(e) => setAdd({ ...add, type: e.target.value as Subject, subject: "", rank: "" })}>

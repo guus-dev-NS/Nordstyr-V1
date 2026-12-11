@@ -25,6 +25,10 @@ export const tmpId = () => `new:${++seq}`;
 const isTmp = (id: string) => id.startsWith("new:");
 const lib = "/v1/library/nodes";
 
+/** Uitvoerder van een onderdeel instellen (null = wissen). */
+export const setPerformer = (id: string, performer: { kind: string; id: string } | null) =>
+  api(`${lib}/${id}`, { method: "PATCH", body: { performer } });
+
 /** Het concept op de volgorde toegepast (lokaal, niets naar de server). */
 export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
   const place = (list: FlowItem[], it: FlowItem, after: string | null) => {

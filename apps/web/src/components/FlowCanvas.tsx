@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api, type Agent, type FlowItem, type FlowLook } from "../api";
 import { useApi } from "../useApi";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
-import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type ArrowMode, type Op } from "./flowEdit";
+import { setPerformer, addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type ArrowMode, type Op } from "./flowEdit";
 import { layout } from "./flowLayout";
 
 type Data = GNode & { lines: string[]; editable: boolean };
@@ -306,7 +306,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const setWho = (nid: string, v: string) => {
     const [kind, pid] = v.split(":");
     setBusy(true);
-    api(`/v1/library/nodes/${nid}`, { method: "PATCH", body: { performer: v ? { kind, id: pid } : null } })
+    setPerformer(nid, v ? { kind, id: pid } : null)
       .then(() => { setMsg({ text: "Uitvoerder opgeslagen." }); onChange(); }, (e: Error) => setMsg({ text: e.message, error: true }))
       .finally(() => setBusy(false));
   };
