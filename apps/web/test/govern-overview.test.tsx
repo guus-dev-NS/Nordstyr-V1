@@ -1,9 +1,10 @@
 // Overzicht Govern: tegels, balken per afdeling en het aandachtblok.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { api } from "../src/api";
 import { GovernOverview } from "../src/pages/GovernOverview";
 
-vi.mock("../src/api", () => ({ api: vi.fn(async () => ({
+vi.mock("../src/api", () => ({ api: vi.fn(async (_p: string) => ({
   waiting: [{ id: "p1", title: "Inkoopproces", version: 3, created_at: "2026-12-10T10:00:00Z" }],
   review_due: [{ id: "p2", title: "Klachtafhandeling", due_at: "2026-12-08T00:00:00Z" }],
   items: { label: "Taak", total: 4, ready: 3 },
@@ -21,4 +22,22 @@ it("toont tegels, balken per afdeling en aandachtspunten met actieknoppen", asyn
   expect(screen.getByText("Beoordeel").getAttribute("href")).toBe("#/proposals/p1/3");
   expect(screen.getByText(/Review verlopen: Klachtafhandeling/)).toBeTruthy();
   expect(screen.getByText(/Factuur controleren/)).toBeTruthy();
+});
+
+it("Analyseer toont samenvatting met link naar het voorstel", async () => {
+  render(<GovernOverview />);
+  await waitFor(() => expect(screen.getByText("Finance")).toBeTruthy());
+  vi.mocked(api).mockResolvedValueOnce({ summary: "Twee punten.", pages: 5, model: "m", findings: [
+    { kind: "gap", node_id: "n1", title: "Termijn ontbreekt", rationale: "", node_title: "Inkoop", proposal: { version: 2 } }] } as never);
+  fireEvent.click(screen.getByText("Analyseer"));
+  await waitFor(() => expect(screen.getByText("Voorstel").getAttribute("href")).toBe("#/proposals/n1/2"));
+  expect(vi.mocked(api)).toHaveBeenCalledWith("/v1/govern/analyze", { method: "POST", body: {} });
+});
+
+it("Analyseer wijst naar AI-model als er geen Govern-model is", async () => {
+  render(<GovernOverview />);
+  await waitFor(() => expect(screen.getByText("Finance")).toBeTruthy());
+  vi.mocked(api).mockRejectedValueOnce(Object.assign(new Error("no_model"), { status: 503 }));
+  fireEvent.click(screen.getByText("Analyseer"));
+  await waitFor(() => expect(screen.getByText(/Kies er een/).getAttribute("href")).toBe("#/admin/ai-model"));
 });
