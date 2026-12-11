@@ -3,6 +3,7 @@
 import type { Tx } from "./db.js";
 import { governanceFor, referenceFor } from "./modules/registry.js";
 import type { DocumentPage, Page } from "./modules/types.js";
+import { filterExposed, OPEN, restrictive, type Exposure } from "./exposure.js";
 
 export const MAX_CONTEXT_PAGES = 5;
 export const MAX_GUARDRAILS = 50;
@@ -53,7 +54,10 @@ export function rankPages<P extends { title: string; path?: string[]; content: u
 }
 
 
-export async function buildContext(tx: Tx, question: string, maxPages: number) {
+/** `exposure`: regels voor wat AI krijgt (exposure.ts); `withheld` = aantal items dat daardoor is achtergehouden. */
+export async function buildContext(tx: Tx, question: string, maxPages: number, exposure: Exposure = OPEN) {
+  let withheld = 0;
+  const keep = <P extends Page>(items: P[]) => { const r = filterExposed(exposure, items); withheld += r.withheld; return r.items; };
   const gov = await governanceFor(tx);
   const ref = await referenceFor(tx);
   let budget = MAX_CONTEXT_CHARS;
@@ -67,21 +71,22 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
       sources: p.sources ?? [], ...(p.process ? { process: p.process } : {}), text: body, ...(body.length < full.length ? { truncated: true } : {}) };
   };
   // Guardrails uit richtlijnen & bronnen (los van de governance-module), daarna relevante bibliotheekpagina's.
-  const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
+  const guardrails = keep((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
   const stems = [...new Set(termsOf(question).map(stemOf))];
   // Passages uit geüploade documenten bij richtlijnen & bronnen, ook guardrails: direct na de onderwerpen.
   const perDoc = new Map<string, number>();
-  const excerpts = rankPages((await ref?.documentExcerpts?.(tx, stems, MAX_DOCUMENT_EXCERPTS)) ?? [], stems, 50)
+  const excerpts = rankPages(keep((await ref?.documentExcerpts?.(tx, stems, MAX_DOCUMENT_EXCERPTS)) ?? []), stems, 50)
     .filter((p) => { const n = perDoc.get(p.id) ?? 0; perDoc.set(p.id, n + 1); return n < PER_DOCUMENT; })
     .slice(0, MAX_DOCUMENT_EXCERPTS);
   const documents = excerpts.map((p: DocumentPage) => ({ ...shape(p), item_id: p.item_id, file_name: p.file_name }));
-  const candidates = (await gov?.relevant(tx, stems, Math.max(CANDIDATES, maxPages), [])) ?? [];
+  // Met regels ruimer voorselecteren, zodat er na het filteren genoeg overblijft.
+  const candidates = keep((await gov?.relevant(tx, stems, Math.max(CANDIDATES * (restrictive(exposure) ? 3 : 1), maxPages), [])) ?? []);
   const found = rankPages(candidates, stems, maxPages);
   // Taak/Stap: positie in het proces (volgorde, tegelijk, pas na, beslispunten) als tekst erbij.
   const flowPositions = new Set((await gov?.describe(tx))?.levels.filter((l) => l.has_flow).map((l) => l.position));
   const flow = (await gov?.processText?.(tx, found.filter((p) => flowPositions.has(p.position ?? 0)).map((p) => p.id))) ?? new Map<string, string>();
   const pages = found.map((p) => shape({ ...p, process: flow.get(p.id) }));
-  return { question, guardrails, documents, pages,
+  return { question, guardrails, documents, pages, withheld,
     note: pages.length || documents.length ? "Organisatiebrede guardrails (onderwerpen en passages uit hun documenten) gaan vóór afdelingskennis. " +
       "Bij 'truncated' of voor een heel document de volledige tekst via get_page met het id."
       : "Geen goedgekeurde pagina's gevonden die bij deze vraag passen (of je mag ze niet lezen). Zeg dat eerlijk; verzin niets." };

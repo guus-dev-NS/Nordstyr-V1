@@ -10,10 +10,10 @@ import { governanceFor, referenceFor } from "./modules/registry.js";
 
 export type Delivered = { id: string; version: number | null };
 
-export async function logDelivery(tx: Tx, id: Identity, tool: string, query: string | null, items: Delivered[], channel: "mcp" | "api" = "mcp") {
-  await tx`insert into app.deliveries (tenant_id, user_id, channel, client_id, tool, query, items)
+export async function logDelivery(tx: Tx, id: Identity, tool: string, query: string | null, items: Delivered[], channel: "mcp" | "api" = "mcp", withheld = 0) {
+  await tx`insert into app.deliveries (tenant_id, user_id, channel, client_id, tool, query, items, withheld)
     values (${id.tenantId}, ${id.userId}, ${channel}, ${id.clientId ?? null}, ${tool}, ${query?.slice(0, 2000) ?? null},
-            ${tx.json(items.slice(0, 200) as never)})`;
+            ${tx.json(items.slice(0, 200) as never)}, ${Math.min(withheld, 1000)})`;
 }
 
 type Env = { Variables: { identity: Identity } };

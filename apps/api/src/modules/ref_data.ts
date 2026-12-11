@@ -22,7 +22,7 @@ export function chunksOf(text: string, size = CHUNK): string[] {
 }
 
 const docRows = (tx: Tx) => tx`
-  select d.id, d.item_id, d.file_name, t.text, t.truncated, i.title as item, c.name as cabinet,
+  select d.id, d.item_id, d.file_name, t.text, t.truncated, i.title as item, c.name as cabinet, c.id as cabinet_id,
          u.display_name as owner
   from ref_data.document_texts t
   join ref_data.documents d on d.id = t.document_id
@@ -34,11 +34,16 @@ const docPage = (r: Record<string, unknown>, text: string, n?: number): Document
   id: r.id as string, item_id: r.item_id as string, file_name: r.file_name as string,
   title: n === undefined ? (r.file_name as string) : `${r.file_name} (deel ${n + 1})`, level: "Document", version: null,
   owner: (r.owner as string | null) ?? null, path: [r.cabinet as string, r.item as string, r.file_name as string],
+  // Kruimelpad (kast, onderwerp): regels voor wat AI krijgt op een kast of onderwerp gelden ook voor het document.
+  trail: [{ id: r.cabinet_id as string, title: r.cabinet as string, level: "Richtlijnen & bronnen", position: 1 },
+          { id: r.item_id as string, title: r.item as string, level: "Onderwerp", position: 2 }],
   content: { format: "markdown", text } });
 
 const pages = (tx: Tx, limit: number, id?: string) => tx`
   select i.id, i.title, 'Richtlijnen & bronnen' as level, v.version, v.content, u.display_name as owner,
          array[c.name, i.title] as path, c.category,
+         jsonb_build_array(jsonb_build_object('id', c.id, 'title', c.name, 'level', 'Richtlijnen & bronnen', 'position', 1),
+                           jsonb_build_object('id', i.id, 'title', i.title, 'level', 'Onderwerp', 'position', 2)) as trail,
          coalesce((select jsonb_agg(jsonb_build_object('system', s.system, 'label', s.label, 'ref', s.ref) order by s.created_at)
                    from ref_data.sources s where s.item_id = i.id), '[]') as sources,
          coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'file_name', d.file_name) order by d.created_at)
@@ -72,7 +77,8 @@ export const refData: ReferenceModule = {
     if (!ids.length) return new Map();
     const rows = await tx`select id, title from ref_data.items where id = any(${ids}::uuid[])
       union all select d.id, i.title || ' › ' || d.file_name from ref_data.documents d join ref_data.items i on i.id = d.item_id
-      where d.id = any(${ids}::uuid[])`;
+      where d.id = any(${ids}::uuid[])
+      union all select id, name from ref_data.cabinets where id = any(${ids}::uuid[])`;
     return new Map(rows.map((r) => [r.id as string, r.title as string]));
   },
   // Voorselectie in de database (naam of tekst bevat een zoekterm, RLS: alleen eigen tenant), daarna passages
