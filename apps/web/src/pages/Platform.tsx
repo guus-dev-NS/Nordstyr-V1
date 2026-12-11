@@ -2,7 +2,7 @@
 // modules, plan en limieten, pauzeren, exporteren en wissen. Klanten zien dit scherm en de API niet.
 import { useEffect, useState } from "react";
 import { api, download } from "../api";
-import { Card, ErrorNote, Field } from "../components/ui";
+import { Card, DataTable, ErrorNote, Field, PageHead, StatusPill, Tabs } from "../components/ui";
 import { go } from "../router";
 import { useApi } from "../useApi";
 
@@ -11,32 +11,44 @@ type Tenant = { id: string; name: string; status: "active" | "suspended"; plan: 
 type Module = { code: string; kind: string; name: string; is_default: boolean };
 const kindLabel: Record<string, string> = { governance: "Kennismodel", identity: "Inloggen", connector: "Koppelingen" };
 
+const statusPill = (t: Tenant) => t.status === "active" ? <StatusPill tone="ok">Actief</StatusPill> : <StatusPill tone="warn">Gepauzeerd</StatusPill>;
+
 export function Platform({ id }: { id?: string }) {
   const tenants = useApi<Tenant[]>("/platform/tenants");
+  const [adding, setAdding] = useState(false);
   const tenant = tenants.data?.find((t) => t.id === id);
-  return (
-    <>
-      <div className="head"><h1>Platform</h1><span className="tag tag-plain">alleen team Nordstyr</span></div>
+  if (id) return (
+    <div className="stack">
+      <div className="crumbs"><a href="#/platform">Platform</a><span className="cur">{tenant?.name ?? "…"}</span></div>
       <ErrorNote error={tenants.error} />
-      <div className="grid2">
-        <div className="stack">
-          <Card title="Klanten">
-            {tenants.data?.length === 0 && <p className="muted">Nog geen klanten.</p>}
-            <div className="list">{tenants.data?.map((t) => (
-              <a key={t.id} href={`#/platform/${t.id}`} aria-current={t.id === id ? "page" : undefined}>
-                <span>{t.name}<div className="muted">{t.plan} · {t.active_users}{t.limits.max_users ? `/${t.limits.max_users}` : ""} gebruikers</div></span>
-                {t.status !== "active" && <span className="tag tag-revise">gepauzeerd</span>}
-              </a>))}</div>
-          </Card>
-          <NewTenant onDone={(nid) => { tenants.reload(); go(`platform/${nid}`); }} />
-        </div>
-        {tenant && <TenantDetail key={tenant.id} t={tenant} onChange={tenants.reload} />}
-      </div>
-    </>
+      {tenant && <TenantDetail key={tenant.id} t={tenant} onChange={tenants.reload} />}
+    </div>);
+  return (
+    <div className="stack">
+      <PageHead title="Platform" count={tenants.data?.length} pill={<span className="tag tag-plain">alleen team Nordstyr</span>}
+        text="Klanten aansluiten en beheren: modules, inloggen, plan en limieten."
+        actions={!adding && <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Pilotklant aansluiten</button>} />
+      <ErrorNote error={tenants.error} />
+      {adding && <NewTenant onCancel={() => setAdding(false)} onDone={(nid) => { setAdding(false); tenants.reload(); go(`platform/${nid}`); }} />}
+      {tenants.data && <DataTable label="Klanten" rows={tenants.data} rowKey={(t) => t.id} searchText={(t) => `${t.name} ${t.plan}`}
+        empty="Geen klanten gevonden."
+        filters={[{ key: "paused", label: "Gepauzeerd", test: (t) => t.status !== "active" }]}
+        columns={[
+          { key: "name", header: "Klant", render: (t) => <a href={`#/platform/${t.id}`}>{t.name}</a> },
+          { key: "plan", header: "Plan", render: (t) => t.plan },
+          { key: "users", header: "Gebruikers", render: (t) => {
+            const max = t.limits.max_users, pct = max ? Math.min(100, Math.round((t.active_users / max) * 100)) : 0;
+            return <span className="progress">{max
+              ? <><span className="bar-track" role="progressbar" aria-label={`${t.name} gebruikers`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                  <span className="bar-fill" style={{ width: `${pct}%` }} /></span><small>{t.active_users} van {max}</small></>
+              : <small>{t.active_users} (geen limiet)</small>}</span>; } },
+          { key: "status", header: "Status", render: statusPill },
+        ]} />}
+    </div>
   );
 }
 
-function NewTenant({ onDone }: { onDone: (id: string) => void }) {
+function NewTenant({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) {
   const [f, setF] = useState({ name: "", adminEmail: "", adminName: "", entra: "" });
   const [error, setError] = useState<Error | null>(null);
   const create = async () => {
@@ -56,7 +68,8 @@ function NewTenant({ onDone }: { onDone: (id: string) => void }) {
       <Field label="E-mail eerste beheerder"><input className="input" type="email" value={f.adminEmail} onChange={(e) => setF({ ...f, adminEmail: e.target.value })} /></Field>
       <Field label="Naam beheerder (optioneel)"><input className="input" value={f.adminName} onChange={(e) => setF({ ...f, adminName: e.target.value })} /></Field>
       <Field label="Entra-tenant-ID van de klant (optioneel)"><input className="input mono" placeholder="00000000-0000-0000-0000-000000000000" value={f.entra} onChange={(e) => setF({ ...f, entra: e.target.value })} /></Field>
-      <div><button className="btn btn-primary" disabled={!f.name.trim() || !f.adminEmail.includes("@")} onClick={create}>Aansluiten</button></div>
+      <div><button className="btn btn-primary" disabled={!f.name.trim() || !f.adminEmail.includes("@")} onClick={create}>Aansluiten</button>{" "}
+        <button className="btn btn-secondary" onClick={onCancel}>Annuleren</button></div>
     </Card>
   );
 }
@@ -72,13 +85,19 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
     setError(null); setMsg(null);
     try { await fn(); if (done) setMsg(done); onChange(); } catch (e) { setError(e as Error); }
   };
+  const [tab, setTab] = useState<"modules" | "inlog" | "limieten" | "beheer">("modules");
   const base = `/platform/tenants/${t.id}`;
   return (
     <div className="stack">
-      <Card title={t.name} actions={<span className={`tag ${t.status === "active" ? "tag-ok" : "tag-revise"}`}>{t.status === "active" ? "actief" : "gepauzeerd"}</span>}>
-        <ErrorNote error={error ?? modules.error} />
-        {msg && <div className="notice">{msg}</div>}
-        <div className="muted">Aangesloten {new Date(t.created_at).toLocaleDateString("nl-NL")} · {t.active_users} actieve gebruikers</div>
+      <PageHead title={t.name} pill={statusPill(t)}
+        text={`Aangesloten ${new Date(t.created_at).toLocaleDateString("nl-NL")} · ${t.plan} · ${t.active_users} actieve gebruikers`} />
+      <ErrorNote error={error ?? modules.error} />
+      {msg && <div className="notice">{msg}</div>}
+      <Tabs label="Klant" active={tab} onSelect={(k) => setTab(k as typeof tab)} tabs={[
+        { key: "modules", label: "Modules" }, { key: "inlog", label: "Inlog", count: t.identity_providers.length },
+        { key: "limieten", label: "Limieten" }, { key: "beheer", label: "Beheer" }]} />
+      {tab === "limieten" && <>
+      <Card title="Plan en gebruikers">
         <div className="row">
           <Field label="Plan"><select className="input" value={plan.plan} onChange={(e) => setPlan({ ...plan, plan: e.target.value })}>
             {["pilot", "standard", "enterprise"].map((p) => <option key={p} value={p}>{p}</option>)}</select></Field>
@@ -88,7 +107,8 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
         </div>
       </Card>
       <AiLimits tenantId={t.id} />
-      <Card title="Modules">
+      </>}
+      {tab === "modules" && <Card title="Modules">
         {modules.data && [...new Set(modules.data.map((m) => m.kind))].map((kind) => [kind, modules.data!.filter((m) => m.kind === kind)] as const).map(([kind, ms]) => (
           <div key={kind} className="stack">
             <h3>{kindLabel[kind] ?? kind}</h3>
@@ -97,8 +117,8 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
                 onChange={(e) => act(() => api(`${base}/modules/${m.code}`, { method: "PUT", body: { enabled: e.target.checked } }))} />
                 <span>{m.name} <span className="muted mono">{m.code}</span></span></label>))}
           </div>))}
-      </Card>
-      <Card title="Inlogkoppelingen">
+      </Card>}
+      {tab === "inlog" && <Card title="Inlogkoppelingen">
         {!t.identity_providers.length && <p className="muted">Nog geen koppeling: niemand van deze klant kan inloggen.</p>}
         <div className="row">{t.identity_providers.map((p) => <span key={p} className="tag tag-plain mono">{p}</span>)}</div>
         <div className="row">
@@ -109,8 +129,8 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
             await api(`${base}/identity-providers`, { method: "POST", body: { kind: idp.kind, ref: idp.ref.trim() } }); setIdp({ ...idp, ref: "" });
           }, "Koppeling toegevoegd.")}>Koppelen</button>
         </div>
-      </Card>
-      <Card title="Beheer">
+      </Card>}
+      {tab === "beheer" && <Card title="Beheer">
         <div className="row">
           <button className="btn btn-secondary" onClick={() => act(() => download(`${base}/export`, `${t.name}-export.json`))}>Alle data exporteren (JSON)</button>
           <button className="btn btn-secondary" onClick={() => act(() => api(`${base}/status`, { method: "PUT", body: { status: t.status === "active" ? "suspended" : "active" } }))}>
@@ -126,7 +146,7 @@ function TenantDetail({ t, onChange }: { t: Tenant; onChange: () => void }) {
               })}>Definitief wissen</button>
             </div>
           </div>)}
-      </Card>
+      </Card>}
     </div>
   );
 }

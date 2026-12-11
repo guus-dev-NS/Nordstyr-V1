@@ -56,10 +56,14 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
   padding: var(--ns-space-4); background: var(--ns-surface-solid); z-index: 3; }
 .bell-pop p { padding: var(--ns-space-8); margin: 0; }
 .bell-pop ul { list-style: none; margin: 0; padding: 0; }
-.bell-pop li > a, .bell-pop li > div { display: flex; flex-direction: column; gap: 2px; padding: var(--ns-space-8) var(--ns-space-12);
-  border-radius: var(--ns-r-tag); color: var(--ns-ink); text-decoration: none; }
-.bell-pop li > a:hover { background: var(--ns-mist); }
-.bell-pop li.unread > a, .bell-pop li.unread > div { border-left: 2px solid var(--ns-fjord-600); }
+.bell-head { display: flex; justify-content: flex-end; padding: var(--ns-space-4) var(--ns-space-8) 0; }
+.bell-group { margin: var(--ns-space-8) 0 var(--ns-space-4); padding: 0 var(--ns-space-12); font-size: 12px; font-weight: 600; color: var(--ns-slate-3); }
+.bell-pop li { display: flex; align-items: center; gap: var(--ns-space-8); padding: var(--ns-space-8) var(--ns-space-12); border-radius: var(--ns-r-tag); }
+.bell-pop li:hover { background: var(--ns-mist); }
+.bell-pop li.unread { font-weight: 600; }
+.bell-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.bell-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--tone, var(--ns-slate-3)); }
+.bell-pop li:not(.unread) .bell-dot { opacity: .35; }
 .menu { position: relative; }
 .menu > summary { display: inline-flex; align-items: center; cursor: pointer; }
 .menu > summary { list-style: none; }
@@ -481,3 +485,8 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .cabinet-card { display: flex; flex-direction: column; gap: var(--ns-space-8); text-decoration: none; color: inherit; }
 .cabinet-top, .cabinet-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--ns-space-8); }
 .cabinet-meta { margin-top: auto; padding-top: var(--ns-space-8); }
+/* Stappenbalk (Proces tekenen) */
+.steps { display: flex; gap: var(--ns-space-8); list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ns-slate-3); }
+.steps li { padding: 2px var(--ns-space-8); border-radius: var(--ns-r-tag); }
+.steps li.cur { background: var(--ns-mist); color: var(--ns-ink); font-weight: 600; }
+.steps li.done { color: var(--ns-ok); }

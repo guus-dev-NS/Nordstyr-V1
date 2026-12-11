@@ -15,6 +15,10 @@ const text = (n: Note) => ({
   proposal_approved: `Je voorstel voor ${page(n)} is goedgekeurd`,
   proposal_rejected: `Je voorstel voor ${page(n)} is afgewezen`,
 })[n.kind];
+const group: Record<Note["kind"], string> = { proposal_new: "Wacht op jou", review_due: "Review verlopen", proposal_approved: "Besluiten", proposal_rejected: "Besluiten" };
+const groupOrder = ["Wacht op jou", "Review verlopen", "Besluiten"];
+const tone: Record<Note["kind"], string> = { proposal_new: "warn", review_due: "bad", proposal_approved: "ok", proposal_rejected: "bad" };
+const action: Record<Note["kind"], string> = { proposal_new: "Beoordelen", review_due: "Bekijken", proposal_approved: "Openen", proposal_rejected: "Openen" };
 const target = (n: Note) => n.node_id ? (n.kind === "proposal_new" ? `#/proposals/${n.node_id}/${n.version}` : `#/library/${n.node_id}`) : undefined;
 
 export function Bell() {
@@ -36,6 +40,8 @@ export function Bell() {
     else if (feed.data?.unread) { setCleared(true); api("/v1/notifications/seen", { method: "POST" }).catch(() => {}); }
     setOpen(!open);
   }
+  const unreadNow = cleared ? 0 : feed.data?.unread ?? 0;
+  function markAll() { setCleared(true); api("/v1/notifications/seen", { method: "POST" }).catch(() => {}); }
   // Module governance uit of geen toegang: geen bel.
   if (feed.error) return null;
   return (
@@ -47,15 +53,27 @@ export function Bell() {
       </button>
       {open && (
         <div className="bell-pop card" role="region" aria-label="Meldingen">
+          {unreadNow > 0 && <div className="bell-head"><button className="btn btn-quiet btn-sm" onClick={markAll}>Alles gelezen</button></div>}
           {!feed.data ? <p className="muted">Laden…</p>
             : feed.data.items.length === 0 ? <p className="muted">Geen meldingen.</p>
-            : <ul>{feed.data.items.map((n, i) => (
-              <li key={i} className={n.unread ? "unread" : undefined}>
-                {(() => { const href = target(n); const body = <><span>{text(n)}</span>
-                  {n.detail && <span className="muted">Reden: {n.detail}</span>}
-                  <span className="muted">{when(n.at)}</span></>;
-                  return href ? <a href={href} onClick={() => setOpen(false)}>{body}</a> : <div>{body}</div>; })()}
-              </li>))}</ul>}
+            : groupOrder.map((g) => {
+              const items = feed.data!.items.filter((n) => group[n.kind] === g);
+              return items.length === 0 ? null : (
+                <section key={g}>
+                  <h3 className="bell-group">{g}</h3>
+                  <ul>{items.map((n, i) => {
+                    const href = target(n);
+                    return (
+                      <li key={i} className={`tone-${tone[n.kind]}${n.unread ? " unread" : ""}`}>
+                        <span className="bell-dot" aria-hidden="true" />
+                        <div className="bell-body"><span>{text(n)}</span>
+                          {n.detail && <span className="muted">Reden: {n.detail}</span>}
+                          <span className="muted">{when(n.at)}</span></div>
+                        {href && <a className="btn btn-sm" href={href} onClick={() => setOpen(false)}>{action[n.kind]}</a>}
+                      </li>);
+                  })}</ul>
+                </section>);
+            })}
         </div>)}
     </div>
   );
