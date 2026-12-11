@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlowItem } from "../src/api";
+import { isMethodology, methodologyResponse } from "./methodology";
 import { addOp, afterAt, connect, draftItems, impact, prevOf, type Op } from "../src/components/flowEdit";
 import { buildGraph, type GNode } from "../src/components/flowGraph";
 
@@ -73,7 +74,7 @@ describe("buildGraph metadata", () => {
 
 describe("Bewerk schema-knop", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-  const mock = (can_edit: boolean) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(
+  const mock = (can_edit: boolean) => vi.stubGlobal("fetch", vi.fn(async (url: string) => isMethodology(url) ? methodologyResponse() : new Response(JSON.stringify(
     { id: "p", title: "Inkoop", position: 3, can_edit, items }), { status: 200, headers: { "content-type": "application/json" } })));
   it("alleen met bewerkrecht", async () => {
     const { FlowEditor } = await import("../src/pages/FlowEditor");

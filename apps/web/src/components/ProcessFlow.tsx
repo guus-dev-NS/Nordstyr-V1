@@ -12,7 +12,7 @@ const STATE = { ready: "klaar voor AI", waiting: "wacht op goedkeuring", gap: "n
 type PNode = Placed["nodes"][number];
 
 /** preview: schema van een importvoorstel; de onderdelen bestaan nog niet, dus geen links. */
-export default function ProcessFlow({ items, title, noun, preview = false }: { items: FlowItem[]; title: string; noun: "taak" | "stap"; preview?: boolean }) {
+export default function ProcessFlow({ items, title, noun, preview = false }: { items: FlowItem[]; title: string; noun: string; preview?: boolean }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
   };
   const href = (n: PNode) => n.kind === "stub" || n.readiness !== "gap" ? `#/library/${n.ref}` : `#/library/${n.ref}/beschrijf`;
   const name = (n: PNode) => n.kind === "stub" ? `Pas na: ${n.label} openen`
-    : `${n.kind === "decision" ? "Beslispunt" : noun === "taak" ? "Taak" : "Stap"} ${n.label}${n.side ? ", zijtak" : ""}${n.readiness ? `, ${STATE[n.readiness]}` : ""}`
+    : `${n.kind === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`} ${n.label}${n.side ? ", zijtak" : ""}${n.readiness ? `, ${STATE[n.readiness]}` : ""}`
       + (n.readiness === "gap" ? `: beschrijf deze ${noun}` : n.readiness === "waiting" ? ": voorstel openen" : ": openen");
 
   const shape = (n: PNode) => {

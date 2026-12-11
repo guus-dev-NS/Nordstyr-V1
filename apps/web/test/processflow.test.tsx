@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlowItem } from "../src/api";
+import { isMethodology, methodologyResponse } from "./methodology";
 import { buildGraph } from "../src/components/flowGraph";
 import { layout, wrap } from "../src/components/flowLayout";
 
@@ -74,7 +75,7 @@ describe("buildGraph", () => {
 const flow = { id: "p", title: "Inkoop", position: 3, can_edit: false, items: [
   item("a", "Behoefte melden"), item("b", "Budget akkoord", { readiness: "waiting" }), item("c", "Bestellen", { readiness: "gap" })] };
 function mockApi() {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => isMethodology(url) ? methodologyResponse() : new Response(JSON.stringify(
     url.endsWith("/flow") ? flow : url.endsWith("/proposals") ? [{ node_id: "b", version: 4 }] : {}),
     { status: 200, headers: { "content-type": "application/json" } })));
 }

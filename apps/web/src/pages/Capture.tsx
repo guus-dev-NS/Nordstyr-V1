@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
+import { topLevel, useMethodology } from "../methodology";
 
 type Options = { model: string | null; max_bytes: number };
 const errors: Record<string, string> = {
@@ -15,6 +16,7 @@ const errors: Record<string, string> = {
 };
 
 export function Capture() {
+  const meth = useMethodology().data;
   const targets = useApi<(Item & { path?: string[] })[]>("/v1/library/contributable-nodes");
   const options = useApi<Options>("/v1/library/import-options");
   const [node, setNode] = useState("");
@@ -27,7 +29,7 @@ export function Capture() {
   const [done, setDone] = useState<{ href: string; title: string; detail?: string } | null>(null);
   // Splitsen = een heel proces in een afdeling (alleen afdelingen). Anders: aanvullen op een bestaande pagina, met pad.
   const tree = !!options.data?.model && split;
-  const kasten = targets.data?.filter((t) => t.position === 2) ?? [];
+  const kasten = targets.data?.filter((t) => t.position === topLevel(meth)) ?? [];
   const pages = (targets.data ?? []).map((t) => ({ ...t, label: [...(t.path ?? []), t.title].join(" › ") }))
     .sort((a, b) => a.label.localeCompare(b.label, "nl"));
   const choices = tree ? kasten.map((t) => ({ ...t, label: t.title })) : pages;

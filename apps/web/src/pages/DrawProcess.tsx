@@ -5,13 +5,15 @@ import { api, type FlowItem, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { go } from "../router";
 import { useApi } from "../useApi";
+import { childOf, levelName, topLevel, useMethodology } from "../methodology";
 
 const FlowCanvas = lazy(() => import("../components/FlowCanvas"));
 const none: FlowItem[] = [];
 
 export function DrawProcess() {
   const kasten = useApi<Item[]>("/v1/library/contributable-nodes");
-  const list = (kasten.data ?? []).filter((t) => t.position === 2);
+  const meth = useMethodology().data;
+  const list = (kasten.data ?? []).filter((t) => t.position === topLevel(meth));
   const [kast, setKast] = useState("");
   const [title, setTitle] = useState("");
   const [started, setStarted] = useState(false);
@@ -48,7 +50,7 @@ export function DrawProcess() {
         : <Card title={title}>
           <p className="muted">Sleep taken en beslispunten naar het schema en trek pijlen ertussen. De volgorde van boven naar beneden is de volgorde van het proces. Inhoud van de taken schrijf je nadat het voorstel is goedgekeurd.</p>
           <Suspense fallback={<p className="muted" role="status">Editor laden…</p>}>
-            <FlowCanvas id="new" items={none} noun="taak" onChange={() => {}} onDirty={setDirty} draft={{ onSubmit: submit }} />
+            <FlowCanvas id="new" items={none} noun={levelName(meth, childOf(meth, childOf(meth, topLevel(meth) ?? 0) ?? 0) ?? 0).toLowerCase()} onChange={() => {}} onDirty={setDirty} draft={{ onSubmit: submit }} />
           </Suspense>
           {!dirty && <div className="row"><button className="btn btn-quiet btn-sm" onClick={() => setStarted(false)}>Andere kast of naam</button></div>}
         </Card>}
