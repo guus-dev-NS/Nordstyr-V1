@@ -6,6 +6,11 @@ import { useApi } from "../useApi";
 import { childOf, levelName, plural, topLevel, useMethodology } from "../methodology";
 
 type Options = { model: string | null; max_bytes: number };
+type Recent = { id: string; title: string; parent_title: string; file_name: string | null; status: string; created_at: string };
+const statusPill: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "neutral" }> = {
+  proposed: { label: "Wacht op eigenaar", tone: "warn" }, applied: { label: "Goedgekeurd", tone: "ok" },
+  rejected: { label: "Afgewezen", tone: "bad" },
+};
 const errors: Record<string, string> = {
   unsupported: "Dit bestandstype wordt niet ondersteund. Gebruik Word (.docx), PDF, Markdown of tekst.",
   empty: "Er staat geen leesbare tekst in dit bestand.", unreadable: "Dit bestand kon niet gelezen worden.",
@@ -19,6 +24,7 @@ export function Capture() {
   const meth = useMethodology().data;
   const targets = useApi<(Item & { path?: string[] })[]>("/v1/library/contributable-nodes");
   const options = useApi<Options>("/v1/library/import-options");
+  const [method, setMethod] = useState<"import" | null>(null);
   const [node, setNode] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
@@ -64,20 +70,36 @@ export function Capture() {
   }
 
   const model = options.data?.model;
+  const recent = useApi<Recent[]>("/v1/library/import-proposals?status=all");
+  const noTargets = targets.data && targets.data.length === 0;
+  const steps = ["Kies een methode", "Kies de plek", "Kies het bestand"];
+  const stepNo = method !== "import" ? 1 : !node ? 2 : 3;
   return (
     <div className="stack">
-      <h1>Kennis vastleggen</h1>
-      <Card title="Document importeren">
-        <p className="muted">Upload een bestaand document. Nordstyr zet het om naar een voorstel op de gekozen pagina; de eigenaar beoordeelt het voordat het naar je AI-toepassingen gaat.</p>
+      <div className="head"><div><h1>Kennis vastleggen</h1>
+        <p className="muted">Kies hoe je kennis aanlevert. Alles wordt een voorstel dat de eigenaar beoordeelt voordat het naar je AI-toepassingen gaat.</p></div></div>
+      {method === null && <div className="methods">
+        <button type="button" className="method" onClick={() => setMethod("import")}>
+          <span className="method-ico" aria-hidden="true">⇪</span><strong>Document importeren</strong>
+          <span className="muted">Word, PDF, Markdown of tekst. Nordstyr splitst het in {[proc, task, step].filter((x) => x !== undefined).map((x) => plural(lc(x))).join(", ")}.</span></button>
+        <a className="method" href="#/library">
+          <span className="method-ico" aria-hidden="true">✎</span><strong>Zelf schrijven</strong>
+          <span className="muted">Maak een pagina in de kennisbank en schrijf de kennis direct uit.</span></a>
+        <a className="method desk-only" href="#/import/teken">
+          <span className="method-ico" aria-hidden="true">⌘</span><strong>Proces tekenen</strong>
+          <span className="muted">Teken taken, beslispunten en takken. Alleen op desktop.</span></a>
+      </div>}
+      {method === "import" && <Card>
+        <div className="stepbar" aria-label="Voortgang">{steps.map((t, i) => <span key={t} className="stepdot" data-state={i + 1 < stepNo ? "done" : i + 1 === stepNo ? "now" : undefined}>{i + 1}. {t}</span>)}</div>
         <ErrorNote error={targets.error ?? error} />
-        {targets.data && targets.data.length === 0
-          ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de kennisbank.</p>
+        {noTargets
+          ? <p className="muted">Je hebt nog geen plek waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de kennisbank.</p>
           : <form className="stack import-form" onSubmit={submit}>
-            {options.data?.model && <div className="row" role="radiogroup" aria-label="Wat wil je importeren?">
-              <label className="check"><input type="radio" name="mode" checked={split} onChange={() => pick(true)} />
-                <span>Nieuw {lc(proc) || "onderdeel"} (wordt {[proc, task, step].filter((x) => x !== undefined).map((x, i) => i === 0 ? lc(x) : plural(lc(x))).join(", ")} en schema)</span></label>
-              <label className="check"><input type="radio" name="mode" checked={!split} onChange={() => pick(false)} />
-                <span>Bestaande pagina aanvullen</span></label>
+            {model && <div className="seg" role="radiogroup" aria-label="Wat wil je importeren?">
+              <label className="seg-opt" data-on={split || undefined}><input type="radio" name="mode" checked={split} onChange={() => pick(true)} />
+                <strong>Nieuw {lc(proc) || "onderdeel"}</strong><span className="muted">met schema, gesplitst door {model}</span></label>
+              <label className="seg-opt" data-on={!split || undefined}><input type="radio" name="mode" checked={!split} onChange={() => pick(false)} />
+                <strong>Bestaande pagina aanvullen</strong><span className="muted">tekst komt als voorstel op die pagina</span></label>
             </div>}
             <Field label={tree ? "In welke afdeling?" : "Welke pagina?"}>
               <select className="input" value={node} onChange={(e) => setNode(e.target.value)} required>
@@ -86,7 +108,6 @@ export function Capture() {
               </select>
             </Field>
             {tree && kasten.length === 0 && targets.data && <p className="muted">Je mag nog in geen enkele afdeling bijdragen. Vraag de eigenaar van een afdeling om bijdragerecht.</p>}
-            {tree && <p className="muted">{options.data?.model} splitst het document. De eigenaar van de afdeling ziet het voorstel en keurt het in één keer goed.</p>}
             <div className="field"><span>Bestand</span>
               <label className="dropzone" data-over={over || undefined} data-filled={file ? "" : undefined}
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -98,24 +119,28 @@ export function Capture() {
                   : <><strong>Sleep een bestand hierheen of klik om te kiezen</strong><span className="muted">Word, PDF, Markdown of tekst</span></>}
               </label>
             </div>
-            <div className="stack import-options">
             {model && !tree
               ? <label className="row"><input type="checkbox" checked={structure} onChange={(e) => setStructure(e.target.checked)} />
                   <span>Structureren met {model} (doel, stappen, rollen, uitzonderingen, open vragen)</span></label>
               : !model && <p className="muted">Er is geen taalmodel actief: het document wordt alleen omgezet naar tekst. Kijk bij <a href="#/admin/ai-model">Instellingen › AI-model</a> wat er ontbreekt.</p>}
+            <div className="row">
+              <button className="btn btn-primary" disabled={busy || !node || !file}>{busy ? (tree ? "Bezig met splitsen (kan een minuut duren)..." : "Bezig met importeren...") : "Importeren"}</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setMethod(null)}>Andere methode</button>
             </div>
-            <div className="row"><button className="btn btn-primary" disabled={busy || !node || !file}>{busy ? (tree ? "Bezig met splitsen (kan een minuut duren)..." : "Bezig met importeren...") : "Importeren"}</button></div>
           </form>}
         {done && <div className="notice" role="status">Voorstel aangemaakt op {done.title}{done.detail ? `: ${done.detail}` : ""}.{" "}
           <a href={done.href}>Bekijk het voorstel</a></div>}
-      </Card>
-      <Card title="Proces tekenen">
-        <p className="muted">Teken een nieuw proces met taken, beslispunten, takken en afhankelijkheden. Het wordt een voorstel dat de eigenaar van de afdeling goedkeurt. Alleen op desktop.</p>
-        <div className="row desk-only"><a className="btn btn-secondary" href="#/import/teken">Teken een proces</a></div>
-      </Card>
-      <Card title="Zelf schrijven">
-        <p className="muted">Maak een pagina in de kennisbank en schrijf de kennis direct uit.</p>
-        <div className="row"><a className="btn btn-secondary" href="#/library">Naar de kennisbank</a></div>
+      </Card>}
+      <Card title="Recente imports">
+        {Array.isArray(recent.data) && recent.data.length === 0 && <p className="muted">Nog geen imports.</p>}
+        <div className="list">
+          {(Array.isArray(recent.data) ? recent.data : []).slice(0, 8).map((r) => {
+            const st = statusPill[r.status] ?? { label: r.status, tone: "neutral" };
+            return <a key={r.id} className="ci" href={`#/proposals/import/${r.id}`}>
+              <span>{r.file_name ?? r.title}<span className="muted" style={{ display: "block" }}>{r.parent_title} · {new Date(r.created_at).toLocaleDateString("nl-NL")}</span></span>
+              <span className={`pill tone-${st.tone}`}>{st.label}</span></a>;
+          })}
+        </div>
       </Card>
     </div>
   );
