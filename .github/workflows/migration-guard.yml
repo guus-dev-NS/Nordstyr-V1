@@ -1,0 +1,26 @@
+name: migration-guard
+# Vangnet: PR's met een migratie krijgen label "migratie" en geen auto-merge (Guus merget die zelf).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, auto_merge_enabled]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Label en auto-merge uit bij migratie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE" "$HEAD" | grep -q '^supabase/migrations/'; then
+            gh label create migratie --color D93F0B --description "Bevat DB-migratie: handmatig mergen" 2>/dev/null || true
+            gh pr edit "$PR" --add-label migratie
+            gh pr merge "$PR" --disable-auto || true
+          fi
