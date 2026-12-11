@@ -7,10 +7,9 @@ import { useApi } from "../useApi";
 
 type Finding = { kind: "gap" | "outdated" | "conflict" | "guideline"; node_id: string; title: string; rationale: string; node_title: string | null; proposal: { version: number } | null };
 type Analysis = { summary: string; findings: Finding[]; pages: number; model: string | null };
-const KIND: Record<Finding["kind"], string> = { gap: "Hiaten", outdated: "Verouderd", conflict: "Tegenstrijdigheden", guideline: "Afwijkt van richtlijn" };
 
 /** Analyseer met AI: Govern-AI leest de gepubliceerde kennis; wijzigingen komen alleen als voorstel binnen. Niets wordt bewaard. */
-function useAnalyze() {
+function useAnalyze(onDone?: () => void) {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Analysis | null>(null);
   const [err, setErr] = useState<Error | null>(null);
@@ -18,7 +17,7 @@ function useAnalyze() {
     setBusy(true); setErr(null); setRes(null);
     try { setRes(await api<Analysis>("/v1/govern/analyze", { method: "POST", body: {} })); }
     catch (e) { setErr(e as Error); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onDone?.(); }
   };
   return { busy, res, err, run, clear: () => { setRes(null); setErr(null); } };
 }
@@ -34,12 +33,14 @@ function AnalyzeStrip({ a }: { a: ReturnType<typeof useAnalyze> }) {
         <button className="btn btn-sm btn-secondary" onClick={a.clear}>Sluiten</button>
       </div>);
   }
-  const counts = (Object.keys(KIND) as Finding["kind"][]).map((k) => ({ k, n: res!.findings.filter((f) => f.kind === k).length })).filter((c) => c.n);
+  const n = (k: Finding["kind"]) => res!.findings.filter((f) => f.kind === k).length;
   const made = res!.findings.filter((f) => f.proposal).length;
+  const word: Record<Finding["kind"], [string, string]> = { gap: ["hiaat", "hiaten"], outdated: ["verouderd", "verouderd"], conflict: ["tegenstrijdigheid", "tegenstrijdigheden"], guideline: ["afwijking van richtlijn", "afwijkingen van richtlijnen"] };
+  const parts = (Object.keys(word) as Finding["kind"][]).filter((k) => n(k)).map((k) => `${n(k)} ${word[k][n(k) === 1 ? 0 : 1]}`);
   return (
     <div className="ci tone-ok" role="status" data-flag="Analyse">
-      <span>{res!.findings.length === 0 ? res!.summary : <>{counts.map((c) => `${c.n} ${KIND[c.k].toLowerCase()}`).join(" · ")} · {made} {made === 1 ? "voorstel" : "voorstellen"} aangemaakt</>}</span>
-      <span>{res!.findings.length > 0 && <a className="btn btn-sm btn-primary" href="#/proposals">Naar Voorstellen</a>} <button className="btn btn-sm btn-secondary" onClick={a.clear}>Sluiten</button></span>
+      <span>{res!.findings.length === 0 ? res!.summary : <><strong>Analyse klaar:</strong> {parts.join(" · ")} · {made} {made === 1 ? "voorstel" : "voorstellen"} aangemaakt</>}</span>
+      <span style={{ display: "flex", gap: 8 }}>{res!.findings.length > 0 && <a className="btn btn-sm btn-primary" href="#/proposals">Naar Voorstellen</a>}<button className="btn btn-sm btn-secondary" onClick={a.clear}>Sluiten</button></span>
     </div>);
 }
 
@@ -56,14 +57,14 @@ const date = (iso: string) => new Date(iso).toLocaleDateString("nl-NL", { day: "
 export function GovernOverview({ filter }: { filter?: string }) {
   const o = useApi<Ov>("/v1/overview/govern");
   const d = o.data;
-  const an = useAnalyze();
+  const an = useAnalyze(o.reload);
   const pct = d && d.items.total ? Math.round((d.items.ready / d.items.total) * 100) : null;
   const attention = d ? d.waiting.length + d.review_due.length + d.gaps.length : 0;
   return (
     <div className="stack">
       <PageHead title="Govern" text="Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina."
-        actions={<><button className="btn btn-secondary" onClick={an.run} disabled={an.busy}
-          title="AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.">{an.busy ? "Analyseren…" : "✦ Analyseer met AI"}</button><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></>} />
+        actions={<><button className="btn btn-primary" onClick={an.run} disabled={an.busy}
+          title="AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.">{an.busy ? "Analyseren…" : "✦ Analyseer met AI"}</button></>} />
       <ErrorNote error={o.error} />
       <AnalyzeStrip a={an} />
       {d && <>

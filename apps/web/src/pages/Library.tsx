@@ -9,7 +9,7 @@ import { ago, ItemStatus, ItemTable } from "../components/ItemTable";
 import { PeopleTags } from "../components/People";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
-import { type Methodology, childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
+import { type Methodology, nlLevel, childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
 
 
 // Vaste ladder (10 dec 2026): Kompas en Afdeling bovenaan, daaronder Proces > Taak > Stap.
@@ -18,7 +18,7 @@ import { type Methodology, childOf, flowChild, isOrgWide, levelName, parentOf, t
 const LEVEL_TYPES = "/v1/library/level-types";
 const NODES_API = "/v1/library/nodes";
 const DEPTS_API = "/v1/library/owned-departments";
-const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
+const nameAt = (types: LevelType[] | null | undefined, pos: number) => nlLevel(types?.find((t) => t.position === pos)?.name ?? "");
 
 export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
@@ -29,7 +29,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const list = (
     <>
       <ErrorNote error={children.error} />
-      {id ? (items.length > 0 && <Parts items={items} />) : children.data && <ItemTable items={items} empty="Nog niets in de kennisbank." />}
+      {id ? (items.length > 0 && <Parts items={items} />) : children.data && <RootView items={items} />}
     </>);
   return (
     <>
@@ -48,6 +48,36 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
 type Tab = "inhoud" | "versies" | "bronnen" | "zichtbaarheid" | "instellingen";
 const TABS: { key: Tab; label: string }[] = [{ key: "inhoud", label: "Inhoud" }, { key: "versies", label: "Versies" }, { key: "bronnen", label: "Bronnen" },
   { key: "zichtbaarheid", label: "Zichtbaarheid" }, { key: "instellingen", label: "Instellingen" }];
+
+// Kennisbank-start: uitklapbare boom (standaard) of platte lijst met zoeken en filters.
+function TreeRows({ items, depth }: { items: Item[]; depth: number }) {
+  return <>{items.map((i) => <TreeRow key={i.id} item={i} depth={depth} />)}</>;
+}
+function TreeRow({ item, depth }: { item: Item; depth: number }) {
+  const [open, setOpen] = useState(false);
+  const kids = useApi<Item[]>(open ? `/v1/nodes?parent=${item.id}` : null);
+  return (
+    <>
+      <div className="tree-row" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", paddingLeft: 8 + depth * 22 }}>
+        <button type="button" className="btn btn-sm btn-secondary" aria-expanded={open} aria-label={`${open ? "Klap in" : "Klap uit"}: ${item.title}`} onClick={() => setOpen(!open)}>{open ? "−" : "+"}</button>
+        <a href={`#/library/${item.id}`}><strong>{item.title}</strong></a>
+        {item.level && <span className="tag tag-plain">{item.level}</span>}
+        <span style={{ marginLeft: "auto" }}><ItemStatus item={item} /></span>
+      </div>
+      {open && (kids.data
+        ? kids.data.length ? <TreeRows items={kids.data} depth={depth + 1} /> : <p className="muted" style={{ paddingLeft: 8 + (depth + 1) * 22 }}>Nog geen onderdelen.</p>
+        : <p className="muted" style={{ paddingLeft: 8 + (depth + 1) * 22 }}>Laden…</p>)}
+    </>);
+}
+function RootView({ items }: { items: Item[] }) {
+  const [view, setView] = useState<"boom" | "lijst">("boom");
+  if (!items.length) return <ItemTable items={items} empty="Nog niets in de kennisbank." />;
+  return (
+    <section className="stack">
+      <Tabs label="Weergave" tabs={[{ key: "boom", label: "Boom" }, { key: "lijst", label: "Lijst" }]} active={view} onSelect={(k) => setView(k as "boom" | "lijst")} />
+      {view === "lijst" ? <ItemTable items={items} /> : <div className="card"><TreeRows items={items} depth={0} /></div>}
+    </section>);
+}
 
 // Onderdelen van een pagina als tabel (zelfde DataTable als overal).
 function Parts({ items }: { items: Item[] }) {
@@ -327,7 +357,7 @@ function ParentPicker({ options, value, onChange, label }: { options: Cand[]; va
         placeholder="Zoek…" value={open ? q : sel ? (sel.path ? `${sel.path} › ${sel.title}` : sel.title) : q}
         onFocus={() => { setOpen(true); setQ(""); }} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter" && open) { e.preventDefault(); if (shown[0]) { onChange(shown[0].id); setOpen(false); } } }} />
-      {open && <div className="flow-menu-pop" id="parent-list" role="listbox" aria-label={label} style={{ maxHeight: 240, overflowY: "auto", left: 0, right: "auto" }}>
+      {open && <div className="flow-menu-pop" id="parent-list" role="listbox" aria-label={label} style={{ maxHeight: 240, overflowY: "auto", position: "static", marginTop: 4 }}>
         {shown.length === 0 && <span className="muted">Niets gevonden.</span>}
         {shown.map((o) => <button key={o.id} type="button" role="option" aria-selected={o.id === value} className="flow-mi"
           onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(o.id); setOpen(false); }}>
@@ -377,7 +407,7 @@ function AddMenu({ meth, types, onDone }: { meth: Methodology; types: LevelType[
   return (
     <>
       <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.removeAttribute("open"); }}>
-        <summary className="btn btn-primary add-btn" aria-label="Toevoegen">+</summary>
+        <summary className="btn btn-primary add-btn" aria-label="Toevoegen">+ Toevoegen</summary>
         <div className="flow-menu-pop" role="menu">{levels.filter((l) => canAdd(l.position)).map((l) =>
           <button key={l.position} type="button" role="menuitem" className="flow-mi" onClick={() => { setPos(l.position); setAdded(null); setError(null); }}>{l.name}</button>)}</div>
       </details>

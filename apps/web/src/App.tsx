@@ -96,7 +96,7 @@ function Shell() {
   }
   const [section, a, b] = route;
   const can = me.data?.can;
-  const crumbs = crumbsFor(section, libId ? libPage.data?.trail : undefined);
+  const crumbs = section === "import" && a === "teken" ? [P("Capture", "#/capture"), P("Proces tekenen", "#/import/teken")] : crumbsFor(section, libId ? libPage.data?.trail : undefined);
   const sub = (href: string, label: string, active: boolean, count = 0) =>
     <a key={href} className="subitem" href={`#/${href}`} aria-current={active ? "page" : undefined}>
       <span>{t(label)}</span>{count > 0 && <span className="count" aria-label={`${count} wachten op beoordeling`}>{count}</span>}</a>;
