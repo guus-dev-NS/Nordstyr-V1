@@ -8,7 +8,9 @@ import type { FlowItem } from "../api";
 
 export type GNode = { id: string; kind: "start" | "end" | "task" | "decision" | "fork" | "join" | "stub"; label: string;
   readiness?: FlowItem["readiness"]; side?: boolean; ref?: string };
-export type GEdge = { id: string; from: string; to: string; label?: string; dashed?: boolean };
+/** branch/dep: welke rij in de flow-API deze pijl is (voor de editor: verwijderen). Overige pijlen volgen uit de volgorde. */
+export type GEdge = { id: string; from: string; to: string; label?: string; dashed?: boolean;
+  branch?: { decision: string; id: string }; dep?: { node: string; id: string } };
 export type Graph = { nodes: GNode[]; edges: GEdge[] };
 
 export function buildGraph(items: FlowItem[]): Graph {
@@ -20,8 +22,8 @@ export function buildGraph(items: FlowItem[]): Graph {
     if (!ends.has(label)) { const id = `end:${ends.size}`; ends.set(label, id); nodes.push({ id, kind: "end", label }); }
     return ends.get(label)!;
   };
-  const edge = (from: string, to: string, label?: string, dashed?: boolean) => {
-    if (!edges.some((e) => e.from === from && e.to === to && e.label === label)) edges.push({ id: `e${edges.length}`, from, to, label, dashed });
+  const edge = (from: string, to: string, label?: string, dashed?: boolean, meta: Pick<GEdge, "branch" | "dep"> = {}) => {
+    if (!edges.some((e) => e.from === from && e.to === to && e.label === label)) edges.push({ id: `e${edges.length}`, from, to, label, dashed, ...meta });
   };
 
   // Hoofdlijn in eenheden: één taak, of een groep die tegelijk start.
@@ -70,9 +72,10 @@ export function buildGraph(items: FlowItem[]): Graph {
   items.forEach((it, i) => {
     if (it.flow_kind === "decision") {
       for (const b of it.branches) {
-        if (b.kind === "next") edge(it.id, proceed(it, i), b.label);
-        else if (b.kind === "end") edge(it.id, end(b.end_label || "Einde"), b.label);
-        else if (b.target_id && known.has(b.target_id)) edge(it.id, b.target_id, b.label);
+        const m = { branch: { decision: it.id, id: b.id } };
+        if (b.kind === "next") edge(it.id, proceed(it, i), b.label, false, m);
+        else if (b.kind === "end") edge(it.id, end(b.end_label || "Einde"), b.label, false, m);
+        else if (b.target_id && known.has(b.target_id)) edge(it.id, b.target_id, b.label, false, m);
       }
       if (!it.branches.length) edge(it.id, proceed(it, i));
     } else if (it.flow_lane === "side" || unitOf.get(it.id)?.members.length === 1) {
@@ -98,11 +101,12 @@ export function buildGraph(items: FlowItem[]): Graph {
     && !(unitOf.get(from) && unitOf.get(from) === unitOf.get(to) && unitOf.get(to)!.members.length > 1);
   for (const it of items) {
     for (const d of it.depends_on) {
-      if (known.has(d.node_id)) { if (!implied(d.node_id, it.id)) edge(d.node_id, it.id, "pas na", true); }
+      const m = { dep: { node: it.id, id: d.id } };
+      if (known.has(d.node_id)) { if (!implied(d.node_id, it.id)) edge(d.node_id, it.id, "pas na", true, m); }
       else {
         const id = `stub:${d.node_id}`;
         if (!nodes.some((n) => n.id === id)) nodes.push({ id, kind: "stub", label: d.title, ref: d.node_id });
-        edge(id, it.id, "pas na", true);
+        edge(id, it.id, "pas na", true, m);
       }
     }
   }
