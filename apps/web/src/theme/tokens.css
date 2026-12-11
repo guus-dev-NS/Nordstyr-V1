@@ -23,6 +23,8 @@
   --ns-glow-tag: 0 0 14px rgba(37,99,235,.30);
   --ns-halo: rgba(37,99,235,.14);
   --ns-row-hover: #F1F5FA;
+  /* Drie lagen: menu, topbalk, werkvlak */
+  --ns-bg-nav: #DCE5F1; --ns-bg-top: #FFFFFF; --ns-bg-work: #EDF1F7;
   /* Typografie */
   --ns-font: 'Geist', system-ui, sans-serif;
   --ns-mono: 'Geist Mono', ui-monospace, monospace;
@@ -53,5 +55,6 @@
   --ns-glow-tag: 0 0 14px rgba(56,189,248,.45);
   --ns-halo: rgba(37,99,235,.30);
   --ns-row-hover: rgba(255,255,255,.06);
+  --ns-bg-nav: #03050B; --ns-bg-top: #111A2E; --ns-bg-work: #0A1020;
   color-scheme: dark;
 }

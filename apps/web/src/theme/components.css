@@ -1,6 +1,6 @@
 /* Componenten. Alleen variabelen uit tokens.css; geen losse kleuren of maten hier. */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--ns-paper); color: var(--ns-ink); font-family: var(--ns-font); font-size: var(--ns-text-ui); line-height: 1.4; }
+body { margin: 0; background: var(--ns-bg-work); color: var(--ns-ink); font-family: var(--ns-font); font-size: var(--ns-text-ui); line-height: 1.4; }
 button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
 a { color: var(--ns-fjord-800); }
@@ -9,7 +9,7 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 
 .app { display: grid; grid-template-columns: var(--ns-nav-width) minmax(0, 1fr); min-height: 100vh; }
 .nav { border-right: var(--ns-hair); padding: var(--ns-space-24) var(--ns-space-16); display: flex; flex-direction: column; gap: var(--ns-space-16);
-  position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--ns-bg-nav); }
 .brand { display: flex; align-items: center; padding: var(--ns-space-4) var(--ns-space-8); border-radius: var(--ns-r-ctl); align-self: flex-start; text-decoration: none; margin-bottom: var(--ns-space-8); }
 .brand:hover { background: var(--ns-mist); }
 .logo { display: inline-flex; align-items: center; gap: 10px; }
@@ -34,9 +34,9 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 .navfoot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; }
 .navfoot .navitem { color: var(--ns-ink); font-weight: 500; }
 
-.content { min-width: 0; display: flex; flex-direction: column; }
+.content { min-width: 0; display: flex; flex-direction: column; background: var(--ns-bg-work); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: var(--ns-space-16); height: 60px; padding: 0 var(--ns-space-48);
-  border-bottom: var(--ns-hair); position: sticky; top: 0; background: var(--ns-paper); z-index: 2; }
+  border-bottom: var(--ns-hair); position: sticky; top: 0; background: var(--ns-bg-top); z-index: 2; }
 .crumbs > span + span::before, .crumbs > a + span::before { content: "/"; margin-right: var(--ns-space-8); color: var(--ns-slate-3); }
 .crumbs a { color: inherit; }
 .crumbs a:hover { color: var(--ns-ink); }
