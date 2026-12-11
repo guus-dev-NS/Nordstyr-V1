@@ -5,6 +5,9 @@ import { ApiError, type Me, type Page } from "./api";
 import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
+import { useT } from "./i18n";
+import { setPrefs, usePrefs } from "./prefs";
+import { System } from "./pages/System";
 import { AiModel } from "./pages/AiModel";
 import { Agents } from "./pages/Agents";
 import { Audit } from "./pages/Audit";
@@ -61,8 +64,9 @@ function Shell() {
   const libPage = useApi<Page>(libId ? `/v1/nodes/${libId}` : null);
   // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
   const waiting = useApi<unknown[]>("/v1/proposals").data?.length ?? 0;
-  const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
+  const t = useT();
+  const prefs = usePrefs();
+  const isDark = document.documentElement.dataset.theme === "dark";
   // Mobiel: hoofdmenu als lade; sluit bij elke navigatie en met Escape.
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => { setNavOpen(false); }, [route.join("/")]);
@@ -94,14 +98,14 @@ function Shell() {
   const crumbs = crumbsFor(section, libId ? libPage.data?.trail : undefined);
   const sub = (href: string, label: string, active: boolean, count = 0) =>
     <a key={href} className="subitem" href={`#/${href}`} aria-current={active ? "page" : undefined}>
-      <span>{label}</span>{count > 0 && <span className="count" aria-label={`${count} wachten op beoordeling`}>{count}</span>}</a>;
-  const settingsHome = can?.access_manage ? "admin/people" : can?.tenant_settings ? "admin/ai-model" : can?.audit_read ? "admin/audit" : "admin/reference";
+      <span>{t(label)}</span>{count > 0 && <span className="count" aria-label={`${count} wachten op beoordeling`}>{count}</span>}</a>;
+  const settingsHome = can?.access_manage ? "admin/people" : can?.tenant_settings ? "admin/ai-model" : can?.audit_read ? "admin/audit" : can?.reference_owner ? "admin/reference" : "admin/system";
   const name = me.data?.display_name ?? me.data?.email;
   const rs = railOf(section);
-  const railLabel = rs === "admin" ? "Instellingen" : RAIL.find(r => r.id === rs)?.label ?? "";
+  const railLabel = t(rs === "admin" ? "Instellingen" : RAIL.find(r => r.id === rs)?.label ?? "");
   const rail = (id: string, label: string, home: string, d: string, active: boolean) =>
     <a key={id} className="railitem" href={`#/${home}`} aria-current={active ? "page" : undefined}>
-      <Icon d={d} size={22} /><span>{label}</span>
+      <Icon d={d} size={22} /><span>{t(label)}</span>
       {id === "govern" && waiting > 0 && <span className="dot" aria-hidden="true" />}</a>;
   const subItems = (() => {
     if (rs === "capture") return [sub("capture", "Overzicht", section === "capture"), sub("import", "Kennis vastleggen", section === "import" && a !== "teken"),
@@ -114,21 +118,21 @@ function Shell() {
       ...(can?.access_manage ? [sub("admin/people", "Mensen & rechten", a === "people")] : []),
       sub("admin/reference", "Richtlijnen & bronnen", a === "reference"),
       ...(can?.tenant_settings ? [sub("admin/ai-model", "AI-model", a === "ai-model"), sub("admin/agents", "AI-agents", a === "agents")] : []),
-      ...(can?.audit_read ? [sub("admin/audit", "Audit trail", a === "audit")] : [])];
+      ...(can?.audit_read ? [sub("admin/audit", "Audit trail", a === "audit")] : []),
+      sub("admin/system", "Systeem", a === "system")];
     return [];
   })();
   return (
     <div className="app" data-nav={navOpen ? "open" : "closed"}>
       <div className="nav" id="hoofdnav" data-sub={subOpen ? "open" : "closed"}>
         {/* Iconenbalk: pijlers Capture / Govern / Deliver plus Kennisbank (besluit Guus 11 dec 2026); beheer onderaan. */}
-        <nav className="rail" aria-label="Hoofdnavigatie">
+        <nav className="rail" aria-label={t("Hoofdnavigatie")}>
           <a className="brand" href="#/home" aria-label="Start" title="Start" aria-current={rs === "home" ? "page" : undefined}><Mark /></a>
           {RAIL.map(r => rail(r.id, r.label, r.home, r.icon, rs === r.id))}
           <span className="rail-gap" />
           {platform && rail("platform", "Platform", "platform", ICON.lock, rs === "platform")}
           {/* Eigenaren van richtlijnen & bronnen beheren hun onderwerpen onder Instellingen, ook zonder beheerrechten. */}
-          {(can?.access_manage || can?.tenant_settings || can?.audit_read || can?.reference_owner) &&
-            rail("admin", "Instellingen", settingsHome, ICON.gear, rs === "admin")}
+          {rail("admin", "Instellingen", settingsHome, ICON.gear, rs === "admin")}
         </nav>
         {subItems.length > 0 && <nav className="subnav" aria-label={`Menu ${railLabel}`}>
           <span className="sub-title">{railLabel}</span>
@@ -147,18 +151,18 @@ function Shell() {
             <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d={navOpen ? "M3.5 3.5l9 9M12.5 3.5l-9 9" : "M2.5 4.5h11M2.5 8h11M2.5 11.5h11"} /></svg>
           </button>
-          <nav className="crumbs" aria-label="Waar je bent">{crumbs.map((c, i, all) => i === all.length - 1 || !c.href
-            ? <span key={i} className="cur" aria-current="page">{c.label}</span>
-            : <a key={i} href={c.href}>{c.label}</a>)}</nav>
+          <nav className="crumbs" aria-label={t("Waar je bent")}>{crumbs.map((c, i, all) => i === all.length - 1 || !c.href
+            ? <span key={i} className="cur" aria-current="page">{t(c.label)}</span>
+            : <a key={i} href={c.href}>{t(c.label)}</a>)}</nav>
           <div className="tools">
             <Bell />
-            <button className="btn btn-sm btn-quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label="Wissel tussen licht en donker">{theme === "dark" ? "Licht" : "Donker"}</button>
+            <button className="btn btn-sm btn-quiet" onClick={() => setPrefs({ theme: isDark ? "light" : "dark" })}
+              aria-label="Wissel tussen licht en donker" data-theme-pref={prefs.theme}>{t(isDark ? "Licht" : "Donker")}</button>
             <details className="menu">
-              <summary className="btn btn-sm btn-quiet">{name ?? "Account"}</summary>
+              <summary className="btn btn-sm btn-quiet">{name ?? t("Account")}</summary>
               <div className="menu-pop card">
                 {me.data?.email && <span className="muted">{me.data.email}</span>}
-                <button className="btn btn-sm btn-secondary" onClick={() => signOut()}>Uitloggen</button>
+                <button className="btn btn-sm btn-secondary" onClick={() => signOut()}>{t("Uitloggen")}</button>
               </div>
             </details>
           </div>
@@ -182,6 +186,7 @@ function Shell() {
             {a === "ai-model" && <AiModel />}
             {a === "agents" && <Agents />}
             {a === "audit" && <Audit />}
+            {a === "system" && <System />}
           </div>}
         </main>
       </div>

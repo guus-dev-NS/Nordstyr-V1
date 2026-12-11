@@ -42,6 +42,12 @@
   color-scheme: light;
 }
 
+/* Compacte dichtheid: kleinere ruimtes en tekst (Instellingen > Systeem). */
+[data-density="compact"] {
+  --ns-space-8: 6px; --ns-space-12: 8px; --ns-space-16: 12px; --ns-space-24: 16px; --ns-space-32: 24px; --ns-space-48: 32px;
+  --ns-text-ui: 13px; --ns-text-read: 15px;
+}
+
 [data-theme="dark"] {
   --ns-paper: #04060C; --ns-surface: rgba(255,255,255,.04); --ns-surface-solid: #0A0F1C; --ns-mist: rgba(255,255,255,.07); --ns-line: rgba(255,255,255,.12);
   --ns-ink: #EEF2F8; --ns-muted: #9AA6B8; --ns-on-accent: #04060C;
