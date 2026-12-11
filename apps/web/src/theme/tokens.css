@@ -16,6 +16,8 @@
   --ns-revise: #B4532A; --ns-revise-text: #8A3A18; --ns-revise-bg: #FBF1EC;
   --ns-diff-add: #E7F6EC; --ns-diff-del: #FBEAEA;
   --ns-del-bg: #FBECEA; --ns-del-text: #7A2E16;
+  /* Stoplicht: hoe goed iets is (groen >= 80%, oranje 50-79%, rood < 50%) */
+  --ns-ok: #15803D; --ns-ok-bg: #E7F6EC; --ns-warn: #B45309; --ns-warn-bg: #FEF3E2; --ns-bad: #B91C1C; --ns-bad-bg: #FDECEC;
   /* Effecten */
   --ns-card-shadow: 0 8px 32px rgba(11,18,32,.06);
   --ns-active-border: rgba(37,99,235,.45);
@@ -49,6 +51,7 @@
   --ns-revise: #FB923C; --ns-revise-text: #FDBA74; --ns-revise-bg: rgba(251,146,60,.10);
   --ns-diff-add: rgba(34,197,94,.14); --ns-diff-del: rgba(239,68,68,.12);
   --ns-del-bg: rgba(248,113,113,.12); --ns-del-text: #FCA5A5;
+  --ns-ok: #4ADE80; --ns-ok-bg: rgba(34,197,94,.14); --ns-warn: #FBBF24; --ns-warn-bg: rgba(251,191,36,.12); --ns-bad: #F87171; --ns-bad-bg: rgba(248,113,113,.14);
   --ns-card-shadow: 0 12px 48px rgba(0,0,0,.35);
   --ns-active-border: rgba(56,189,248,.55);
   --ns-glow-1: 0 0 0 4px rgba(56,189,248,.08), 0 0 48px rgba(59,130,246,.35);
