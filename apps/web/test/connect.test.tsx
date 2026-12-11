@@ -9,5 +9,5 @@ it("toont de koppel-URL en stappen", () => {
   render(<Connect />);
   expect(screen.getAllByText(/\/mcp/).length).toBeGreaterThan(0);
   expect(screen.getByText("Claude")).toBeTruthy();
-  expect(screen.getByText("GitHub Copilot (VS Code)")).toBeTruthy();
+  expect(screen.getByText("GitHub Copilot")).toBeTruthy();
 });

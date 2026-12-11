@@ -1,6 +1,6 @@
 // Overzicht Govern: wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI?
 // Per afdeling en pagina, nooit per persoon. Eén lees-endpoint dat al op rechten gefilterd is.
-import { Card, ErrorNote, Kpi, Progress, toneCount, toneOf } from "../components/ui";
+import { Card, DataTable, ErrorNote, Kpi, PageHead, StatusPill, toneCount, toneOf } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Ov = {
@@ -20,20 +20,16 @@ export function GovernOverview({ filter }: { filter?: string }) {
   const attention = d ? d.waiting.length + d.review_due.length + d.gaps.length : 0;
   return (
     <div className="stack">
-      <div className="head">
-        <div><h1>Govern</h1>
-          <p className="muted">Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina.</p></div>
-        <span className="row"><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></span>
-      </div>
+      <PageHead title="Govern" text="Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina."
+        actions={<><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></>} />
       <ErrorNote error={o.error} />
       {d && <>
         <div className="kpis">
           <Kpi label="Wachten op jou" value={d.waiting.length} pill={d.waiting.length ? "beoordeel" : "niets open"} sub="voorstellen" tone={toneCount(d.waiting.length)} href="#/proposals" />
           <Kpi label="Review verlopen" value={d.review_due.length} pill={d.review_due.length ? "actie nodig" : "op tijd"} sub="pagina's" tone={toneCount(d.review_due.length, true)} href="#/govern/review" />
-          <Kpi label="Taken zonder versie" value={d.items.total - d.items.ready} pill={`van ${d.items.total} taken`} sub="nog niets gepubliceerd"
-            tone={toneCount(d.items.total - d.items.ready)} href="#/govern/gaps" />
-          <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} pill={`${d.items.ready} van ${d.items.total}`} sub="taken gepubliceerd"
-            tone={pct === null ? "neutral" : toneOf(pct)} href="#/library" />
+          <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} pill={`${d.items.ready} van ${d.items.total}`}
+            sub={d.items.total - d.items.ready ? `${d.items.total - d.items.ready} taken zonder versie` : "alle taken gepubliceerd"}
+            tone={pct === null ? "neutral" : toneOf(pct)} href="#/govern/gaps" />
         </div>
         {filter === "review" && <Card title="Review verlopen">{d.review_due.length === 0 ? <p className="muted">Geen pagina's met verlopen review.</p> :
           <div className="list att">{d.review_due.map((p) => <div className="ci tone-bad" data-flag="Verlopen" key={p.id}><span>{p.title}<span className="muted"> · sinds {date(p.due_at)}</span></span>
@@ -43,10 +39,12 @@ export function GovernOverview({ filter }: { filter?: string }) {
             <a className="btn btn-sm btn-secondary" href={`#/library/${p.id}`}>Open</a></div>)}</div>}</Card>}
         <div className="grid2">
           <Card title="Klaar voor AI per afdeling">
-            {d.groups.length === 0 ? <p className="muted">Nog geen afdelingen met taken.</p> : (
-              <div className="bars">
-                {d.groups.map((k) => <Progress key={k.id} norm label={k.title} href={`#/library/${k.id}`} done={k.ready} total={k.total} note="taken klaar voor AI" />)}
-              </div>)}
+            <DataTable label="Klaar voor AI per afdeling" rows={d.groups} rowKey={(k) => k.id} empty="Nog geen afdelingen met taken."
+              columns={[
+                { key: "t", header: "Afdeling", render: (k) => <a href={`#/library/${k.id}`}>{k.title}</a> },
+                { key: "n", header: "Taken klaar", render: (k) => `${k.ready} van ${k.total}` },
+                { key: "p", header: "Klaar", render: (k) => { const p = k.total ? Math.round((k.ready / k.total) * 100) : 0; return <StatusPill tone={toneOf(p)}>{p}%</StatusPill>; } },
+              ]} />
           </Card>
           <Card title="Heeft aandacht nodig">
             {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
