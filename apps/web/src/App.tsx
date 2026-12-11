@@ -10,6 +10,7 @@ import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
+import { GovernOverview } from "./pages/GovernOverview";
 import { Home } from "./pages/Home";
 import { Deliveries } from "./pages/Deliveries";
 import { DeliverOverview } from "./pages/DeliverOverview";
@@ -146,6 +147,7 @@ function Shell() {
           {section === "library" && <Library id={a} describe={b === "beschrijf"} />}
           {section === "connect" && <Connect />}
           {section === "deliver" && <DeliverOverview />}
+          {section === "govern" && <GovernOverview />}
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
           {section === "capture" && <Capture />}
@@ -195,12 +197,13 @@ const Logo = () => (
 
 const PILLARS: { id: string; icon: string; home?: string; items: [string, string][] }[] = [
   { id: "Capture", icon: ICON.cap, items: [["capture", "Kennis vastleggen"]] },
-  { id: "Govern", icon: ICON.gov, items: [["proposals", "Voorstellen"], ["library", "Bibliotheek"]] },
+  { id: "Govern", icon: ICON.gov, home: "govern", items: [["proposals", "Voorstellen"], ["library", "Bibliotheek"]] },
   { id: "Deliver", icon: ICON.ask, home: "deliver", items: [["connect", "AI koppelen"], ["deliveries", "Leveringslog"]] },
 ];
 function crumbsFor(section: string | undefined): string[] {
   if (section === "home") return ["Start"];
   if (section === "deliver") return ["Deliver"];
+  if (section === "govern") return ["Govern"];
   if (section === "admin") return ["Instellingen"];
   if (section === "platform") return ["Platform"];
   for (const g of PILLARS) { const it = g.items.find(([h]) => h === section); if (it) return [g.id, it[1]]; }

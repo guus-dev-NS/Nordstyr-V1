@@ -107,3 +107,23 @@ describe("Procesvolgorde en beslispunten", () => {
     expect((await call("POST", `/v1/library/nodes/${n.A}/dependencies`, "other", { after_id: n.B })).status).toBe(404);
   });
 });
+
+describe("Overzicht Govern", () => {
+  const ov = async (who: string) => (await json("GET", "/v1/overview/govern", who)) as {
+    tasks: { total: number; ready: number }; gaps: { id: string }[]; cabinets: { id: string; total: number; ready: number }[];
+    waiting: { id: string }[]; review_due: unknown[] };
+  it("eigenaar ziet taken zonder gepubliceerde versie per kast; andere tenant en onzichtbare taken tellen niet mee", async () => {
+    const o = await ov("owner");
+    expect(o.tasks.total).toBeGreaterThanOrEqual(4);
+    expect(o.gaps.map((g) => g.id)).toContain(n.A);
+    const kast = o.cabinets.find((k) => k.id === ids.open)!;
+    expect(kast.total).toBeGreaterThanOrEqual(4);
+    expect(kast.ready).toBeLessThan(kast.total);
+    const other = await ov("other");
+    expect(other.gaps.some((g) => g.id === n.A)).toBe(false);
+    expect(other.cabinets.some((k) => k.id === ids.open)).toBe(false);
+  });
+  it("lezer ziet D (alleen C-level) niet in de gaten", async () => {
+    expect((await ov("reader")).gaps.some((g) => g.id === n.D)).toBe(false);
+  });
+});
