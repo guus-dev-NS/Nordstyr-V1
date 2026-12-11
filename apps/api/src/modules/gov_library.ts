@@ -13,6 +13,18 @@ export const govLibrary: GovernanceModule = {
     }) };
   },
 
+  // Import: een Kast (positie 2) ontvangt een nieuw proces, een Proces (positie 3) ontvangt taken. Laagnamen per tenant.
+  async importTarget(tx, id) {
+    const [r] = await tx`select (select l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id where n.id = ${id}) as pos,
+      (select array_agg(name order by position) from gov_library.level_types where position between 3 and 5) as names`;
+    if (r?.pos !== 2 && r?.pos !== 3) return null;
+    return { mode: r.pos === 2 ? "create" : "children", levels: r.names as [string, string, string] };
+  },
+  async applyImport(tx, proposalId, tree) {
+    const [{ roots }] = await tx`select gov_library.apply_import(${proposalId}, ${tree === null ? null : tx.json(tree as never)}::jsonb) as roots`;
+    return (roots as string[] | null) ?? null;
+  },
+
   // Elk item noemt zijn laag (Bibliotheek, Kast, Proces, Taak, Stap; namen per tenant). Volgorde = sort_key, niet de titel.
   list: (tx, parent) => (parent
     ? tx`select n.id, n.title, l.name as level, l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id

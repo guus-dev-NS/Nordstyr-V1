@@ -10,7 +10,7 @@ const model = resolveModel(process.argv[3] ? { provider: "mistral", model: proce
 if (!model) { console.error("Geen model: zet MISTRAL_API_KEY (of EXTRACTION_PROVIDER)."); process.exit(2); }
 
 const t0 = Date.now();
-const tree = toImportTree(await model.extractProcess(readFileSync(file, "utf8"), file.split("/").pop()!), 2);
+const tree = toImportTree(await model.extractProcess(readFileSync(file, "utf8"), file.split("/").pop()!), "create");
 const print = (ns: TreeNode[], d = 0): void => ns.forEach((n) => {
   const extra = [n.kind === "decision" ? "BESLISPUNT" : "", n.lane === "side" ? "zijtak" : "", n.parallel ? "tegelijk" : "",
     n.depends_on?.length ? `pas na ${n.depends_on.join(",")}` : ""].filter(Boolean).join(", ");

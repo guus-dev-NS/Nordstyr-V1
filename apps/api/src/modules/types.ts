@@ -13,6 +13,11 @@ export type Page = Item & { process?: string; version: number | null; content: u
 export type MethodLevel = { position: number; name: string; children: number[]; has_flow: boolean; org_wide: boolean };
 export type Methodology = { module: string; levels: MethodLevel[] };
 
+/** Waar een import op een doelpagina terechtkomt. `mode`: "create" = het hoofditem (proces) wordt onder de doelpagina
+ *  aangemaakt, "children" = de taken komen direct onder de doelpagina. `levels` = [proces, taak, stap]: de laagnamen
+ *  die het taalmodel in de prompt krijgt (uit de methodiek). */
+export type ImportTarget = { mode: "create" | "children"; levels: [string, string, string] };
+
 /** Governance-module: hoe een klant processen en kennis vastlegt (kennisbank nu; ISO, SQEME later). */
 export interface GovernanceModule {
   code: string;
@@ -55,6 +60,11 @@ export interface GovernanceModule {
   overview?(tx: Tx): Promise<GovernOverview>;
   /** Capture-overzicht: eigen bijdragen, recente imports en lege plekken (proces zonder taken, taak zonder stappen). */
   captureOverview?(tx: Tx): Promise<CaptureOverview>;
+  /** Import: of en hoe de doelpagina een documentimport kan ontvangen. Null = niet mogelijk (wordt 400). */
+  importTarget?(tx: Tx, id: string): Promise<ImportTarget | null>;
+  /** Importvoorstel goedkeuren (eigenaar doelpagina), eventueel met aangepaste boom. Geeft de ids van de nieuwe
+   *  hoofditems, of null als niet toegestaan of onbekend (wordt 404). */
+  applyImport?(tx: Tx, proposalId: string, tree: unknown | null): Promise<string[] | null>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;

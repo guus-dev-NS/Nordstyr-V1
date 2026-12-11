@@ -5,6 +5,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { api, type FlowItem } from "../api";
 import { Markdown } from "../components/editor";
 import { Card, ErrorNote } from "../components/ui";
+import { levelName, useMethodology } from "../methodology";
 import { go } from "../router";
 import { useApi } from "../useApi";
 
@@ -37,6 +38,7 @@ function asFlow(tasks: TNode[]): FlowItem[] {
 
 export function ImportReview({ id }: { id: string }) {
   const p = useApi<Proposal>(`/v1/library/import-proposals/${id}`);
+  const method = useMethodology().data;
   const [off, setOff] = useState<Set<string>>(new Set());
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
@@ -126,7 +128,7 @@ export function ImportReview({ id }: { id: string }) {
         <div className="row"><button className="btn btn-sm btn-secondary" onClick={() => setSchema(!schema)} aria-expanded={schema}>
           {schema ? "Verberg schema" : "Toon schema"}</button></div>
         {schema && <Suspense fallback={<p className="muted">Schema laden…</p>}>
-          <ProcessFlow items={flow} title={proc?.title ?? d.title} noun="taak" preview /></Suspense>}
+          <ProcessFlow items={flow} title={proc?.title ?? d.title} noun={levelName(method, 4).toLowerCase() || "taak"} preview /></Suspense>}
       </Card>
       {d.tree.open_questions.length > 0 && <Card title="Open vragen uit het document">
         <ul>{d.tree.open_questions.map((q) => <li key={q}>{q}</li>)}</ul></Card>}
