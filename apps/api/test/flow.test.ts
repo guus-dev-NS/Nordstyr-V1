@@ -59,6 +59,19 @@ describe("Procesvolgorde en beslispunten", () => {
     expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { x: null, y: null })).status).toBe(200);
     expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "reader", { x: 1, y: 2 })).status).toBe(404);
   });
+  it("uiterlijk van pijlen: label, kanten en knik; vorm gecontroleerd; lezer 404", async () => {
+    const look = { label: "klaar", from: "r", to: "l", bx: 5, by: 6 };
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { look })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { look: { bx: 1 } })).status).toBe(400);
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { look: { kleur: "rood" } })).status).toBe(400);
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "reader", { look: null })).status).toBe(404);
+    const f = await json("GET", `/v1/library/nodes/${n.proc}/flow`, "owner") as Flow;
+    expect(f.items.find((i) => i.id === n.D)).toMatchObject({ look });
+    const br = f.items.find((i) => i.branches.length)!.branches[0];
+    const pb = await json("PATCH", `/v1/library/nodes/${f.items.find((i) => i.branches.length)!.id}/branches/${br.id}`, "owner", { look: { to: "t" } });
+    expect(pb.look).toEqual({ to: "t" });
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { look: null })).status).toBe(200);
+  });
   it("ongeldige invoer: tak op gewone taak, flow op een afdeling", async () => {
     expect((await call("POST", `/v1/library/nodes/${n.A}/branches`, "owner", { label: "X" })).status).toBe(400);
     expect((await call("GET", `/v1/library/nodes/${ids.open}/flow`, "owner")).status).toBe(404);
@@ -93,7 +106,9 @@ describe("Procesvolgorde en beslispunten", () => {
     const f = await json("GET", `/v1/library/nodes/${n.proc}/flow`, "owner") as Flow;
     const c = f.items.find((i) => i.id === n.C)!;
     expect(c.flow_parallel).toBe(true);
-    expect(c.depends_on).toEqual([{ id: dep.id, node_id: n.E, title: "E" }]);
+    expect(c.depends_on).toEqual([{ id: dep.id, node_id: n.E, title: "E", look: null }]);
+    expect((await call("PATCH", `/v1/library/nodes/${n.C}/dependencies/${dep.id}`, "owner", { look: { label: "na E", to: "l" } })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/nodes/${n.C}/dependencies/${dep.id}`, "reader", { look: null })).status).toBe(404);
     const e = await json("GET", `/v1/library/nodes/${n.E}/dependencies`, "owner");
     expect(e.needed_by.map((x: { node_id: string }) => x.node_id)).toEqual([n.C]);
     expect(e.can_edit).toBe(true);
