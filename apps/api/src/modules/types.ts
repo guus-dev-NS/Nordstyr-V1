@@ -32,6 +32,8 @@ export interface GovernanceModule {
   /** Govern-overzicht voor de gebruiker (alleen wat RLS toont): wachtende voorstellen, verlopen reviews, taken zonder
    *  gepubliceerde versie en voortgang per kast. */
   overview?(tx: Tx): Promise<GovernOverview>;
+  /** Capture-overzicht: eigen bijdragen, recente imports en lege plekken (proces zonder taken, taak zonder stappen). */
+  captureOverview?(tx: Tx): Promise<CaptureOverview>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;
@@ -57,4 +59,12 @@ export type GovernOverview = {
   tasks: { total: number; ready: number };
   gaps: { id: string; title: string; path: string | null }[];
   cabinets: { id: string; title: string; total: number; ready: number }[];
+};
+
+export type CaptureOverview = {
+  imported: number;
+  mine_waiting: { id: string; title: string; version: number; created_at: string }[];
+  stale_drafts: { id: string; title: string; days: number }[];
+  empty_total: number;
+  empty: { id: string; title: string; level: "process" | "task"; path: string | null }[];
 };

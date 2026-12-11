@@ -122,3 +122,12 @@ overview.get("/govern", async (c) => {
     return (await gov?.overview?.(tx)) ?? { waiting: [], review_due: [], tasks: { total: 0, ready: 0 }, gaps: [], cabinets: [] };
   }));
 });
+
+// Overzicht (Capture): wat is er binnengekomen en waar is nog niets vastgelegd. Eigen bijdragen en wat de lezer mag zien (RLS).
+overview.get("/capture", async (c) => {
+  const { tenantId, userId } = c.get("identity");
+  return c.json(await withContext(tenantId, userId, async (tx) => {
+    const gov = await governanceFor(tx);
+    return (await gov?.captureOverview?.(tx)) ?? { imported: 0, mine_waiting: [], stale_drafts: [], empty_total: 0, empty: [] };
+  }));
+});

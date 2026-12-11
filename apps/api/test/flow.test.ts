@@ -127,3 +127,20 @@ describe("Overzicht Govern", () => {
     expect((await ov("reader")).gaps.some((g) => g.id === n.D)).toBe(false);
   });
 });
+
+describe("Overzicht Capture", () => {
+  type Cap = { imported: number; empty_total: number; empty: { id: string; level: string; path: string | null }[]; mine_waiting: unknown[] };
+  it("taken zonder stappen zijn lege plekken voor wie mag bijdragen; andere tenant ziet ze niet", async () => {
+    const o = (await json("GET", "/v1/overview/capture", "owner")) as Cap;
+    const a = o.empty.find((e) => e.id === n.A);
+    expect(a?.level).toBe("task");
+    expect(a?.path).toContain("Inkoop");
+    expect(o.empty_total).toBeGreaterThanOrEqual(3);
+    const other = (await json("GET", "/v1/overview/capture", "other")) as Cap;
+    expect(other.empty.some((e) => e.id === n.A)).toBe(false);
+  });
+  it("lezer ziet D (alleen C-level) niet en krijgt geen lege plekken waar hij niet mag bijdragen", async () => {
+    const r = (await json("GET", "/v1/overview/capture", "reader")) as Cap;
+    expect(r.empty.some((e) => e.id === n.D)).toBe(false);
+  });
+});
