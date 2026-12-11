@@ -18,9 +18,10 @@ it("importeert een document als voorstel, met modelkeuze", async () => {
     return new Response(JSON.stringify(body), { status: url.endsWith("/import") ? 201 : 200 });
   }));
   render(<Capture />);
+  fireEvent.click(await screen.findByRole("button", { name: /Document importeren/ }));
   await screen.findByRole("option", { name: "Klantenservice" });
   expect(screen.queryByRole("option", { name: /Retourbeleid/ })).toBeNull();   // splitsen: alleen afdelingen
-  fireEvent.click(screen.getByRole("radio", { name: "Bestaande pagina aanvullen" }));
+  fireEvent.click(screen.getByRole("radio", { name: /Bestaande pagina aanvullen/ }));
   await screen.findByRole("option", { name: "Klantenservice › Retourbeleid" });
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "n1" } });
   expect(await screen.findByText(/Structureren met Mistral/)).toBeTruthy();
@@ -45,6 +46,7 @@ it("nieuw proces: kiest een afdeling en maakt een importvoorstel met boom", asyn
     return new Response(JSON.stringify(body), { status: url.endsWith("/import") ? 201 : 200 });
   }));
   render(<Capture />);
+  fireEvent.click(await screen.findByRole("button", { name: /Document importeren/ }));
   await screen.findByRole("option", { name: "Finance" });
   expect(screen.getByText("In welke afdeling?")).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "k1" } });
