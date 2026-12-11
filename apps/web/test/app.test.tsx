@@ -91,11 +91,25 @@ describe("App", () => {
     window.location.hash = "";
   });
 
-  it("gewone gebruiker ziet geen beheer", async () => {
-    session = { access_token: "tk" }; mockApi(false); window.location.hash = "#/library";
+  it("gewone gebruiker ziet alleen Systeem onder Instellingen, geen beheer", async () => {
+    session = { access_token: "tk" }; mockApi(false); window.location.hash = "#/admin/system";
     render(<App />);
-    expect(await screen.findAllByText("Handboek")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Instellingen" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Systeem" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Mensen & rechten" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "AI-model" })).toBeNull();
+  });
+
+  it("Systeem: taal en thema wisselen direct en blijven bewaard", async () => {
+    session = { access_token: "tk" }; mockApi(false); window.location.hash = "#/admin/system";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("radio", { name: "English" }));
+    expect(await screen.findByRole("heading", { name: "System" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(JSON.parse(localStorage.getItem("ns-prefs")!)).toMatchObject({ lang: "en", theme: "dark" });
+    fireEvent.click(screen.getByRole("radio", { name: "Compact" }));
+    expect(document.documentElement.dataset.density).toBe("compact");
   });
 });
 
