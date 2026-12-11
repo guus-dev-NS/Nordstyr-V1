@@ -155,31 +155,41 @@ library.get("/nodes/:id/flow", async (c) => {
       from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
       where n.id = ${id} and l.position in (3, 4)`;
     if (!n) return null;
-    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, n.flow_x as x, n.flow_y as y, gov_library.readiness(n.id) as readiness
+    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, n.flow_x as x, n.flow_y as y, n.flow_look as look, gov_library.readiness(n.id) as readiness
       from gov_library.nodes n where n.parent_id = ${id} order by n.sort_key`;
-    const deps = await tx`select d.id, d.node_id, d.after_id, a.title from gov_library.flow_dependencies d
+    const deps = await tx`select d.id, d.node_id, d.after_id, a.title, d.look from gov_library.flow_dependencies d
       join gov_library.nodes a on a.id = d.after_id join gov_library.nodes w on w.id = d.node_id
       where w.parent_id = ${id} order by a.title, d.id`;
-    const branches = await tx`select b.id, b.decision_id, b.label, b.kind, gov_library.visible_target(b.target_id) as target_id, b.end_label
+    const branches = await tx`select b.id, b.decision_id, b.label, b.kind, gov_library.visible_target(b.target_id) as target_id, b.end_label, b.look
       from gov_library.flow_branches b join gov_library.nodes d on d.id = b.decision_id
       where d.parent_id = ${id} order by b.sort_key`;
     return { ...n, items: items.map((i) => ({ ...i,
-      depends_on: deps.filter((x) => x.node_id === i.id).map(({ id, after_id, title }) => ({ id, node_id: after_id, title })),
+      depends_on: deps.filter((x) => x.node_id === i.id).map(({ id, after_id, title, look }) => ({ id, node_id: after_id, title, look })),
       branches: i.flow_kind !== "decision" ? [] : branches
       .filter((b) => b.decision_id === i.id)
       .map(({ decision_id: _, ...b }) => (b.kind === "node" && !b.target_id ? { ...b, kind: "end", end_label: null } : b)) })) };
   }));
 });
 
-// Volgorde (after: id van een broer/zus, null = vooraan), soort, baan en tegelijk (met de vorige) van één onderdeel.
+// Uiterlijk van een pijl (alleen weergave): label, vaste kanten, één knikpunt. null = automatisch. Zelfde vorm als
+// gov_library.valid_look in de database.
+const Side = z.enum(["t", "r", "b", "l"]);
+const Look = z.object({ label: z.string().trim().min(1).max(80).optional(), from: Side.optional(), to: Side.optional(),
+  bx: z.number().finite().optional(), by: z.number().finite().optional() }).strict()
+  .refine((v) => (v.bx === undefined) === (v.by === undefined)).nullable();
+const lookParam = (tx: Tx, l: z.infer<typeof Look> | undefined) => (l ? tx.json(l as never) : null);
+
+// Volgorde (after: id van een broer/zus, null = vooraan), soort, baan en tegelijk (met de vorige) van één onderdeel;
+// look = uiterlijk van de volgordepijl die uit dit onderdeel komt.
 library.patch("/nodes/:id/flow", async (c) => {
   const b = await body(c, z.object({ after: uuid.nullable().optional(), flow_kind: FlowKind.optional(), flow_lane: FlowLane.optional(),
-    flow_parallel: z.boolean().optional(),
+    flow_parallel: z.boolean().optional(), look: Look.optional(),
     x: z.number().finite().nullable().optional(), y: z.number().finite().nullable().optional() })
     .refine((v) => (v.x === undefined) === (v.y === undefined) && ((v.x ?? null) === null) === ((v.y ?? null) === null)));
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   return reply(c, await run(c, async (tx) => {
+    if ("look" in d && !(await tx`select gov_library.set_flow_look(${c.req.param("id")}, ${lookParam(tx, d.look)}::jsonb) as ok`)[0].ok) return null;
     if ("x" in d && !(await tx`select gov_library.set_flow_pos(${c.req.param("id")}, ${d.x ?? null}::real, ${d.y ?? null}::real) as ok`)[0].ok) return null;
     const [{ ok }] = await tx`select gov_library.set_flow(${c.req.param("id")}, ${"after" in d}, ${d.after ?? null}::uuid,
       ${d.flow_kind ?? null}, ${d.flow_lane ?? null}, ${d.flow_parallel ?? null}::boolean) as ok`;
@@ -193,7 +203,7 @@ library.patch("/nodes/:id/flow", async (c) => {
 
 const Branch = z.object({ label: Label, kind: BranchKind.default("next"), target_id: uuid.nullable().optional(),
   end_label: Label.nullable().optional() });
-const branchCols = (tx: Tx) => tx`id, label, kind, target_id, end_label`;
+const branchCols = (tx: Tx) => tx`id, label, kind, target_id, end_label, look`;
 
 library.post("/nodes/:id/branches", async (c) => {
   const b = await body(c, Branch);
@@ -208,7 +218,7 @@ library.post("/nodes/:id/branches", async (c) => {
 
 // Wijzigen; after = andere tak van hetzelfde beslispunt (null = eerste) verplaatst de tak.
 library.patch("/nodes/:id/branches/:bid", async (c) => {
-  const b = await body(c, Branch.partial().extend({ after: uuid.nullable().optional() }));
+  const b = await body(c, Branch.partial().extend({ after: uuid.nullable().optional(), look: Look.optional() }));
   if (!ids(c, "id", "bid") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   const [id, bid] = [c.req.param("id"), c.req.param("bid")];
@@ -229,7 +239,8 @@ library.patch("/nodes/:id/branches/:bid", async (c) => {
         kind = coalesce(${kind}, kind),
         target_id = case when coalesce(${kind}, kind) <> 'node' then null when ${"target_id" in d} then ${d.target_id ?? null}::uuid else target_id end,
         end_label = case when coalesce(${kind}, kind) <> 'end' then null when ${"end_label" in d} then ${d.end_label ?? null} else end_label end,
-        sort_key = coalesce(${key}, sort_key)
+        sort_key = coalesce(${key}, sort_key),
+        look = case when ${"look" in d} then ${lookParam(tx, d.look)}::jsonb else look end
       where id = ${bid} and decision_id = ${id} returning ${branchCols(tx)}`)[0];
   }));
 });
@@ -267,6 +278,17 @@ library.post("/nodes/:id/dependencies", async (c) => {
   return reply(c, await run(c, async (tx) => !(await tx`select gov_library.can_edit_flow(${id}) as ok`)[0].ok ? null :
     (await tx`insert into gov_library.flow_dependencies (tenant_id, node_id, after_id)
       values (app.current_tenant(), ${id}, ${b.data.after_id}) returning id, after_id as node_id`)[0]), 201);
+});
+
+// Alleen het uiterlijk van een "pas na"-pijl; maken en verwijderen blijven POST/DELETE.
+library.patch("/nodes/:id/dependencies/:did", async (c) => {
+  const b = await body(c, z.object({ look: Look }));
+  if (!ids(c, "id", "did") || !b.success) return c.json({ error: "invalid" }, 400);
+  return reply(c, await run(c, async (tx) => {
+    const [dep] = await tx`select id from gov_library.flow_dependencies where id = ${c.req.param("did")} and node_id = ${c.req.param("id")}`;
+    if (!dep || !(await tx`select gov_library.set_dependency_look(${dep.id}, ${lookParam(tx, b.data.look)}::jsonb) as ok`)[0].ok) return null;
+    return { id: dep.id, look: b.data.look };
+  }));
 });
 
 library.delete("/nodes/:id/dependencies/:did", async (c) => {
