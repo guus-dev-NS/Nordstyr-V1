@@ -20,6 +20,8 @@ export function FlowEditor({ id }: { id: string }) {
   const drag = useRef<number | null>(null);
   const [schema, setSchema] = useState(false); // standaard dicht, op elke pagina
   const [editing, setEditing] = useState(false); // schema bewerken met slepen (alleen desktop, alleen met bewerkrecht)
+  const [dirty, setDirty] = useState(false); // concept in de editor met niet-opgeslagen wijzigingen
+  const [leaving, setLeaving] = useState(false);
   const toggle = () => { setSchema(!schema); setEditing(false); };
   useEffect(() => { if (flow.data) setItems(flow.data.items); }, [flow.data]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 8000); return () => clearTimeout(t); }, [toast]);
@@ -52,15 +54,21 @@ export function FlowEditor({ id }: { id: string }) {
     <Card title={f.position === 3 ? "Taken in volgorde" : "Stappen in volgorde"}
       actions={<span className="row">
         {edit && <button className="btn btn-quiet btn-sm desk-only" aria-pressed={editing} aria-controls={`schema-${id}`}
-          onClick={() => { setEditing(!editing); setSchema(false); }}>{editing ? "Klaar met bewerken" : "Bewerk schema"}</button>}
+          onClick={() => { if (editing && dirty) { setLeaving(true); return; } setEditing(!editing); setSchema(false); }}>{editing ? "Klaar met bewerken" : "Bewerk schema"}</button>}
         {items.length > 0 && !editing &&
           <button className="btn btn-quiet btn-sm" aria-expanded={schema} aria-controls={`schema-${id}`} onClick={toggle}>{schema ? "Verberg schema" : "Toon schema"}</button>}
       </span>}>
       <ErrorNote error={error} />
+      {leaving && (
+        <div className="fe-panel row" role="alertdialog" aria-label="Wijzigingen weggooien">
+          <span>Er zijn niet-opgeslagen wijzigingen. Weggooien en sluiten?</span>
+          <button className="btn btn-primary btn-sm" onClick={() => { setLeaving(false); setEditing(false); }}>Weggooien</button>
+          <button className="btn btn-quiet btn-sm" onClick={() => setLeaving(false)}>Verder bewerken</button>
+        </div>)}
       <div data-slot="flow-schema" id={`schema-${id}`}>
         {editing && (
           <Suspense fallback={<p className="muted" role="status">Editor laden…</p>}>
-            <FlowCanvas id={id} items={items} noun={noun} onChange={flow.reload} />
+            <FlowCanvas id={id} items={items} noun={noun} onChange={flow.reload} onDirty={setDirty} />
           </Suspense>)}
         {schema && !editing && items.length > 0 && (
           <Suspense fallback={<p className="muted" role="status">Schema laden…</p>}>

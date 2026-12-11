@@ -1,6 +1,7 @@
 // Schema bewerken met slepen (alleen desktop). React Flow (@xyflow/react, MIT) doet canvas, slepen, pijlen trekken en
-// selecteren; plaatsing blijft elkjs (flowLayout.ts) en de bron blijft de volgorde in de flow-API: elke handeling is één
-// API-aanroep (flowEdit.ts), daarna laadt de lijst opnieuw en wordt het schema opnieuw geplaatst. Posities worden niet
+// selecteren; plaatsing blijft elkjs (flowLayout.ts) en de bron blijft de volgorde in de flow-API. Wijzigingen zijn een
+// concept (flowEdit.ts: lijst Op's, lokaal toegepast); pas bij "Opslaan" en na de impactmelding gaan ze als bestaande
+// API-aanroepen naar de server, in volgorde (niet atomair: bij een fout stopt het en laadt de lijst opnieuw). Posities worden niet
 // bewaard. Geladen pas als iemand "Bewerk schema" opent. React Flow-logo verborgen (proOptions.hideAttribution).
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
@@ -8,7 +9,7 @@ import "@xyflow/react/style.css";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { api, type FlowItem } from "../api";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
-import { afterAt, connect, prevOf, type Call } from "./flowEdit";
+import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type Op } from "./flowEdit";
 import { layout } from "./flowLayout";
 
 type Data = GNode & { lines: string[]; editable: boolean };
@@ -30,20 +31,39 @@ function FlowNode({ data, selected }: NodeProps<FNode>) {
 }
 const nodeTypes = { flow: FlowNode };
 
-export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void };
+export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void; onDirty?: (dirty: boolean) => void };
 export default function FlowCanvas(p: Props) {
   return <ReactFlowProvider><Canvas {...p} /></ReactFlowProvider>;
 }
 
-function Canvas({ id, items, noun, onChange }: Props) {
+function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
   const rf = useReactFlow<FNode, FEdge>();
   const [nodes, setNodes] = useState<FNode[]>([]);
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string } | null>(null);
-  const [removing, setRemoving] = useState<FNode | null>(null);
+  const [ops, setOps] = useState<Op[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [tick, setTick] = useState(0);   // opnieuw plaatsen, ook als het concept niet veranderde
   const [busy, setBusy] = useState(false);
+  const items = useMemo(() => draftItems(base, ops), [base, ops]);
   const graph = useMemo(() => buildGraph(items), [items]);
+  const dirty = ops.length > 0;
+  const push = (o: Op) => { setMsg(null); setOps((cur) => addOp(base, cur, o)); };
+
+  useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
+  useEffect(() => {   // niet-opgeslagen wijzigingen: waarschuw bij sluiten of wegnavigeren
+    if (!dirty) return;
+    const before = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    let prev = location.hash, back = false;
+    const leave = () => {
+      if (back) { back = false; return; }
+      if (window.confirm("Je hebt niet-opgeslagen wijzigingen in het schema. Weggooien en verlaten?")) { prev = location.hash; return; }
+      back = true; location.hash = prev;
+    };
+    window.addEventListener("beforeunload", before); window.addEventListener("hashchange", leave);
+    return () => { window.removeEventListener("beforeunload", before); window.removeEventListener("hashchange", leave); };
+  }, [dirty]);
 
   useEffect(() => {
     let live = true;
@@ -59,40 +79,44 @@ function Canvas({ id, items, noun, onChange }: Props) {
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { g: e } })));
     }, () => live && setMsg({ text: "Het schema kon niet worden opgebouwd.", error: true }));
     return () => { live = false; };
-  }, [graph]);
+  }, [graph, tick]);
 
-  const run = async (calls: (Call | (() => Promise<unknown>))[], text: string) => {
+  const save = async () => {
     setBusy(true); setMsg(null);
+    const ids = new Map<string, string>();
+    let done = 0;
     try {
-      for (const c of calls) await (typeof c === "function" ? c() : api(c.url, { method: c.method, body: c.body }));
-      setMsg({ text });
-    } catch (e) { setMsg({ text: (e as Error).message || "Dat lukte niet.", error: true }); }
-    finally { setBusy(false); onChange(); }
+      for (const o of ops) { await execOp(o, id, ids); done++; }
+      setMsg({ text: "Schema opgeslagen" });
+    } catch (e) {
+      setMsg({ text: `${(e as Error).message || "Dat lukte niet."} ${done} van ${ops.length} wijzigingen zijn opgeslagen; de rest niet.`, error: true });
+    } finally { setBusy(false); setConfirming(false); setOps([]); onChange(); }
   };
   const ys = () => new Map(rf.getNodes().filter((n) => n.data.editable).map((n) => [n.id, n.position.y + (n.height ?? 0) / 2]));
   const gnode = (nid: string | null) => nodes.find((n) => n.id === nid)?.data;
 
   const onConnect = (c: Connection) => {
     const r = connect(gnode(c.source), gnode(c.target), items);
-    if ("error" in r) setMsg({ text: r.error, error: true }); else void run([r], r.text);
+    if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text: _t, ...op } = r; push(op as Op); }
   };
   const onDragStop = (_: unknown, n: FNode) => {
     const after = afterAt(items, ys(), n.position.y + (n.height ?? 0) / 2, n.id);
-    if (after === prevOf(items, n.id)) { onChange(); return; }   // zelfde plek: terug naar de geplaatste positie
-    void run([{ url: `/v1/library/nodes/${n.id}/flow`, method: "PATCH", body: { after }, text: "" }], "Volgorde gewijzigd");
+    if (after === prevOf(items, n.id)) { setTick((t) => t + 1); return; }   // zelfde plek: terug naar de geplaatste positie
+    push({ t: "move", id: n.id, after });
   };
-  // Verwijderen: pijlen direct (tak of "pas na"), een onderdeel pas na bevestiging. React Flow verwijdert zelf niets.
+  // Verwijderen: alles komt in het concept; React Flow verwijdert zelf niets.
   const onBeforeDelete = async ({ nodes: ns, edges: es }: { nodes: FNode[]; edges: FEdge[] }) => {
     const own = es.filter((e) => !ns.some((n) => n.id === e.source || n.id === e.target));
-    const calls = own.flatMap((e): Call[] => {
+    let next = ops, any = false;
+    for (const e of own) {
       const g = e.data?.g;
-      if (g?.branch) return [{ url: `/v1/library/nodes/${g.branch.decision}/branches/${g.branch.id}`, method: "DELETE", text: "" }];
-      if (g?.dep) return [{ url: `/v1/library/nodes/${g.dep.node}/dependencies/${g.dep.id}`, method: "DELETE", text: "" }];
-      return [];
-    });
-    if (calls.length) void run(calls, calls.length > 1 ? "Pijlen verwijderd" : "Pijl verwijderd");
+      const o: Op | null = g?.branch ? { t: "unbranch", decision: g.branch.decision, bid: g.branch.id }
+        : g?.dep ? { t: "undep", node: g.dep.node, did: g.dep.id } : null;
+      if (o) { next = addOp(base, next, o); any = true; }
+    }
+    for (const n of ns) { next = addOp(base, next, { t: "remove", id: n.id }); any = true; }
+    if (any) { setMsg(null); setOps(next); }
     else if (own.length) setMsg({ text: "Deze pijl volgt uit de volgorde. Versleep een onderdeel om hem te veranderen.", error: true });
-    if (ns[0]) setRemoving(ns[0]);
     return false;
   };
 
@@ -106,22 +130,8 @@ function Canvas({ id, items, noun, onChange }: Props) {
   };
   const add = () => {
     if (!adding || !adding.title.trim()) return;
-    const { kind, after, title } = adding;
+    push({ t: "add", id: tmpId(), kind: adding.kind, title: adding.title.trim(), after: adding.after });
     setAdding(null);
-    void run([async () => {
-      const n = await api<{ id: string }>("/v1/library/nodes", { method: "POST", body: { parent_id: id, title: title.trim() } });
-      const url = `/v1/library/nodes/${n.id}`;
-      await api(`${url}/flow`, { method: "PATCH", body: { after, ...(kind === "decision" ? { flow_kind: "decision" } : {}) } });
-      if (kind === "decision") {   // zoals in de lijst: Ja gaat door, Nee eindigt
-        await api(`${url}/branches`, { method: "POST", body: { label: "Ja", kind: "next" } });
-        await api(`${url}/branches`, { method: "POST", body: { label: "Nee", kind: "end", end_label: "Einde" } });
-      }
-    }], kind === "decision" ? "Beslispunt toegevoegd" : `${noun === "taak" ? "Taak" : "Stap"} toegevoegd`);
-  };
-  const remove = () => {
-    const n = removing!;
-    setRemoving(null);
-    void run([{ url: `/v1/library/nodes/${n.id}`, method: "DELETE", text: "" }], `"${n.data.label}" verwijderd`);
   };
   const label = (k: Kind) => (k === "decision" ? "Beslispunt" : noun === "taak" ? "Taak" : "Stap");
   const chip = (k: Kind) => (
@@ -134,7 +144,7 @@ function Canvas({ id, items, noun, onChange }: Props) {
       <div className="fe-bar row">
         <span className="muted">Sleep naar het schema:</span>
         {chip("task")}{chip("decision")}
-        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel omhoog of omlaag om de volgorde te veranderen. Selecteer en druk Delete om te verwijderen.</span>
+        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel omhoog of omlaag om de volgorde te veranderen. Selecteer en druk Delete om te verwijderen. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
       {adding && (
         <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -144,12 +154,22 @@ function Canvas({ id, items, noun, onChange }: Props) {
           <button className="btn btn-primary btn-sm" disabled={!adding.title.trim()}>Toevoegen</button>
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => setAdding(null)}>Annuleren</button>
         </form>)}
-      {removing && (
-        <div className="fe-panel row" role="alertdialog" aria-label="Verwijderen bevestigen">
-          <span>"{removing.data.label}" verwijderen, met alles wat eronder staat?</span>
-          <button className="btn btn-primary btn-sm" onClick={remove}>Verwijderen</button>
-          <button className="btn btn-quiet btn-sm" onClick={() => setRemoving(null)}>Annuleren</button>
+      {dirty && !confirming && (
+        <div className="fe-panel row" role="status">
+          <span><strong>{ops.length} {ops.length === 1 ? "wijziging" : "wijzigingen"}</strong> in concept, nog niet opgeslagen.</span>
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>Opslaan…</button>
+          <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setOps([])}>Wijzigingen weggooien</button>
         </div>)}
+      {confirming && (() => { const im = impact(base, ops); return (
+        <div className="fe-panel" role="alertdialog" aria-label="Opslaan bevestigen">
+          <p><strong>Dit heeft impact op de bibliotheek:</strong></p>
+          <ul>{im.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <p>{im.severe ? "Hier zit inhoud of een ander proces tussen. " : ""}Weet je het zeker?</p>
+          <div className="row">
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Opslaan</button>
+            <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setConfirming(false)}>Annuleren</button>
+          </div>
+        </div>); })()}
       {msg && <p className={msg.error ? "fe-msg fe-err" : "fe-msg muted"} role="status">{msg.text}</p>}
       <div className="fe-canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
         <ReactFlow<FNode, FEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes}

@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlowItem } from "../src/api";
-import { afterAt, connect, prevOf } from "../src/components/flowEdit";
+import { addOp, afterAt, connect, draftItems, impact, prevOf, type Op } from "../src/components/flowEdit";
 import { buildGraph, type GNode } from "../src/components/flowGraph";
 
 vi.mock("../src/auth", () => ({ accessToken: async () => "tk" }));
@@ -13,12 +13,12 @@ const items = [item("a", "A"), item("d", "D?", { flow_kind: "decision", branches
 
 describe("connect", () => {
   it("beslispunt naar taak = tak naar onderdeel, naar einde = eindtak", () => {
-    expect(connect(n("d", "decision"), n("a", "task"), items)).toMatchObject({ url: "/v1/library/nodes/d/branches", method: "POST", body: { label: "Nee", kind: "node", target_id: "a" } });
-    expect(connect(n("d", "decision"), n("end:1", "end", "Afgewezen"), items)).toMatchObject({ body: { kind: "end", end_label: "Afgewezen" } });
+    expect(connect(n("d", "decision"), n("a", "task"), items)).toMatchObject({ t: "branch", decision: "d", label: "Nee", kind: "node", target_id: "a" });
+    expect(connect(n("d", "decision"), n("end:1", "end", "Afgewezen"), items)).toMatchObject({ t: "branch", kind: "end", end_label: "Afgewezen" });
   });
   it("taak of verwijzing naar taak = pas na", () => {
-    expect(connect(n("a", "task"), n("c", "task"), items)).toMatchObject({ url: "/v1/library/nodes/c/dependencies", body: { after_id: "a" } });
-    expect(connect(n("stub:z", "stub", "Z", "z"), n("c", "task"), items)).toMatchObject({ body: { after_id: "z" } });
+    expect(connect(n("a", "task"), n("c", "task"), items)).toMatchObject({ t: "dep", node: "c", after_id: "a" });
+    expect(connect(n("stub:z", "stub", "Z", "z"), n("c", "task"), items)).toMatchObject({ t: "dep", after_id: "z" });
   });
   it("weigert onzin en dubbele afhankelijkheden", () => {
     expect(connect(n("a", "task"), n("end:0", "end"), items)).toHaveProperty("error");
@@ -38,6 +38,28 @@ describe("volgorde op het canvas", () => {
     expect(afterAt(items, ys, 150, "a")).toBeNull();
   });
   it("prevOf", () => { expect(prevOf(items, "c")).toBe("d"); expect(prevOf(items, "a")).toBeNull(); });
+});
+
+describe("concept en impactmelding", () => {
+  const ids = (l: FlowItem[]) => l.map((i) => i.id);
+  it("past handelingen lokaal toe zonder iets te versturen", () => {
+    const ops: Op[] = [{ t: "move", id: "c", after: null }, { t: "add", id: "new:1", kind: "task", title: "N", after: "a" }, { t: "remove", id: "d" }];
+    expect(ids(draftItems(items, ops))).toEqual(["c", "a", "new:1"]);
+  });
+  it("een nieuw onderdeel weer verwijderen haalt de handeling uit het concept", () => {
+    let ops = addOp(items, [], { t: "add", id: "new:2", kind: "task", title: "N", after: "a" });
+    ops = addOp(items, ops, { t: "move", id: "c", after: "new:2" });
+    ops = addOp(items, ops, { t: "remove", id: "new:2" });
+    expect(ops).toEqual([{ t: "move", id: "c", after: "a" }]);
+  });
+  it("impact noemt verwijderde inhoud en verwijzingen buiten het proces", () => {
+    const base = [item("a", "A"), item("c", "C", { readiness: "waiting", depends_on: [{ id: "1", node_id: "x", title: "X" }] })];
+    const r = impact(base, [{ t: "remove", id: "a" }, { t: "undep", node: "c", did: "1" }, { t: "dep", node: "c", did: "new:3", after_id: "y", title: "Y" }]);
+    expect(r.severe).toBe(true);
+    expect(r.lines.join("|")).toContain('"A" (heeft gepubliceerde inhoud)');
+    expect(r.lines.join("|")).toContain("ander proces");
+    expect(impact(base, [{ t: "move", id: "c", after: null }]).severe).toBe(false);
+  });
 });
 
 describe("buildGraph metadata", () => {
