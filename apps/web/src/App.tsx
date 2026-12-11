@@ -13,6 +13,7 @@ import { Connect } from "./pages/Connect";
 import { Consent } from "./pages/Consent";
 import { GovernOverview } from "./pages/GovernOverview";
 import { Home } from "./pages/Home";
+import { DrawProcess } from "./pages/DrawProcess";
 import { Deliveries } from "./pages/Deliveries";
 import { DeliverOverview } from "./pages/DeliverOverview";
 import { Library } from "./pages/Library";
@@ -152,7 +153,7 @@ function Shell() {
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
           {section === "capture" && <CaptureOverview />}
-          {section === "import" && <Capture />}
+          {section === "import" && (a === "teken" ? <DrawProcess /> : <Capture />)}
           {section === "platform" && platform && <Platform id={a} />}
           {section === "admin" && <div className="settings">
             <div className="head"><h1>Instellingen</h1></div>

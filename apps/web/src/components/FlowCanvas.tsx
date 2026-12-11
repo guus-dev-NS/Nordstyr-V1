@@ -47,12 +47,15 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
 }
 const nodeTypes = { flow: FlowNode };
 
-export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void; onDirty?: (dirty: boolean) => void };
+// draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de bibliotheek maar geeft het getekende schema aan
+// onSubmit (dat er een importvoorstel van maakt). Zelfde editor, zelfde concept en dezelfde impactmelding.
+export type Props = { id: string; items: FlowItem[]; noun: "taak" | "stap"; onChange: () => void; onDirty?: (dirty: boolean) => void;
+  draft?: { onSubmit: (items: FlowItem[]) => Promise<void> } };
 export default function FlowCanvas(p: Props) {
   return <ReactFlowProvider><Canvas {...p} /></ReactFlowProvider>;
 }
 
-function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
+function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const rf = useReactFlow<FNode, FEdge>();
   const [nodes, setNodes] = useState<FNode[]>([]);
   const [edges, setEdges] = useState<FEdge[]>([]);
@@ -111,6 +114,12 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
     setBusy(true); setMsg(null);
     const ids = new Map<string, string>();
     let done = 0;
+    if (draft) {
+      try { await draft.onSubmit(draftItems(base, ops)); reset(); }
+      catch (e) { setMsg({ text: (e as Error).message || "Dat lukte niet.", error: true }); }
+      finally { setBusy(false); setConfirming(false); }
+      return;
+    }
     try {
       for (const o of ops) { await execOp(o, id, ids); done++; }
       setMsg({ text: "Schema opgeslagen" });
@@ -242,7 +251,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
       {dirty && !confirming && (
         <div className="fe-panel row" role="status">
           <span><strong>{ops.length} {ops.length === 1 ? "wijziging" : "wijzigingen"}</strong> in concept, nog niet opgeslagen.</span>
-          <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>Opslaan…</button>
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>{draft ? "Indienen als voorstel…" : "Opslaan…"}</button>
           <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => commit([])}>Wijzigingen weggooien</button>
         </div>)}
       {relabel && (
@@ -254,11 +263,11 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
         </form>)}
       {confirming && (() => { const im = impact(base, ops); return (
         <div className="fe-panel" role="alertdialog" aria-label="Opslaan bevestigen">
-          <p><strong>Dit heeft impact op de bibliotheek:</strong></p>
+          <p><strong>{draft ? "Dit proces wordt als voorstel ingediend:" : "Dit heeft impact op de bibliotheek:"}</strong></p>
           <ul>{im.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-          <p>{im.severe ? "Hier zit inhoud of een ander proces tussen. " : ""}Weet je het zeker?</p>
+          <p>{draft ? "De eigenaar van de kast beoordeelt het voordat het in de bibliotheek komt." : `${im.severe ? "Hier zit inhoud of een ander proces tussen. " : ""}Weet je het zeker?`}</p>
           <div className="row">
-            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Opslaan</button>
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>{draft ? "Indienen" : "Opslaan"}</button>
             <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setConfirming(false)}>Annuleren</button>
           </div>
         </div>); })()}

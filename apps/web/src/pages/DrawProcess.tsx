@@ -1,0 +1,57 @@
+// Capture: een proces tekenen. Zelfde schema-editor als op de procespagina (FlowCanvas), nu op een leeg nieuw proces.
+// Indienen maakt een importvoorstel (zoals document-import): de eigenaar van de kast keurt de hele boom goed.
+import { lazy, Suspense, useState } from "react";
+import { api, type FlowItem, type Item } from "../api";
+import { Card, ErrorNote, Field } from "../components/ui";
+import { go } from "../router";
+import { useApi } from "../useApi";
+
+const FlowCanvas = lazy(() => import("../components/FlowCanvas"));
+const none: FlowItem[] = [];
+
+export function DrawProcess() {
+  const kasten = useApi<Item[]>("/v1/library/contributable-nodes");
+  const list = (kasten.data ?? []).filter((t) => t.position === 2);
+  const [kast, setKast] = useState("");
+  const [title, setTitle] = useState("");
+  const [started, setStarted] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  async function submit(items: FlowItem[]) {
+    const r = await api<{ id: string }>(`/v1/library/nodes/${kast}/draw-proposal`, { method: "POST", body: {
+      title: title.trim(),
+      items: items.map((i) => ({ key: i.id, title: i.title, kind: i.flow_kind,
+        branches: i.branches.map((b) => ({ label: b.label, kind: b.kind, target: b.target_id ?? undefined, end_label: b.end_label ?? undefined })),
+        depends_on: i.depends_on.map((d) => d.node_id) })) } });
+    go(`proposals/import/${r.id}`);
+  }
+
+  return (
+    <div className="stack">
+      <h1>Proces tekenen</h1>
+      <p className="muted"><a href="#/import">‹ Kennis vastleggen</a></p>
+      <ErrorNote error={kasten.error} />
+      {!started
+        ? <Card title="Waar komt het proces?">
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); setStarted(true); }}>
+            <Field label="In welke kast?">
+              <select className="input" value={kast} onChange={(e) => setKast(e.target.value)} required>
+                <option value="">Kies een kast</option>
+                {list.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select>
+            </Field>
+            {kasten.data && list.length === 0 && <p className="muted">Je mag nog in geen enkele kast bijdragen. Vraag de eigenaar van een kast om bijdragerecht.</p>}
+            <Field label="Naam van het proces"><input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} required /></Field>
+            <div className="row"><button className="btn btn-primary" disabled={!kast || !title.trim()}>Begin met tekenen</button></div>
+          </form>
+        </Card>
+        : <Card title={title}>
+          <p className="muted">Sleep taken en beslispunten naar het schema en trek pijlen ertussen. De volgorde van boven naar beneden is de volgorde van het proces. Inhoud van de taken schrijf je nadat het voorstel is goedgekeurd.</p>
+          <Suspense fallback={<p className="muted" role="status">Editor laden…</p>}>
+            <FlowCanvas id="new" items={none} noun="taak" onChange={() => {}} onDirty={setDirty} draft={{ onSubmit: submit }} />
+          </Suspense>
+          {!dirty && <div className="row"><button className="btn btn-quiet btn-sm" onClick={() => setStarted(false)}>Andere kast of naam</button></div>}
+        </Card>}
+    </div>
+  );
+}
