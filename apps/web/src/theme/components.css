@@ -417,3 +417,19 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .att-title { font-size: 13px; font-weight: 600; margin: 0 0 var(--ns-space-4); }
 .ok-line { margin: 0; }
 .matrix-scope { display: block; margin: 2px auto 0; font-size: 12px; border: 0; background: transparent; color: var(--ns-muted); cursor: pointer; }
+
+/* Kennis vastleggen: methodekaarten, stappen, keuzeblokken */
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ns-space-16); }
+.method { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ns-space-8); padding: var(--ns-space-24); text-align: left; font: inherit; color: inherit; text-decoration: none; cursor: pointer;
+  background: var(--ns-surface); border: var(--ns-hair); border-radius: var(--ns-r-card); box-shadow: var(--ns-card-shadow); }
+.method:hover { border-color: var(--ns-fjord-600); }
+.method:focus-visible { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
+.method-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--ns-r-card); background: var(--ns-mist); font-size: 20px; }
+.stepbar { display: flex; flex-wrap: wrap; gap: var(--ns-space-16); margin-bottom: var(--ns-space-16); font-size: 13px; color: var(--ns-muted); }
+.stepdot[data-state="now"] { color: var(--ns-ink); font-weight: 600; }
+.stepdot[data-state="done"] { color: var(--ns-ok); }
+.seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ns-space-8); }
+.seg-opt { display: flex; flex-direction: column; gap: 2px; padding: var(--ns-space-12) var(--ns-space-16); border: var(--ns-hair); border-radius: var(--ns-r-card); cursor: pointer; }
+.seg-opt[data-on] { border-color: var(--ns-fjord-600); background: var(--ns-mist); }
+.seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-opt:focus-within { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
