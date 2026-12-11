@@ -93,6 +93,34 @@ describe("MCP", () => {
     expect((await call(o, "get_guardrails", {})).data).toEqual([]);
   });
 
+  it("documenten bij richtlijnen & bronnen: passage in get_context, tekst via get_page, gelogd; andere tenant niets", async () => {
+    const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
+      values (${ids.t}, 'HR', 'hr', ${ids.admin}) returning id as cab`;
+    const [{ it: item }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title)
+      values (${ids.t}, ${cab}, 'Verlof') returning id as it`;
+    const [{ d }] = await sql`insert into ref_data.documents (tenant_id, item_id, file_name, size_bytes, sha256, storage_path, created_by)
+      values (${ids.t}, ${item}, 'cao.pdf', 1, ${"a".repeat(64)}, ${ids.t + "/cao"}, ${ids.admin}) returning id as d`;
+    const filler = "Algemene bepalingen over werktijden. ".repeat(60);
+    await sql`insert into ref_data.document_texts (tenant_id, document_id, status, text)
+      values (${ids.t}, ${d}, 'ok', ${filler + "\n\nArtikel 12: werknemers hebben recht op 25 vakantiedagen per jaar.\n\n" + filler})`;
+    const c = await connect(await token({ tenant_id: ids.t, app_user_id: ids.reader }));
+    const r = (await call(c, "get_context", { question: "Hoeveel vakantiedagen krijg ik?" })).data;
+    expect(r.documents).toHaveLength(1);
+    expect(r.documents[0]).toMatchObject({ id: d, item_id: item, file_name: "cao.pdf", version: null, path: ["HR", "Verlof", "cao.pdf"] });
+    expect(r.documents[0].text).toContain("25 vakantiedagen");
+    expect(r.documents[0].text.length).toBeLessThan(2000);
+    const g = (await call(c, "get_guardrails", {})).data as { title: string; documents: { id: string }[] }[];
+    expect(g.find((p) => p.title === "Verlof")?.documents).toEqual([{ id: d, file_name: "cao.pdf" }]);
+    const page = (await call(c, "get_page", { id: d })).data;
+    expect(page).toMatchObject({ id: d, title: "cao.pdf", version: null });
+    expect(page.content.text).toContain("Artikel 12");
+    const [log] = await sql`select items from app.deliveries where tool = 'get_context' and tenant_id = ${ids.t} order by id desc limit 1`;
+    expect(log.items).toContainEqual({ id: d, version: null });
+    const o = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
+    expect((await call(o, "get_context", { question: "Hoeveel vakantiedagen krijg ik?" })).data.documents).toEqual([]);
+    expect((await call(o, "get_page", { id: d })).isError).toBe(true);
+  });
+
   it("gebruiker van andere tenant ziet niets", async () => {
     const c = await connect(await token({ tenant_id: ids.t2, app_user_id: ids.other }));
     expect((await call(c, "search_library", { query: "Handboek" })).data).toEqual([]);

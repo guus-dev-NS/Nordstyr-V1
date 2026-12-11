@@ -2,11 +2,14 @@
 // mag lezen. Gedeeld door de MCP-tool get_context en de "test de context"-knop op de startpagina.
 import type { Tx } from "./db.js";
 import { governanceFor, referenceFor } from "./modules/registry.js";
-import type { Page } from "./modules/types.js";
+import type { DocumentPage, Page } from "./modules/types.js";
 
 export const MAX_CONTEXT_PAGES = 5;
 export const MAX_GUARDRAILS = 50;
-const MAX_CONTEXT_CHARS = 40_000;   // totale tekst: guardrails eerst, dan relevante pagina's
+export const MAX_DOCUMENT_EXCERPTS = 4;   // passages uit geüploade documenten (richtlijnen & bronnen)
+const PER_DOCUMENT = 2;                    // hoogstens zoveel passages uit hetzelfde document
+const MAX_CONTEXT_CHARS = 40_000;
+export const MAX_DOCUMENT_CHARS = 40_000;   // get_page op een document: zoveel tekst, daarna truncated   // totale tekst: guardrails eerst, dan relevante pagina's
 const STOP = new Set(("de het een en van in op te dat die is voor met zijn er niet aan als bij ook om wat hoe wie waar " +
   "welke wanneer moet mag kan wij we ik je jij u onze ons mijn the a an and or of to in on for with is are be how what " +
   "who when where which do does can should our we " +
@@ -66,13 +69,20 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
   // Guardrails uit richtlijnen & bronnen (los van de governance-module), daarna relevante bibliotheekpagina's.
   const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
   const stems = [...new Set(termsOf(question).map(stemOf))];
+  // Passages uit geüploade documenten bij richtlijnen & bronnen, ook guardrails: direct na de onderwerpen.
+  const perDoc = new Map<string, number>();
+  const excerpts = rankPages((await ref?.documentExcerpts?.(tx, stems, MAX_DOCUMENT_EXCERPTS)) ?? [], stems, 50)
+    .filter((p) => { const n = perDoc.get(p.id) ?? 0; perDoc.set(p.id, n + 1); return n < PER_DOCUMENT; })
+    .slice(0, MAX_DOCUMENT_EXCERPTS);
+  const documents = excerpts.map((p: DocumentPage) => ({ ...shape(p), item_id: p.item_id, file_name: p.file_name }));
   const candidates = (await gov?.relevant(tx, stems, Math.max(CANDIDATES, maxPages), [])) ?? [];
   const found = rankPages(candidates, stems, maxPages);
   // Taak/Stap: positie in het proces (volgorde, tegelijk, pas na, beslispunten) als tekst erbij.
   const flowPositions = new Set((await gov?.describe(tx))?.levels.filter((l) => l.has_flow).map((l) => l.position));
   const flow = (await gov?.processText?.(tx, found.filter((p) => flowPositions.has(p.position ?? 0)).map((p) => p.id))) ?? new Map<string, string>();
   const pages = found.map((p) => shape({ ...p, process: flow.get(p.id) }));
-  return { question, guardrails, pages,
-    note: pages.length ? "Organisatiebrede guardrails gaan vóór afdelingskennis. Bij 'truncated' de volledige tekst via get_page."
+  return { question, guardrails, documents, pages,
+    note: pages.length || documents.length ? "Organisatiebrede guardrails (onderwerpen en passages uit hun documenten) gaan vóór afdelingskennis. " +
+      "Bij 'truncated' of voor een heel document de volledige tekst via get_page met het id."
       : "Geen goedgekeurde pagina's gevonden die bij deze vraag passen (of je mag ze niet lezen). Zeg dat eerlijk; verzin niets." };
 }

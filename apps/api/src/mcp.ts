@@ -11,7 +11,7 @@ import { z } from "zod";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
 import { rateBody, rateLimit } from "./rate.js";
-import { buildContext, MAX_CONTEXT_PAGES, MAX_GUARDRAILS, termsOf } from "./context.js";
+import { buildContext, MAX_CONTEXT_PAGES, MAX_DOCUMENT_CHARS, MAX_GUARDRAILS, termsOf } from "./context.js";
 import { logDelivery } from "./deliveries.js";
 import { activeModules, governanceFor, referenceFor } from "./modules/registry.js";
 
@@ -26,23 +26,30 @@ function buildServer(id: Identity) {
   const run = <T>(fn: Parameters<typeof withContext<T>>[2]) => withContext(id.tenantId, id.userId, fn);
 
   server.registerTool("get_page", {
-    description: "Geeft één goedgekeurd item met versie, pad en eigenaar.",
+    description: "Geeft één goedgekeurd item met versie, pad en eigenaar, of de volledige tekst van een document uit richtlijnen & bronnen.",
     inputSchema: { id: z.string() },
   }, async ({ id: pageId }) => {
     if (!UUID.test(pageId)) return notFound;
     const page = await run(async (tx) => {
       // Bibliotheekpagina of onderwerp uit richtlijnen & bronnen (guardrails); beide alleen gepubliceerd.
-      const p = (await (await governanceFor(tx))?.get(tx, pageId)) ?? (await (await referenceFor(tx))?.get(tx, pageId));
-      if (!p || p.version === null) return null;   // alleen goedgekeurde inhoud naar AI
-      await logDelivery(tx, id, "get_page", null, [{ id: p.id, version: p.version }]);
-      return p;
+      const ref = await referenceFor(tx);
+      const p = (await (await governanceFor(tx))?.get(tx, pageId)) ?? (await ref?.get(tx, pageId));
+      if (p && p.version !== null) {   // alleen goedgekeurde inhoud naar AI
+        await logDelivery(tx, id, "get_page", null, [{ id: p.id, version: p.version }]);
+        return p;
+      }
+      // Of een document bij richtlijnen & bronnen: de gelezen tekst (geen versies; iedereen in de tenant leest het).
+      const d = await ref?.document?.(tx, pageId, MAX_DOCUMENT_CHARS);
+      if (!d) return null;
+      await logDelivery(tx, id, "get_page", null, [{ id: d.id, version: null }]);
+      return d;
     });
     return page ? text(page) : notFound;
   });
 
   server.registerTool("get_guardrails", {
     description: "Geeft de richtlijnen & bronnen die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
-      "goedgekeurde onderwerpen en verwijzingen naar externe bronnen (PIM, DAM, brandbank). Haal dit eerst op als basiscontext; " +
+      "goedgekeurde onderwerpen, verwijzingen naar externe bronnen (PIM, DAM, brandbank) en documenten (lees een document met get_page en zijn id). Haal dit eerst op als basiscontext; " +
       "het gaat vóór afdelingskennis.",
     inputSchema: {},
   }, async () => text(await run(async (tx) => {
@@ -53,13 +60,13 @@ function buildServer(id: Identity) {
 
   server.registerTool("get_context", {
     description: "Geeft de goedgekeurde context voor een vraag of taak, in één keer: eerst de organisatiebrede " +
-      "guardrails (HR, legal, compliance, merk, met verwijzingen naar externe bronnen), daarna de meest relevante " +
-      "pagina's uit de kennisbank, met eigenaar, versie en pad. Alleen wat de gebruiker mag lezen. Gebruik dit als " +
+      "guardrails (HR, legal, compliance, merk, met verwijzingen naar externe bronnen en passages uit hun documenten), daarna de meest relevante " +
+      "passages uit hun documenten en de meest relevante pagina's uit de kennisbank, met eigenaar, versie en pad. Alleen wat de gebruiker mag lezen. Gebruik dit als " +
       "eerste stap; guardrails gaan vóór afdelingskennis. Noem bij je antwoord de titel en versie als bron.",
     inputSchema: { question: z.string().min(2).max(2000), max_pages: z.number().int().min(1).max(MAX_CONTEXT_PAGES).optional() },
   }, async ({ question, max_pages }) => text(await run(async (tx) => {
     const r = await buildContext(tx, question, max_pages ?? MAX_CONTEXT_PAGES);
-    await logDelivery(tx, id, "get_context", question, [...r.guardrails, ...r.pages].map((p) => ({ id: p.id, version: p.version })));
+    await logDelivery(tx, id, "get_context", question, [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })));
     return r;
   })));
 

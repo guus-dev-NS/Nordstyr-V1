@@ -87,9 +87,16 @@ export interface ReferenceModule {
   get(tx: Tx, id: string): Promise<Page | null>;
   /** Is de gebruiker eigenaar van een richtlijnengroep of onderwerp (beheert dan onder Instellingen)? */
   owns(tx: Tx): Promise<boolean>;
-  /** Titels van onderwerpen; onbekende ids ontbreken. */
+  /** Titels van onderwerpen en documenten; onbekende ids ontbreken. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
+  /** Meest relevante passages uit geüploade documenten (gelezen tekst) voor de zoektermen, hoogstens `limit`.
+   *  `id` = document, `item_id` = onderwerp, `version` null (documenten hebben geen versies). */
+  documentExcerpts?(tx: Tx, stems: string[], limit: number): Promise<DocumentPage[]>;
+  /** Volledige gelezen tekst van één document (ingekort tot `maxChars`), of null (wordt 404). */
+  document?(tx: Tx, id: string, maxChars: number): Promise<DocumentPage | null>;
 }
+
+export type DocumentPage = Page & { item_id: string; file_name: string; truncated?: boolean };
 
 export type GovernOverview = {
   waiting: { id: string; title: string; version: number; created_at: string }[];
