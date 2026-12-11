@@ -42,8 +42,8 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 .crumbs a:hover { color: var(--ns-ink); }
 .crumb-level { color: var(--ns-slate-3); text-transform: uppercase; font-size: 10px; letter-spacing: .04em; }
 .crumbs .cur { color: var(--ns-ink); }
-.tools { display: flex; align-items: center; gap: var(--ns-space-12); }
-.bell { position: relative; }
+.tools { display: flex; align-items: center; gap: var(--ns-space-12); position: relative; }
+.bell { position: static; }
 .bell-btn { display: inline-flex; align-items: center; gap: var(--ns-space-4); }
 .bell-btn svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .card.bell-pop { position: absolute; right: 0; top: calc(100% + var(--ns-space-8)); width: min(380px, 90vw); max-height: 70vh; overflow-y: auto;
@@ -124,7 +124,7 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .login { max-width: 420px; display: flex; flex-direction: column; gap: var(--ns-space-24); text-align: center; align-items: center; }
 
 .burger, .scrim { display: none; }
-@media (max-width: 800px) {
+@media (max-width: 1024px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   /* Hoofdmenu = lade van links; sluit via scrim, Escape of navigatie. */
   .nav { position: fixed; left: 0; top: 0; bottom: 0; width: min(var(--ns-nav-width), 85vw); height: 100dvh; z-index: 5;
@@ -141,7 +141,8 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
   .top .crumbs > span:not(.cur):not(:only-child) { display: none; }
   .top .crumbs > span.cur::before { display: none; }
   .tools { gap: var(--ns-space-8); flex-shrink: 0; }
-  .menu > summary { max-width: 110px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 32px; }
+  .menu > summary { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; height: 36px; line-height: 1; }
+  .tools .btn { height: 36px; }
   .menu-pop { max-width: calc(100vw - var(--ns-space-24)); }
   .card.bell-pop { position: fixed; left: var(--ns-space-12); right: var(--ns-space-12); top: 68px; width: auto; }
   .btn { height: 44px; } .btn-sm { height: 36px; }
@@ -150,8 +151,9 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
   .card { padding: var(--ns-space-16); }
   .head > .row, .row > .field { flex: 1 1 100%; }
   .grid2, .glance { grid-template-columns: minmax(0, 1fr); }
-  .tabs { overflow-x: auto; scrollbar-width: none; }
-  .tab { white-space: nowrap; }
+  .tabs { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, var(--ns-ink) calc(100% - 32px), transparent); mask-image: linear-gradient(to right, var(--ns-ink) calc(100% - 32px), transparent); padding-right: var(--ns-space-24); }
+  .tab { white-space: nowrap; scroll-snap-align: start; }
   table { display: block; overflow-x: auto; }
   .tile-n { font-size: 32px; }
 }
