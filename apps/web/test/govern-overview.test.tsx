@@ -15,7 +15,9 @@ afterEach(cleanup);
 it("toont tegels, balken per afdeling en aandachtspunten met actieknoppen", async () => {
   render(<GovernOverview />);
   await waitFor(() => expect(screen.getByText("Finance")).toBeTruthy());
-  expect(screen.getByText("75%")).toBeTruthy();
+  expect(screen.getAllByText("75%").length).toBe(2);
+  expect(screen.getByRole("progressbar", { name: "Finance" }).getAttribute("aria-valuenow")).toBe("75");
+  expect(document.querySelector(".kpi.tone-warn")).toBeTruthy();
   expect(screen.getByText("Beoordeel").getAttribute("href")).toBe("#/proposals/p1/3");
   expect(screen.getByText(/Review verlopen: Klachtafhandeling/)).toBeTruthy();
   expect(screen.getByText(/Factuur controleren/)).toBeTruthy();
