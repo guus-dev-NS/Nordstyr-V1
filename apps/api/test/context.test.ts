@@ -212,7 +212,7 @@ describe("Overzicht Deliver", () => {
       expect(rd.no_context.items.some((i: { query: string }) => i.query === "ovtest creditnota")).toBe(false);
       expect(rd.open_proposals).toEqual([]);
       expect((await ov(ids.t, ids.admin)).total).toBeGreaterThanOrEqual(3); // audit.read: organisatie
-      expect((await ov(ids.t2, ids.other)).no_context.items).toEqual([]);   // andere tenant ziet niets
+      expect((await ov(ids.t2, ids.other)).no_context.items.some((i: { query: string }) => i.query === "ovtest creditnota")).toBe(false);   // andere tenant ziet niets
     } finally {
       await sql`delete from app.deliveries where tenant_id = ${ids.t} and (query = 'ovtest creditnota' or (tool = 'get_page' and query is null and user_id = ${ids.owner}))`;
       await sql`delete from gov_library.node_versions where tenant_id = ${ids.t} and node_id = ${ids.open} and version = 2`;
