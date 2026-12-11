@@ -93,6 +93,7 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - `gov_library.set_flow(node, move, after, kind, lane)` (security definer): volgorde/soort/baan; vereist `own` op de ouder en zicht op de knoop, anders false (= 404). Onzichtbare broers/zussen houden hun plek.
 - `gov_library.readiness(node)`: ready (gepubliceerd) / waiting (voorstel) / gap; null als onzichtbaar. `gov_library.visible_target(target)`: doel van een tak of de eerstvolgende zichtbare erna (pijl springt over onzichtbaar).
 - Opruimen: doel verwijderd = tak wordt `next`; beslispunt terug naar taak of verhuisd = takken weg. Rechtenherberekening alleen bij zichtkolommen (niet bij volgorde).
+- `nodes.flow_x/flow_y` (null = elkjs plaatst): alleen weergave van de schema-editor; volgorde (`sort_key`) blijft bron voor get_context. `set_flow_pos(node,x,y)` (`can_edit_flow`), via PATCH flow `{x,y}`.
 - API: `GET/PATCH /v1/library/nodes/:id/flow` (Proces of Taak), `POST/PATCH/DELETE /v1/library/nodes/:id/branches[/:bid]`.
 - Stap 2: `nodes.flow_parallel` (Taak/Stap) = start tegelijk met de vorige; volgende wacht op de groep. `set_flow(..., p_parallel)` (6 args; 5-args-vorm = doorgeefluik).
 - `gov_library.flow_dependencies (node_id pas na after_id)`: Proces/Taak/Stap, over processen en afdelingen binnen de tenant; kringcheck-trigger (ziet alles, tenantlock). Zien = beide kanten zichtbaar; maken/verwijderen = `can_edit_flow(node_id)` + zicht op after_id. Geen `for all`-policy (lekt anders).
