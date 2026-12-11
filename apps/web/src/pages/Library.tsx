@@ -11,7 +11,7 @@ import { useApi } from "../useApi";
 import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethodology } from "../methodology";
 
 
-// Vaste ladder (10 dec 2026): Organisatiebreed en Afdeling bovenaan, daaronder Proces > Taak > Stap.
+// Vaste ladder (10 dec 2026): Kompas en Afdeling bovenaan, daaronder Proces > Taak > Stap.
 // Toevoegen is contextueel: in een afdeling alleen een proces, in een proces alleen een taak, enzovoort.
 const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
 
@@ -36,7 +36,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
       <ErrorNote error={children.error} />
       {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && meth && (
         <>
-          <ItemList title="Organisatie" items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
+          <ItemList title={levelName(meth, 1) || "Kompas"} items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
           <ItemList title="Afdelingen" items={items.filter((n) => !isOrgWide(meth, n.position ?? 0))} empty="Nog geen afdelingen." />
         </>)}
@@ -250,7 +250,9 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const [title, setTitle] = useState("");
   const meth = useMethodology().data;
   const [topSel, setTop] = useState<number | null>(null);
-  const top = topSel ?? topLevel(meth);
+  const noDepts = !parent && !!depts.data && !depts.data.length;
+  const orgFirst = meth?.levels?.find((l) => l.org_wide)?.position;
+  const top = topSel ?? (noDepts ? orgFirst : topLevel(meth));
   const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -260,8 +262,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   if (!meth || next === undefined) return null;
   if (parent && isOrgWide(meth, position)) return null;   // onder een stuk van de hele organisatie en onder de laagste laag kan niets
   const label = nameAt(types, next);
-  if (!parent && depts.data && !depts.data.length) return (
-    <Card title="Toevoegen"><p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p></Card>);
+  const orgNext = !parent && isOrgWide(meth, next);
   if (!parent && !depts.data) return null;
   const create = async () => {
     if (busy || !title.trim()) return;
@@ -270,7 +271,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
       const d = dept || depts.data?.[0]?.id;
       const n = await api<Item>("/v1/library/nodes", { method: "POST", body: { parent_id: parent, title,
         ...(parent ? {} : { level_type_id: types.find((t) => t.position === next)!.id,
-          department_id: d }) } });
+          department_id: orgNext ? undefined : d }) } });
       setTitle(""); setAdded(n.title ?? title); onDone();
     } catch (e) { setError(e as Error); }
     finally { setBusy(false); }
@@ -282,10 +283,11 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
         {!parent && <Field label="Soort"><select className="input" value={next} onChange={(e) => setTop(Number(e.target.value))}>
           {meth.levels.filter((l) => l.org_wide || l.position === topLevel(meth)).sort((a, b) => b.position - a.position).map((l) =>
             <option key={l.position} value={l.position}>{l.name} {l.org_wide ? "(strategie, missie, visie, besluit)" : "(afdeling)"}</option>)}</select></Field>}
-        {!parent && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
+        {!parent && !orgNext && noDepts && <p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p>}
+        {!parent && !orgNext && !noDepts && <Field label="Afdeling"><select className="input" value={dept} onChange={(e) => setDept(e.target.value)}>
           {depts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>}
         <Field label="Titel"><input className="input" value={title} disabled={busy} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <button type="submit" className="btn btn-primary" disabled={!title.trim() || busy}>{busy ? "Bezig…" : "Toevoegen"}</button>
+        <button type="submit" className="btn btn-primary" disabled={!title.trim() || busy || (!parent && !orgNext && noDepts)}>{busy ? "Bezig…" : "Toevoegen"}</button>
       </form>
       {added && <p className="muted" role="status">“{added}” is toegevoegd.</p>}
     </Card>

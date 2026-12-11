@@ -1,6 +1,6 @@
 // Testdata: standaardmethodiek (GET /v1/methodology) voor de mocks van de web-tests.
 export const METHODOLOGY = { module: "gov_library", levels: [
-  { position: 1, name: "Organisatiebreed", children: [], has_flow: false, org_wide: true },
+  { position: 1, name: "Kompas", children: [], has_flow: false, org_wide: true },
   { position: 2, name: "Afdeling", children: [3], has_flow: false, org_wide: false },
   { position: 3, name: "Proces", children: [4], has_flow: false, org_wide: false },
   { position: 4, name: "Taak", children: [5], has_flow: true, org_wide: false },
