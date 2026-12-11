@@ -112,7 +112,8 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [relabel, setRelabel] = useState<{ g: GEdge; label: string } | null>(null);
-  const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string; at?: { x: number; y: number } } | null>(null);
+  const loose = useRef(new Map<string, { x: number; y: number }>());   // Start/Einde los versleept (alleen weergave)
+  const pendingSel = useRef<string | null>(null);   // nieuw blok: na plaatsing geselecteerd zodat je meteen de naam typt
   // Start en Einde staan los in de editor; pas als je er zelf een pijl naartoe/vandaan trekt, wordt die getekend.
   const [linked, setLinked] = useState({ start: false, end: false });
   const [ops, setOps] = useState<Op[]>([]);
@@ -121,7 +122,8 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const [mode, setMode] = useState<ArrowMode>("seq");
   // React Flow eist een stabiele onSelectionChange; anders blijft hij opnieuw renderen ("Maximum update depth").
   const onSel = useCallback(({ nodes: ns }: { nodes: FNode[] }) => setSel((cur) => {
-    const next = ns.map((n) => n.id); return next.length === cur.length && next.every((x, i) => x === cur[i]) ? cur : next; }), []);
+    const next = ns.map((n) => n.id); if (pendingSel.current && next.length && next[0] !== pendingSel.current) pendingSel.current = null;
+    return next.length === cur.length && next.every((x, i) => x === cur[i]) ? cur : next; }), []);
   const commit = (next: Op[]) => { hist.current.past.push(hist.current.ops); hist.current.future = []; hist.current.ops = next; setOps(next); };
   const reset = () => { hist.current = { ...hist.current, past: [], future: [], ops: [] }; setOps([]); };
   const undo = () => { const h = hist.current; const p = h.past.pop(); if (!p) return; h.future.push(h.ops); h.ops = p; setOps(p); setMsg(null); };
@@ -157,7 +159,9 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         const editable = n.kind === "task" || n.kind === "decision";
         const it = editable ? pos(n.id) : undefined;
         const own = it && it.x != null && it.y != null;   // eigen plek (vrij geplaatst) gaat voor elkjs
-        return { id: n.id, type: "flow", position: own ? { x: it!.x!, y: it!.y! } : { x: n.x, y: n.y }, width: n.w, height: n.h, draggable: editable,
+        const lp = n.kind === "start" || n.kind === "end" ? loose.current.get(n.id) : undefined;
+        return { id: n.id, type: "flow", position: lp ?? (own ? { x: it!.x!, y: it!.y! } : { x: n.x, y: n.y }), width: n.w, height: n.h,
+          draggable: editable || n.kind === "start" || n.kind === "end", selected: pendingSel.current === n.id,
           selectable: editable, deletable: editable, data: { ...n, editable: editable || n.kind === "stub" } };
       }));
       setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "look",
@@ -214,6 +218,9 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   // Slepen (een of meer blokken): plek wordt bewaard; de volgorde volgt de hoogte waar het blok neerkomt.
   const onDragStop = (_: unknown, _n: FNode, dragged: FNode[]) => {
     let next = hist.current.ops;
+    for (const n of dragged) if (n.data.kind === "start" || n.data.kind === "end") loose.current.set(n.id, { ...n.position });
+    dragged = dragged.filter((n) => n.data.editable);
+    if (!dragged.length) return;
     for (const n of [...dragged].sort((p, q) => p.position.y - q.position.y)) {
       const cur = draftItems(base, next);
       const after = afterAt(cur, ys(), n.position.y + (n.height ?? 0) / 2, n.id);
@@ -242,6 +249,17 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     for (const i of items) if (i.x != null) next = addOp(base, next, { t: "pos", id: i.id, x: null, y: null });
     for (const e of graph.edges) if (e.look?.bx != null && lookable(e)) next = addOp(base, next, lookOp(e, (({ bx: _x, by: _y, ...r }) => r)(e.look))!);   // knikken horen bij de oude plek
     setMsg(null); commit(next); setTick((t) => t + 1);
+  };
+  // Klaar? Dan moet Start via de blokken bij Einde komen (met de pijlen zoals getekend); anders mag het niet door.
+  const startSave = () => {
+    const es = graph.edges.filter((e) => !(e.from === "start" && !linked.start) && !(e.to.startsWith("end:") && !e.branch && !linked.end));
+    const seen = new Set(["start"]), q = ["start"];
+    while (q.length) { const c = q.pop()!; for (const e of es) if (e.from === c && !seen.has(e.to)) { seen.add(e.to); q.push(e.to); } }
+    if (![...seen].some((x) => x.startsWith("end:"))) {
+      setMsg({ text: "Het schema is nog niet af: Start moet via de blokken met Einde verbonden zijn. Trek een pijl van Start naar het eerste blok en van het laatste blok naar Einde.", error: true });
+      return;
+    }
+    setMsg(null); setConfirming(true);
   };
   const keys = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement).closest("input, textarea")) return;
@@ -292,26 +310,24 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     }
   };
 
-  const start = (kind: Kind, after: string | null, at?: { x: number; y: number }) => setAdding({ kind, after, title: "", at });
+  const label = (k: Kind) => (k === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`);
+  // Blok direct op het bord zetten met een standaardnaam; de naam geef je daarna (blok is geselecteerd, tik om te typen).
+  const place = (kind: Kind, after: string | null, at?: { x: number; y: number }) => {
+    const nid = tmpId();
+    pendingSel.current = nid;
+    push({ t: "add", id: nid, kind, title: label(kind), after });
+    if (at) push({ t: "pos", id: nid, x: Math.round(at.x - 80), y: Math.round(at.y - 24) });   // blok blijft waar je hem neerzet
+  };
   const onDrop = (e: DragEvent) => {
     const kind = e.dataTransfer.getData(DND) as Kind;
     if (kind !== "task" && kind !== "decision") return;
     e.preventDefault();
-    const pos = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    start(kind, afterAt(items, ys(), pos.y), pos);
+    place(kind, afterAt(items, ys(), rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }).y), rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
   };
-  const add = () => {
-    if (!adding || !adding.title.trim()) return;
-    const nid = tmpId();
-    push({ t: "add", id: nid, kind: adding.kind, title: adding.title.trim(), after: adding.after });
-    if (adding.at) push({ t: "pos", id: nid, x: Math.round(adding.at.x - 80), y: Math.round(adding.at.y - 24) });   // blok blijft waar je hem neerzet
-    setAdding(null);
-  };
-  const label = (k: Kind) => (k === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`);
   const chip = (k: Kind) => (
     <button key={k} className={`btn btn-secondary btn-sm fe-chip fe-chip-${k}`} draggable disabled={busy}
       onDragStart={(e) => { e.dataTransfer.setData(DND, k); e.dataTransfer.effectAllowed = "move"; }}
-      onClick={() => start(k, items[items.length - 1]?.id ?? null)}>+ {label(k)}</button>);
+      onClick={() => place(k, items[items.length - 1]?.id ?? null)}>+ {label(k)}</button>);
 
   return (
     <Actions.Provider value={actions}>
@@ -329,20 +345,12 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.clip.length} onClick={paste} title="Ctrl+V">Plak</button>
         {sel.length > 1 && <button className="btn btn-quiet btn-sm" disabled={busy} onClick={removeSel}>Verwijder selectie ({sel.length})</button>}
         <button className="btn btn-quiet btn-sm" disabled={busy} onClick={arrange}>Automatisch ordenen</button>
-        <span className="muted fe-help">Trek een pijl vanaf een punt aan elke kant van een blok naar een ander blok: dat blok komt direct erna; een tweede pijl uit hetzelfde blok laat het tegelijk starten; vanaf een beslispunt wordt het een tak. Sleep een pijlpunt naar een ander blok om de pijl om te hangen. Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een pijl voor een tekst (bij een tak: de naam); selecteer een pijl en sleep het bolletje om hem te buigen, dubbelklik op het bolletje om hem recht te zetten. Niets wordt bewaard tot je op Opslaan klikt.</span>
+        <span className="muted fe-help">Trek een pijl vanaf een punt aan elke kant van een blok naar een ander blok: dat blok komt direct erna; een tweede pijl uit hetzelfde blok laat het tegelijk starten; vanaf een beslispunt wordt het een tak. Sleep een pijlpunt naar een ander blok om de pijl om te hangen. Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Een nieuw blok krijgt een standaardnaam en is geselecteerd: typ meteen de naam. Start en Einde kun je los verslepen. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een pijl voor een tekst (bij een tak: de naam); selecteer een pijl en sleep het bolletje om hem te buigen, dubbelklik op het bolletje om hem recht te zetten. Opslaan kan pas als Start via de blokken met Einde verbonden is. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
-      {adding && (
-        <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <label className="field"><span>{label(adding.kind)}: naam</span>
-            <input className="input" autoFocus value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} /></label>
-          <span className="muted">{adding.after ? `na "${gnode(adding.after)?.label ?? ""}"` : "vooraan"}</span>
-          <button className="btn btn-primary btn-sm" disabled={!adding.title.trim()}>Toevoegen</button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setAdding(null)}>Annuleren</button>
-        </form>)}
       {dirty && !confirming && (
         <div className="fe-panel row" role="status">
           <span><strong>{ops.length} {ops.length === 1 ? "wijziging" : "wijzigingen"}</strong> in concept, nog niet opgeslagen.</span>
-          <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>{draft ? "Indienen als voorstel…" : "Opslaan…"}</button>
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={startSave}>{draft ? "Indienen als voorstel…" : "Opslaan…"}</button>
           <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => commit([])}>Wijzigingen weggooien</button>
         </div>)}
       {relabel && (
