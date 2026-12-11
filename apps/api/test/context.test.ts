@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setup, teardown, token } from "./fixture.js";
 
 const { mcp, termsOf } = await import("../src/mcp.js");
+const { rankPages, stemOf } = await import("../src/context.js");
 const { app } = await import("../src/app.js");
 const { sql } = await import("../src/db.js");
 
@@ -47,8 +48,33 @@ beforeAll(async () => {
   ids.code = item as string;
   ids.proc = await add("Klachtenproces", "Reageer binnen twee werkdagen op een klacht.");
   await add("Directie", "Klacht over de directie: vertrouwelijk.", { node: ids.geheim });
+  // Usertest punt 8: veelvoorkomende woorden (klant, retour) mogen een andere pagina niet boven de echte treffer zetten.
+  await add("Retour aanmelden", "De klant meldt de retour aan. De klant vult het retourformulier in en de klant ontvangt een retourlabel.");
+  await add("Terugbetaling verwerken", "Betaal het bedrag terug aan de klant zodra de retour binnen is.");
 });
 afterAll(async () => { await teardown(ids); });
+
+describe("ranking (zonder database)", () => {
+  const page = (title: string, text: string, path: string[] = [title]) => ({ title, path, content: { text } });
+  it("lichte stam vangt vervoegingen", () => {
+    expect(stemOf("terugbetaald")).toBe("terugbeta");
+    expect("terugbetaling".includes(stemOf("terugbetaald"))).toBe(true);
+    expect(stemOf("klant")).toBe("klant");
+  });
+  it("dekking van de vraag gaat boven herhaling van één woord", () => {
+    const pages = [page("Retour aanmelden", "klant klant klant retour"), page("Terugbetaling verwerken", "klant retour terug")];
+    expect(rankPages(pages, ["klant", "retour", "terugbeta"], 5).map((p) => p.title)).toEqual(["Terugbetaling verwerken", "Retour aanmelden"]);
+  });
+  it("kruimelpad telt mee: stap van het juiste proces wint", () => {
+    const pages = [page("Controleren", "retour controleren", ["Inkoop", "Controleren"]),
+      page("Controleren", "retour controleren", ["Terugbetaling", "Controleren"])];
+    expect(rankPages(pages, ["retour", "terugbeta"], 5)[0].path?.[0]).toBe("Terugbetaling");
+  });
+  it("geen treffer valt weg, limiet geldt", () => {
+    const pages = [page("A", "klant"), page("B", "niets"), page("C", "klant")];
+    expect(rankPages(pages, ["klant"], 1).map((p) => p.title)).toEqual(["A"]);
+  });
+});
 
 describe("get_context", () => {
   it("zoektermen zonder stopwoorden", () => {
@@ -62,6 +88,12 @@ describe("get_context", () => {
     expect(r.guardrails[0].text).toContain("eerlijk");
     expect(r.pages.map((p: { title: string }) => p.title)).toEqual(["Klachtenproces"]);
     expect(r.pages[0]).toMatchObject({ version: 1, path: ["Klachtenproces"], text: expect.stringContaining("twee werkdagen") });
+  });
+
+  it("ranking: titel en zeldzame termen winnen van veelvoorkomende woorden (usertest punt 8)", async () => {
+    const c = await connect({ tenant_id: ids.t, app_user_id: ids.reader });
+    const r = await call(c, "get_context", { question: "klant wil retour terugbetaald krijgen" });
+    expect(r.pages[0].title).toBe("Terugbetaling verwerken");
   });
 
   it("niets passends: geen pagina's en een eerlijke melding", async () => {

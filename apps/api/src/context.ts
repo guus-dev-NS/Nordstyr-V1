@@ -9,7 +9,10 @@ export const MAX_GUARDRAILS = 50;
 const MAX_CONTEXT_CHARS = 40_000;   // totale tekst: guardrails eerst, dan relevante pagina's
 const STOP = new Set(("de het een en van in op te dat die is voor met zijn er niet aan als bij ook om wat hoe wie waar " +
   "welke wanneer moet mag kan wij we ik je jij u onze ons mijn the a an and or of to in on for with is are be how what " +
-  "who when where which do does can should our we").split(" "));
+  "who when where which do does can should our we " +
+  "wil wilt willen krijg krijgt krijgen graag gaat gaan doe doet doen word wordt worden heb heeft hebben had " +
+  "zou zouden moeten kunnen mogen iets alle elke deze dit dan nog naar uit over want maar door hun zij hij").split(" "));
+const CANDIDATES = 20;   // ruime voorselectie uit de module; daarna herordenen we hier
 
 /** Zoektermen uit een vraag: woorden van 3+ tekens zonder stopwoorden, maximaal 12. */
 export const termsOf = (q: string) =>
@@ -19,6 +22,33 @@ const textOf = (content: unknown) => {
   const t = (content as { text?: unknown } | null)?.text;
   return typeof t === "string" ? t : content == null ? "" : JSON.stringify(content);
 };
+
+/** Lichte stam: lange woorden ingekort, zodat "terugbetaald" ook "terugbetaling" vindt en "klacht" ook "klachten". */
+export const stemOf = (w: string) => (w.length <= 5 ? w : w.slice(0, Math.max(5, Math.ceil(w.length * 0.75))));
+
+/**
+ * Herordenen van kandidaten. Per zoekterm: titel telt 3, kruimelpad 1,5, inhoud 1, gewogen naar zeldzaamheid
+ * (een term die in bijna elke kandidaat staat, zoals "klant", weegt weinig). Daarna vermenigvuldigd met het
+ * aandeel gevonden termen, zodat een pagina die de hele vraag dekt boven een pagina met één veelvoorkomend woord komt.
+ */
+export function rankPages<P extends { title: string; path?: string[]; content: unknown }>(pages: P[], stems: string[], limit: number): P[] {
+  if (!stems.length) return pages.slice(0, limit);
+  const docs = pages.map((p) => ({ p, title: p.title.toLowerCase(),
+    path: (p.path ?? []).slice(0, -1).join(" ").toLowerCase(), text: textOf(p.content).toLowerCase() }));
+  const df = stems.map((s) => docs.filter((d) => d.title.includes(s) || d.path.includes(s) || d.text.includes(s)).length);
+  const scored = docs.map((d, i) => {
+    let score = 0, hit = 0;
+    stems.forEach((s, k) => {
+      const w = d.title.includes(s) ? 3 : d.path.includes(s) ? 1.5 : d.text.includes(s) ? 1 : 0;
+      if (!w) return;
+      hit++;
+      score += w * Math.log(1 + docs.length / df[k]);
+    });
+    return { p: d.p, i, score: score * (hit / stems.length) };
+  });
+  return scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, limit).map((x) => x.p);
+}
+
 
 export async function buildContext(tx: Tx, question: string, maxPages: number) {
   const gov = await governanceFor(tx);
@@ -35,7 +65,9 @@ export async function buildContext(tx: Tx, question: string, maxPages: number) {
   };
   // Guardrails uit referentiedata (los van de governance-module), daarna relevante bibliotheekpagina's.
   const guardrails = ((await ref?.guardrails(tx, MAX_GUARDRAILS)) ?? []).map(shape);
-  const found = (await gov?.relevant(tx, termsOf(question), maxPages, [])) ?? [];
+  const stems = [...new Set(termsOf(question).map(stemOf))];
+  const candidates = (await gov?.relevant(tx, stems, Math.max(CANDIDATES, maxPages), [])) ?? [];
+  const found = rankPages(candidates, stems, maxPages);
   // Taak/Stap: positie in het proces (volgorde, tegelijk, pas na, beslispunten) als tekst erbij.
   const flow = (await gov?.processText?.(tx, found.filter((p) => (p.position ?? 0) >= 4).map((p) => p.id))) ?? new Map<string, string>();
   const pages = found.map((p) => shape({ ...p, process: flow.get(p.id) }));
