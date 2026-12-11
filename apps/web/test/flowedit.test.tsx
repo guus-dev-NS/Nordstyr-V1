@@ -17,16 +17,46 @@ describe("connect", () => {
     expect(connect(n("d", "decision"), n("a", "task"), items)).toMatchObject({ t: "branch", decision: "d", label: "Nee", kind: "node", target_id: "a" });
     expect(connect(n("d", "decision"), n("end:1", "end", "Afgewezen"), items)).toMatchObject({ t: "branch", kind: "end", end_label: "Afgewezen" });
   });
-  it("taak of verwijzing naar taak = pas na", () => {
-    expect(connect(n("a", "task"), n("c", "task"), items)).toMatchObject({ t: "dep", node: "c", after_id: "a" });
+  it("pijl in pas-na-stand of vanaf verwijzing = pas na", () => {
+    expect(connect(n("a", "task"), n("c", "task"), items, "dep")).toMatchObject({ t: "dep", node: "c", after_id: "a" });
     expect(connect(n("stub:z", "stub", "Z", "z"), n("c", "task"), items)).toMatchObject({ t: "dep", after_id: "z" });
   });
-  it("weigert onzin en dubbele afhankelijkheden", () => {
-    expect(connect(n("a", "task"), n("end:0", "end"), items)).toHaveProperty("error");
-    expect(connect(n("start", "start"), n("a", "task"), items)).toHaveProperty("error");
+  it("weigert onzin en dubbele pijlen", () => {
+    expect(connect(n("c", "task"), n("end:0", "end"), items)).toHaveProperty("error");   // c is al de laatste
+    expect(connect(n("start", "start"), n("a", "task"), items)).toHaveProperty("error"); // a is al de eerste
     expect(connect(n("a", "task"), n("a", "task"), items)).toHaveProperty("error");
+    expect(connect(n("a", "task"), n("start", "start"), items)).toHaveProperty("error");
+    expect(connect(n("a", "task"), n("d", "decision"), items)).toHaveProperty("error");  // bestaat al
     const dep = [item("a", "A"), item("c", "C", { depends_on: [{ id: "1", node_id: "a", title: "A" }] })];
-    expect(connect(n("a", "task"), n("c", "task"), dep)).toHaveProperty("error");
+    expect(connect(n("a", "task"), n("c", "task"), dep, "dep")).toHaveProperty("error");
+  });
+});
+
+describe("volgorde tekenen", () => {
+  const seq = [item("a", "A"), item("b", "B"), item("c", "C"), item("e", "E")];
+  const order = (ops: Op[]) => draftItems(seq, ops).map((i) => `${i.id}${i.flow_parallel ? "+" : ""}`).join(" ");
+  const go = (from: GNode, to: GNode, list = seq, insert = false) => { const r = connect(from, to, list, "seq", insert); if ("error" in r) throw new Error(r.error); const { text: _t, ...op } = r; return [op as Op]; };
+  it("eerste pijl uit een laatste blok: doel komt erna", () => {
+    expect(order(go(n("e", "task"), n("a", "task")))).toBe("b c e a");
+  });
+  it("tweede pijl uit een blok: doel start tegelijk met de volgende", () => {
+    expect(order(go(n("a", "task"), n("e", "task")))).toBe("a b e+ c");
+  });
+  it("pijlpunt omhangen voegt tussen", () => {
+    expect(order(go(n("a", "task"), n("e", "task"), seq, true))).toBe("a e b c");
+  });
+  it("Start: omhangen zet vooraan, tweede pijl start tegelijk; naar Einde zet achteraan", () => {
+    expect(order(go(n("start", "start"), n("c", "task"), seq, true))).toBe("c a b e");
+    expect(order(go(n("start", "start"), n("c", "task")))).toBe("a c+ b e");
+    expect(order(go(n("b", "task"), n("end:0", "end")))).toBe("a c e b");
+  });
+  it("opslaan stuurt tegelijk mee", async () => {
+    const calls: { url: string; body: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => { calls.push({ url, body: String(init.body) }); return new Response("{}", { status: 200 }); }));
+    const { execOp } = await import("../src/components/flowEdit");
+    await execOp({ t: "move", id: "e", after: "b", parallel: true }, "p", new Map());
+    expect(JSON.parse(calls[0].body)).toEqual({ after: "b", flow_parallel: true });
+    vi.unstubAllGlobals();
   });
 });
 

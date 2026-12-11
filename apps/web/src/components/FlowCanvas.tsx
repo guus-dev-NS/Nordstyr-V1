@@ -1,15 +1,15 @@
 // Schema bewerken met slepen (alleen desktop). React Flow (@xyflow/react, MIT) doet canvas, slepen, pijlen trekken en
-// selecteren; plaatsing blijft elkjs (flowLayout.ts) en de bron blijft de volgorde in de flow-API. Wijzigingen zijn een
+// selecteren; pijlen trekken/omhangen stuurt de volgorde (connect in flowEdit.ts); de bron blijft de volgorde in de flow-API. Wijzigingen zijn een
 // concept (flowEdit.ts: lijst Op's, lokaal toegepast); pas bij "Opslaan" en na de impactmelding gaan ze als bestaande
-// API-aanroepen naar de server, in volgorde (niet atomair: bij een fout stopt het en laadt de lijst opnieuw). Posities worden niet
-// bewaard. Geladen pas als iemand "Bewerk schema" opent. React Flow-logo verborgen (proOptions.hideAttribution).
-import { Background, Controls, Handle, MiniMap, NodeToolbar, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+// API-aanroepen naar de server, in volgorde (niet atomair: bij een fout stopt het en laadt de lijst opnieuw). Vrije posities
+// worden bewaard (flow_x/flow_y). Geladen pas als iemand "Bewerk schema" opent. React Flow-logo verborgen (proOptions.hideAttribution).
+import { Background, ConnectionMode, Controls, Handle, MiniMap, NodeToolbar, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/style.css";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { api, type FlowItem } from "../api";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
-import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type Op } from "./flowEdit";
+import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type ArrowMode, type Op } from "./flowEdit";
 import { layout } from "./flowLayout";
 
 type Data = GNode & { lines: string[]; editable: boolean };
@@ -29,7 +29,6 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
   const cls = `fe-node fe-${k}${data.side ? " fe-side" : ""}${data.readiness ? ` fe-${data.readiness}` : ""}${selected ? " fe-sel" : ""}`;
   return (
     <div className={cls}>
-      {k !== "start" && <Handle type="target" position={Position.Top} isConnectable={data.editable || k === "end"} />}
       {k === "decision" && <svg className="fe-dia" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,50 50,0 100,50 50,100" /></svg>}
       {selected && act.single && data.editable && !act.busy
         ? <input className="fe-input nodrag" aria-label="Naam" autoFocus defaultValue={data.label}
@@ -42,10 +41,25 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
           <button className="btn btn-quiet btn-sm" disabled={act.busy} onClick={() => act.remove(id)}>Verwijderen</button>
           {link && <a className="btn btn-quiet btn-sm" href={link}>{data.readiness === "gap" ? "Beschrijf" : "Open"}{k === "decision" ? " (beslisregel)" : ""}</a>}
         </NodeToolbar>)}
-      {k !== "end" && <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />}
+      {SIDES.map(([h, p]) => <Handle key={h} id={h} type="source" position={p} isConnectable={data.editable || k === "start" || k === "end"} />)}
     </div>);
 }
 const nodeTypes = { flow: FlowNode };
+// Handvatten op alle vier de kanten (ConnectionMode.Loose: elk handvat is begin en eind). Een pijl kiest zelf de kanten
+// die naar elkaar toe wijzen, op basis van waar de blokken staan.
+const SIDES = [["t", Position.Top], ["r", Position.Right], ["b", Position.Bottom], ["l", Position.Left]] as const;
+// Volgordepijl die je mag omhangen: begint bij Start of een taak (niet bij splits-/samenvoegbalk).
+const seqEdge = (ns: GNode[], from: string, to: string) => {
+  const k = (id: string) => ns.find((n) => n.id === id)?.kind;
+  return (k(from) === "start" || k(from) === "task") && k(to) !== "fork" && k(to) !== "join";
+};
+function sides(a: FNode | undefined, b: FNode | undefined): { sourceHandle: string; targetHandle: string } {
+  if (!a || !b) return { sourceHandle: "b", targetHandle: "t" };
+  const c = (n: FNode) => ({ x: n.position.x + (n.width ?? 0) / 2, y: n.position.y + (n.height ?? 0) / 2 });
+  const dx = c(b).x - c(a).x, dy = c(b).y - c(a).y;
+  if (Math.abs(dy) >= Math.abs(dx) / 2) return dy >= 0 ? { sourceHandle: "b", targetHandle: "t" } : { sourceHandle: "t", targetHandle: "b" };
+  return dx >= 0 ? { sourceHandle: "r", targetHandle: "l" } : { sourceHandle: "l", targetHandle: "r" };
+}
 
 // draft = nieuw proces tekenen (Capture): opslaan schrijft niets naar de kennisbank maar geeft het getekende schema aan
 // onSubmit (dat er een importvoorstel van maakt). Zelfde editor, zelfde concept en dezelfde impactmelding.
@@ -65,6 +79,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
   const [ops, setOps] = useState<Op[]>([]);
   const hist = useRef<{ past: Op[][]; future: Op[][]; ops: Op[]; clip: { kind: Kind; title: string }[] }>({ past: [], future: [], ops: [], clip: [] });
   const [sel, setSel] = useState<string[]>([]);
+  const [mode, setMode] = useState<ArrowMode>("seq");
   const commit = (next: Op[]) => { hist.current.past.push(hist.current.ops); hist.current.future = []; hist.current.ops = next; setOps(next); };
   const reset = () => { hist.current = { ...hist.current, past: [], future: [], ops: [] }; setOps([]); };
   const undo = () => { const h = hist.current; const p = h.past.pop(); if (!p) return; h.future.push(h.ops); h.ops = p; setOps(p); setMsg(null); };
@@ -104,7 +119,8 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
           selectable: editable, deletable: editable, data: { ...n, editable: editable || n.kind === "stub" } };
       }));
       setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "smoothstep",
-        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: !!(e.branch || e.dep), deletable: !!(e.branch || e.dep), reconnectable: !!(e.branch || e.dep) ? "target" : false,
+        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: true, deletable: !!(e.branch || e.dep),
+        reconnectable: e.branch || e.dep ? "target" : seqEdge(pl.nodes, e.from, e.to),
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { g: e } })));
     }, () => live && setMsg({ text: "Het schema kon niet worden opgebouwd.", error: true }));
     return () => { live = false; };
@@ -127,12 +143,15 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
       setMsg({ text: `${(e as Error).message || "Dat lukte niet."} ${done} van ${ops.length} wijzigingen zijn opgeslagen; de rest niet.`, error: true });
     } finally { setBusy(false); setConfirming(false); reset(); onChange(); }
   };
+  // Kanten van elke pijl volgen waar de blokken nu staan (ook tijdens slepen).
+  const shown = useMemo(() => { const m = new Map(nodes.map((n) => [n.id, n]));
+    return edges.map((e) => ({ ...e, ...sides(m.get(e.source), m.get(e.target)) })); }, [nodes, edges]);
   const ys = () => new Map(rf.getNodes().filter((n) => n.data.editable).map((n) => [n.id, n.position.y + (n.height ?? 0) / 2]));
   const gnode = (nid: string | null) => nodes.find((n) => n.id === nid)?.data;
 
   const onConnect = (c: Connection) => {
-    const r = connect(gnode(c.source), gnode(c.target), items);
-    if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text: _t, ...op } = r; push(op as Op); }
+    const r = connect(gnode(c.source), gnode(c.target), items, mode);
+    if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text, ...op } = r; push(op as Op); setMsg({ text }); }
   };
   // Slepen (een of meer blokken): plek wordt bewaard; de volgorde volgt de hoogte waar het blok neerkomt.
   const onDragStop = (_: unknown, _n: FNode, dragged: FNode[]) => {
@@ -185,7 +204,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     }
     for (const n of ns) { next = addOp(base, next, { t: "remove", id: n.id }); any = true; }
     if (any) { setMsg(null); commit(next); }
-    else if (own.length) setMsg({ text: "Deze pijl volgt uit de volgorde. Versleep een onderdeel om hem te veranderen.", error: true });
+    else if (own.length) setMsg({ text: "Deze pijl is de volgorde. Sleep het pijlpunt naar een ander blok om hem om te hangen.", error: true });
     return false;
   };
 
@@ -194,13 +213,19 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
 
   const onReconnect = (old: FEdge, c: Connection) => {
     const g = old.data?.g, from = gnode(c.source), to = gnode(c.target);
-    if (!g || !from || !to || c.source !== old.source) { setMsg({ text: "Hang een pijl alleen om aan de kant van het doel.", error: true }); return; }
+    if (!g || !from || !to) return;
+    if (!g.branch && !g.dep) {   // volgordepijl: pijlpunt omhangen = tussenvoegen; begin omhangen = doel komt na het nieuwe begin
+      const r = c.source !== old.source ? connect(from, gnode(old.target), items, "seq", true) : connect(from, to, items, "seq", true);
+      if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text, ...op } = r; push(op as Op); setMsg({ text }); }
+      return;
+    }
+    if (c.source !== old.source) { setMsg({ text: "Hang een tak of \"pas na\" alleen om aan de kant van het doel.", error: true }); return; }
     if (g.branch) {
       if (to.kind === "end") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "end", target_id: null, end_label: to.label });
       else if (to.kind === "task" || to.kind === "decision") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "node", target_id: to.id, end_label: null });
       else setMsg({ text: "Een tak gaat naar een taak, beslispunt of einde.", error: true });
     } else if (g.dep) {
-      const r = connect(from, to, items);
+      const r = connect(from, to, items, "dep");
       if ("error" in r) { setMsg({ text: r.error, error: true }); return; }
       push({ t: "undep", node: g.dep.node, did: g.dep.id }); const { text: _t, ...op } = r; push(op as Op);
     }
@@ -232,13 +257,19 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         <span className="muted">Sleep naar het schema:</span>
         {chip("task")}{chip("decision")}
         <span className="fe-sep" />
+        <span className="muted">Nieuwe pijl:</span>
+        <span className="fe-seg" role="group" aria-label="Soort pijl">
+          <button className={`btn btn-sm ${mode === "seq" ? "btn-secondary" : "btn-quiet"}`} aria-pressed={mode === "seq"} onClick={() => setMode("seq")}>Volgende stap</button>
+          <button className={`btn btn-sm ${mode === "dep" ? "btn-secondary" : "btn-quiet"}`} aria-pressed={mode === "dep"} onClick={() => setMode("dep")}>Pas na</button>
+        </span>
+        <span className="fe-sep" />
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.past.length} onClick={undo} title="Ctrl+Z">Ongedaan</button>
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.future.length} onClick={redo} title="Ctrl+Shift+Z">Opnieuw</button>
         <button className="btn btn-quiet btn-sm" disabled={busy || !sel.length} onClick={copy} title="Ctrl+C">Kopieer</button>
         <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.clip.length} onClick={paste} title="Ctrl+V">Plak</button>
         {sel.length > 1 && <button className="btn btn-quiet btn-sm" disabled={busy} onClick={removeSel}>Verwijder selectie ({sel.length})</button>}
         <button className="btn btn-quiet btn-sm" disabled={busy} onClick={arrange}>Automatisch ordenen</button>
-        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een tak om hem een naam te geven; sleep het pijlpunt om een tak of "pas na" om te hangen. Niets wordt bewaard tot je op Opslaan klikt.</span>
+        <span className="muted fe-help">Trek een pijl vanaf een punt aan elke kant van een blok naar een ander blok: dat blok komt direct erna; een tweede pijl uit hetzelfde blok laat het tegelijk starten; vanaf een beslispunt wordt het een tak. Sleep een pijlpunt naar een ander blok om de pijl om te hangen. Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een tak om hem een naam te geven. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
       {adding && (
         <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -273,7 +304,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
         </div>); })()}
       {msg && <p className={msg.error ? "fe-msg fe-err" : "fe-msg muted"} role="status">{msg.text}</p>}
       <div className="fe-canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
-        <ReactFlow<FNode, FEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+        <ReactFlow<FNode, FEdge> nodes={nodes} edges={shown} nodeTypes={nodeTypes} connectionMode={ConnectionMode.Loose}
           // Verwijderen loopt via onBeforeDelete (altijd false), dus hier alleen positie, maat en selectie.
           onNodesChange={(ch) => setNodes((ns) => ch.applyTo(ns))} onEdgesChange={(ch) => setEdges((es) => ch.applyTo(es))}
           onConnect={onConnect} onReconnect={onReconnect}
