@@ -1,5 +1,5 @@
 // Bibliotheek: bladeren, lezen, schrijven (Markdown), voorstel doen, versies publiceren, structuur beheren, review bevestigen.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Item, type LevelType, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
@@ -40,7 +40,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
     </>);
   return (
     <>
-      {id ? <PageView key={id} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
+      {id ? <PageView key={id + (describe ? "/b" : "")} id={id} describe={describe} onChange={children.reload} list={list} /> : <div className="head"><h1>Bibliotheek</h1></div>}
       {!id && !!due.data?.length && (
         <Card title="Review nodig">
           <div className="list">{due.data.map((d) => (
@@ -119,10 +119,11 @@ function Write({ id, own, published, onSaved, describe }: { id: string; own: boo
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const card = useRef<HTMLDivElement>(null);
   const draft = versions.data?.find((v) => v.status === "draft" || v.status === "proposed");
   const start = () => { setValue(draft ? contentText(draft.content) : published); setMsg(null); setOpen(true); };
   const ready = !own || !!versions.data;
-  useEffect(() => { if (describe && ready) start(); }, [describe, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (describe && ready) { start(); setTimeout(() => card.current?.scrollIntoView({ block: "center" }), 50); } }, [describe, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return (
     <div className="row">
       <button className="btn btn-secondary" onClick={start}>{own ? (draft ? `Verder met concept v${draft.version}` : "Bewerken") : "Wijziging voorstellen"}</button>
@@ -139,7 +140,7 @@ function Write({ id, own, published, onSaved, describe }: { id: string; own: boo
     } catch (e) { setError(e as Error); }
   };
   return (
-    <Card title={describe ? `Beschrijf deze ${describe}` : own ? "Bewerken" : "Wijziging voorstellen"}>
+    <div ref={card}><Card title={describe ? `Beschrijf deze ${describe}` : own ? "Bewerken" : "Wijziging voorstellen"}>
       <ErrorNote error={error} />
       <Editor value={value} onChange={setValue} />
       <div className="row">
@@ -148,7 +149,7 @@ function Write({ id, own, published, onSaved, describe }: { id: string; own: boo
           {own ? "Bewaren als concept" : "Voorstel indienen"}</button>
         <button className="btn btn-quiet" onClick={() => setOpen(false)}>Annuleren</button>
       </div>
-    </Card>
+    </Card></div>
   );
 }
 

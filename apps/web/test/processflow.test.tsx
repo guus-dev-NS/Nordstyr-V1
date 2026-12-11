@@ -82,24 +82,24 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 const { FlowEditor } = await import("../src/pages/FlowEditor");
 
 describe("Toon schema", () => {
-  it("standaard dicht; open tekent klikbare knopen en onthoudt de keuze", async () => {
+  it("standaard dicht; open tekent klikbare knopen", async () => {
     mockApi();
     render(<FlowEditor id="p" />);
     const btn = await screen.findByRole("button", { name: "Toon schema" });
     expect(screen.queryByRole("group", { name: "Schema Inkoop" })).toBeNull();
     fireEvent.click(btn);
     expect(await screen.findByRole("group", { name: "Schema Inkoop" }, { timeout: 5000 })).toBeTruthy();
-    expect(localStorage.getItem("nordstyr.flowSchema")).toBe("open");
     expect(screen.getByRole("link", { name: /Taak Behoefte melden, klaar voor AI: openen/ }).getAttribute("href")).toBe("#/library/a");
     expect(screen.getByRole("link", { name: /Bestellen.*beschrijf deze taak/ }).getAttribute("href")).toBe("#/library/c/beschrijf");
     fireEvent.click(screen.getByRole("link", { name: /Budget akkoord.*voorstel openen/ }));
     await waitFor(() => expect(window.location.hash).toBe("#/proposals/b/4"));
     fireEvent.click(screen.getByRole("button", { name: "Verberg schema" }));
-    expect(localStorage.getItem("nordstyr.flowSchema")).toBe("closed");
+    expect(screen.queryByRole("group", { name: "Schema Inkoop" })).toBeNull();
   });
-  it("blijft open voor wie het eerder opende", async () => {
+  it("blijft dicht, ook als het eerder open stond", async () => {
     mockApi(); localStorage.setItem("nordstyr.flowSchema", "open");
     render(<FlowEditor id="p" />);
-    expect(await screen.findByRole("group", { name: "Schema Inkoop" }, { timeout: 5000 })).toBeTruthy();
+    await screen.findByRole("button", { name: "Toon schema" });
+    expect(screen.queryByRole("group", { name: "Schema Inkoop" })).toBeNull();
   });
 });

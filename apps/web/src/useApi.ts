@@ -8,6 +8,7 @@ export function useApi<T>(path: string | null) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!path) return;
+    setData(null);
     let live = true;
     setError(null);
     api<T>(path).then((d) => live && setData(d), (e) => live && (setError(e), setData(null)));

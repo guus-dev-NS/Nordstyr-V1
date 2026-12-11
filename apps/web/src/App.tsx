@@ -88,7 +88,7 @@ function Shell() {
   const [section, a, b] = route;
   const can = me.data?.can;
   const link = (href: string, label: string, active: boolean, icon?: ReactNode) =>
-    <a className={icon ? "navitem" : "navitem sub"} href={`#/${href}`} aria-current={active ? "page" : undefined}>
+    <a key={href} className={icon ? "navitem" : "navitem sub"} href={`#/${href}`} aria-current={active ? "page" : undefined}>
       {icon ? <span className="l">{icon}{label}</span> : label}
       {href === "proposals" && waiting > 0 && <span className="count" aria-label={`${waiting} wachten op beoordeling`}>{waiting}</span>}</a>;
   const tab = (href: string, label: string, active: boolean) =>
