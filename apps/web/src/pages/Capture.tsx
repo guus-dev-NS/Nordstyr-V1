@@ -102,6 +102,10 @@ export function Capture() {
         {done && <div className="notice" role="status">Voorstel aangemaakt op {done.title}{done.detail ? `: ${done.detail}` : ""}.{" "}
           <a href={done.href}>Bekijk het voorstel</a></div>}
       </Card>
+      <Card title="Proces tekenen">
+        <p className="muted">Teken een nieuw proces met taken, beslispunten, takken en afhankelijkheden. Het wordt een voorstel dat de eigenaar van de kast goedkeurt. Alleen op desktop.</p>
+        <div className="row desk-only"><a className="btn btn-secondary" href="#/import/teken">Teken een proces</a></div>
+      </Card>
       <Card title="Zelf schrijven">
         <p className="muted">Maak een pagina in de bibliotheek en schrijf de kennis direct uit.</p>
         <div className="row"><a className="btn btn-secondary" href="#/library">Naar de bibliotheek</a></div>

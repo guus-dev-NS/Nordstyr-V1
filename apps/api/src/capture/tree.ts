@@ -164,3 +164,35 @@ export function treeStats(t: ImportTree) {
   return { tasks: all.filter((x) => x.depth === taskDepth && x.n.kind !== "decision").length,
     decisions: all.filter((x) => x.n.kind === "decision").length, steps: all.filter((x) => x.depth > taskDepth).length };
 }
+
+// ---------------------------------------------------------------------------
+// Getekend proces (Capture > Teken een proces): de webapp stuurt de volgorde uit de schema-editor; hier wordt
+// het dezelfde boom als bij document-import, zodat het door hetzelfde importvoorstel (en dezelfde goedkeuring) gaat.
+// ---------------------------------------------------------------------------
+export const DrawSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  items: z.array(z.object({
+    key: z.string().min(1).max(100), title: z.string().trim().min(1).max(300), kind: z.enum(["task", "decision"]),
+    branches: z.array(Branch).max(20).default([]), depends_on: z.array(z.string().max(100)).max(40).default([]),
+  })).min(1).max(MAX_TASKS),
+});
+export type Drawn = z.infer<typeof DrawSchema>;
+
+/** Volgorde = volgorde van items. Onbekend doel = doorgaan; "pas na" alleen naar eerdere onderdelen (geen kring). */
+export function drawnToTree(d: Drawn): ImportTree {
+  const pos = new Map(d.items.map((it, i) => [it.key, i]));
+  const nodes: TreeNode[] = d.items.map((it, i) => {
+    const labels = new Set<string>();
+    const branches: TreeBranch[] = it.kind !== "decision" ? [] : it.branches.map((b) => {
+      let label = clean(b.label).slice(0, 90) || "Optie";
+      for (let n = 2; labels.has(label); n++) label = `${clean(b.label).slice(0, 90)} (${n})`;
+      labels.add(label);
+      if (b.kind === "end") return { label, kind: "end" as const, ...(clean(b.end_label ?? "") ? { end_label: clean(b.end_label ?? "").slice(0, 100) } : {}) };
+      if (b.kind === "node" && b.target && pos.has(b.target) && b.target !== it.key) return { label, kind: "node" as const, target: b.target };
+      return { label, kind: "next" as const };
+    });
+    const deps = [...new Set(it.depends_on)].filter((k) => (pos.get(k) ?? Infinity) < i);
+    return { key: it.key, title: clean(it.title), kind: it.kind, lane: "main", parallel: false, branches, depends_on: deps };
+  });
+  return { nodes: [{ key: "_proces", title: clean(d.title), children: nodes }], open_questions: [] };
+}

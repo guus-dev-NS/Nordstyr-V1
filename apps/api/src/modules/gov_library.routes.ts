@@ -7,7 +7,7 @@ import { govLibrary } from "./gov_library.js";
 import { MAX_IMPORT_BYTES, toMarkdown } from "../capture/extract.js";
 import { guardModel, QuotaError, quotaResponse } from "../capture/guard.js";
 import { resolveModel, toMarkdownPage, type ModelConfig } from "../capture/model.js";
-import { ImportTreeSchema, toImportTree, treeStats } from "../capture/tree.js";
+import { DrawSchema, drawnToTree, ImportTreeSchema, toImportTree, treeStats } from "../capture/tree.js";
 import { fileStore, sha256Hex } from "../capture/store.js";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
@@ -396,6 +396,24 @@ async function importTree(c: Context<Env>, id: string, pos: number, cfg: ModelCo
     throw e;
   }
 }
+
+// Getekend proces (Capture > Teken een proces): zelfde importvoorstel als document-import, zonder bestand en model.
+// Doelpagina = Kast; niets in de bibliotheek tot de eigenaar het voorstel goedkeurt.
+library.post("/nodes/:id/draw-proposal", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const id = c.req.param("id");
+  const b = await body(c, DrawSchema);
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  const tree = drawnToTree(b.data);
+  const stats = treeStats(tree);
+  const ctx = await run(c, async (tx) => (await tx`select gov_library.can(${id}, 'contribute') as ok,
+    (select l.position from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id where n.id = ${id}) as pos`)[0]);
+  if (!ctx?.ok) return c.json(notFound, 404);
+  if (ctx.pos !== 2) return c.json({ error: "level" }, 400);
+  return reply(c, await run(c, async (tx) => (await tx`insert into gov_library.import_proposals (tenant_id, parent_id, title, tree, note, created_by)
+    values (app.current_tenant(), ${id}, ${b.data.title}, ${tx.json(tree as never)}, 'Getekend in de schema-editor', app.current_user_id())
+    returning id, title, status`)[0]).then((p) => (p ? { ...p, ...stats } : p)) ?? null, 201);
+});
 
 const proposalCols = (tx: Tx) => tx`p.id, p.parent_id, n.title as parent_title, p.title, p.status, p.note, p.review_note, p.model,
   p.file_name, p.root_ids, p.created_at, p.decided_at, u.email as created_by_email, gov_library.can(p.parent_id, 'own') as can_decide`;
