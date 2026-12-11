@@ -18,6 +18,7 @@ import { Consent } from "./pages/Consent";
 import { GovernOverview } from "./pages/GovernOverview";
 import { Home } from "./pages/Home";
 import { DrawProcess } from "./pages/DrawProcess";
+import { AiExposure } from "./pages/AiExposure";
 import { Deliveries } from "./pages/Deliveries";
 import { DeliverOverview } from "./pages/DeliverOverview";
 import { Library } from "./pages/Library";
@@ -113,6 +114,7 @@ function Shell() {
     if (rs === "govern") return [sub("govern", "Overzicht", section === "govern"), sub("library", "Kennisbank", section === "library"),
       sub("proposals", "Voorstellen", section === "proposals", waiting)];
     if (rs === "deliver") return [sub("deliver", "Overzicht", section === "deliver"), sub("connect", "AI koppelen", section === "connect"),
+      ...(can?.access_manage ? [sub("ai-exposure", "Wat AI krijgt", section === "ai-exposure")] : []),
       sub("deliveries", "Leveringslog", section === "deliveries")];
     if (rs === "admin") return [
       ...(can?.access_manage ? [sub("admin/people", "Mensen & rechten", a === "people")] : []),
@@ -175,6 +177,7 @@ function Shell() {
           {section === "deliver" && <DeliverOverview />}
           {section === "govern" && <GovernOverview filter={a} />}
           {section === "deliveries" && <Deliveries />}
+          {section === "ai-exposure" && <AiExposure tab={a} />}
           {section === "proposals" && <Proposals node={a} version={b} />}
           {section === "capture" && <CaptureOverview />}
           {section === "import" && (a === "teken" ? <DrawProcess /> : <Capture />)}
@@ -223,7 +226,7 @@ const Logo = () => (
 const RAIL: { id: string; label: string; home: string; icon: string; sections: string[] }[] = [
   { id: "capture", label: "Capture", home: "capture", icon: ICON.cap, sections: ["capture", "import"] },
   { id: "govern", label: "Govern", home: "govern", icon: ICON.gov, sections: ["govern", "proposals", "library"] },
-  { id: "deliver", label: "Deliver", home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "deliveries"] },
+  { id: "deliver", label: "Deliver", home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "ai-exposure", "deliveries"] },
 ];
 const railOf = (section: string | undefined) =>
   section === "admin" || section === "platform" ? section : RAIL.find(r => r.sections.includes(section ?? ""))?.id ?? "home";
@@ -236,6 +239,7 @@ const CRUMBS: Record<string, Crumb[]> = {
   library: [P("Govern", "#/govern"), P("Kennisbank", "#/library")],
   deliver: [P("Deliver", "#/deliver")], connect: [P("Deliver", "#/deliver"), P("AI koppelen", "#/connect")],
   deliveries: [P("Deliver", "#/deliver"), P("Leveringslog", "#/deliveries")],
+  "ai-exposure": [P("Deliver", "#/deliver"), P("Wat AI krijgt", "#/ai-exposure")],
   admin: [P("Instellingen", "#/admin")], platform: [P("Platform", "#/platform")],
 };
 // Kennisbank-pagina: het pad (Afdeling > Proces > Taak) komt uit de API; elk niveau behalve de huidige pagina is een link.
