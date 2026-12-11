@@ -34,11 +34,11 @@ insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, d
   values (:'t', :'kast', 'Marketing', :'own', :'sales') returning id as k2 \gset
 select id as mis from gov_library.nodes where title = 'Missie' \gset
 select throws_ok(format($$insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id, department_id) values (%L, %L, 'X', %L, %L)$$,
-  :'t', :'proc', :'own', :'sales'), '23514', 'Een proces hoort onder een kast.', 'proces niet bovenaan');
+  :'t', :'proc', :'own', :'sales'), '23514', 'Een proces hoort onder een afdeling.', 'proces niet bovenaan');
 select throws_ok(format($$insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id) values (%L, %L, %L, 'X', %L)$$,
   :'t', :'mis', :'kast', :'own'), '23514', null, 'niets onder een bibliotheekstuk');
 select throws_ok(format($$insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id) values (%L, %L, %L, 'X', %L)$$,
-  :'t', :'k', :'taak', :'own'), '23514', 'Onder een kast hoort een proces.', 'geen taak direct onder een kast');
+  :'t', :'k', :'taak', :'own'), '23514', 'Onder een afdeling hoort een proces.', 'geen taak direct onder een kast');
 insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id)
   values (:'t', :'k', :'proc', 'Offerte', :'own') returning id as pr \gset
 select throws_ok(format($$insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id) values (%L, %L, %L, 'X', %L)$$,
