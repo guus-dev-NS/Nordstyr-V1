@@ -87,10 +87,10 @@ describe("Bibliotheekbeheer", () => {
   it("versies: bijdrager stelt voor, lezer ziet niets tot de eigenaar publiceert", async () => {
     expect((await call("POST", `/v1/library/nodes/${page}/versions`, "contrib", { content: { tekst: "v1" }, status: "proposed" })).status).toBe(201);
     expect((await call("POST", `/v1/library/nodes/${page}/versions`, "reader", { content: { tekst: "hack" } })).status).toBe(404);
-    expect((await call("POST", `/v1/library/nodes/${page}/versions/1/publish`, "contrib")).status).toBe(404);
+    expect((await call("POST", `/v1/nodes/${page}/versions/1/publish`, "contrib")).status).toBe(404);
     expect((await json("GET", `/v1/nodes/${page}`, "reader")).version).toBeNull();
 
-    const pub = await call("POST", `/v1/library/nodes/${page}/versions/1/publish`, "owner");
+    const pub = await call("POST", `/v1/nodes/${page}/versions/1/publish`, "owner");
     expect(pub.status).toBe(200);
     expect(await json("GET", `/v1/nodes/${page}`, "reader")).toMatchObject({ version: 1, content: { tekst: "v1" } });
   });
@@ -100,7 +100,7 @@ describe("Bibliotheekbeheer", () => {
     expect((await call("PATCH", `/v1/library/nodes/${page}/versions/1`, "owner", { content: { tekst: "stiekem" } })).status).toBe(404);
     await call("POST", `/v1/library/nodes/${page}/versions`, "contrib", { content: { tekst: "v2" } });
     expect((await call("PATCH", `/v1/library/nodes/${page}/versions/2`, "contrib", { content: { tekst: "v2b" }, status: "proposed" })).status).toBe(200);
-    await call("POST", `/v1/library/nodes/${page}/versions/2/publish`, "owner");
+    await call("POST", `/v1/nodes/${page}/versions/2/publish`, "owner");
     const versions = await json("GET", `/v1/library/nodes/${page}/versions`, "owner");
     expect(versions.map((v: { version: number; status: string }) => [v.version, v.status])).toEqual([[2, "published"], [1, "superseded"]]);
     expect((await json("GET", `/v1/nodes/${page}`, "reader")).content).toEqual({ tekst: "v2b" });
