@@ -38,6 +38,8 @@ export interface GovernanceModule {
   openProposals?(tx: Tx, ids: string[]): Promise<Map<string, { title: string; version: number }>>;
   /** Meldingen voor de bel (laatste 30 dagen, max 30), alleen wat de gebruiker mag zien; `unread` t.o.v. app.notification_state. */
   notifications?(tx: Tx): Promise<Notification[]>;
+  /** Is de gebruiker ergens eigenaar? Geeft samen met access.manage toegang tot de keuzelijsten (/v1/directory). */
+  ownsAnything?(tx: Tx): Promise<boolean>;
   /** Werkbak: openstaande voorstellen op items waarvan de gebruiker eigenaar is, oudste eerst. */
   proposals?(tx: Tx): Promise<Proposal[]>;
   /** Items waarvan de review verlopen is, voor wie eigenaar is. */

@@ -122,11 +122,11 @@ describe("Bibliotheekbeheer", () => {
     expect(aud.find((a) => a.user_id === ids.owner)?.permission).toBe("own");
     expect((await call("GET", `/v1/library/nodes/${ids.open}/audience`, "reader")).status).toBe(404);
     expect((await call("GET", `/v1/library/nodes/${ids.open}/audience`, "other")).status).toBe(404);
-    const dir = await json("GET", "/v1/library/directory", "owner") as { users: { id: string }[]; roles: unknown[]; departments: unknown[] };
+    const dir = await json("GET", "/v1/directory", "owner") as { users: { id: string }[]; roles: unknown[]; departments: unknown[] };
     expect(dir.users.some((u) => u.id === ids.reader)).toBe(true);
     expect(dir.roles.length).toBeGreaterThan(0);
-    expect((await call("GET", "/v1/library/directory", "reader")).status).toBe(404);
-    const other = await call("GET", "/v1/library/directory", "other");
+    expect((await call("GET", "/v1/directory", "reader")).status).toBe(404);
+    const other = await call("GET", "/v1/directory", "other");
     if (other.status === 200) expect(((await other.json()) as { users: { id: string }[] }).users.some((u) => u.id === ids.reader)).toBe(false);
   });
 

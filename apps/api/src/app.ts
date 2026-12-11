@@ -87,6 +87,23 @@ app.post("/v1/notifications/seen", async (c) => {
   return c.body(null, 204);
 });
 
+// Keuzelijsten om zichtbaarheid toe te kennen (kern: personen, groepen, rollen, afdelingen, niveaus).
+// Alleen voor wie access.manage heeft of volgens de module ergens eigenaar is; anders 404.
+app.get("/v1/directory", async (c) => {
+  const r = await run(c, async (tx) => {
+    const [{ ok }] = await tx`select app.has_permission('access.manage') as ok`;
+    if (!ok && !(await (await governanceFor(tx))?.ownsAnything?.(tx))) return null;
+    const [users, groups, roles, departments, levels] = await Promise.all([
+      tx`select id, coalesce(display_name, email) as name from app.users where status = 'active' order by 2`,
+      tx`select id, name from app.groups order by name`,
+      tx`select id, name from app.roles order by name`,
+      tx`select id, name, parent_id from app.departments order by name`,
+      tx`select id, name, rank from app.org_levels order by rank`]);
+    return { users, groups, roles, departments, levels };
+  });
+  return r ? c.json(r) : c.json({ error: "not_found" }, 404);
+});
+
 // Werkbak en reviewcyclus: de module levert en wijzigt, de kern routeert. Geen module of geen recht = 404/lege lijst.
 app.get("/v1/proposals", async (c) => c.json(await run(c, async (tx) => (await governanceFor(tx))?.proposals?.(tx) ?? [])));
 app.get("/v1/review-due", async (c) => c.json(await run(c, async (tx) => (await governanceFor(tx))?.reviewDue?.(tx) ?? [])));

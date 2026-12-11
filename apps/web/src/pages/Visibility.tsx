@@ -21,7 +21,7 @@ export function Visibility({ id, inline, onSaved }: { id: string; inline?: boole
   const node = useApi<NodeCfg>(open ? `/v1/library/nodes/${id}` : null);
   const grants = useApi<Grant[]>(open ? `/v1/library/nodes/${id}/grants` : null);
   const audience = useApi<{ user_id: string; name: string; permission: Perm }[]>(open ? `/v1/library/nodes/${id}/audience` : null);
-  const dir = useApi<Directory>(open ? "/v1/library/directory" : null);
+  const dir = useApi<Directory>(open ? "/v1/directory" : null);
   const [add, setAdd] = useState<{ type: Subject; subject: string; perm: Perm; rank: string }>({ type: "department", subject: "", perm: "read", rank: "" });
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<Error | null>(null);
