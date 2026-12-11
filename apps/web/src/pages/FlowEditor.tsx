@@ -9,6 +9,7 @@ import { useApi } from "../useApi";
 const ready = { ready: ["klaar", "tag-ok"], waiting: ["wacht", "tag-revise"], gap: ["nog te beschrijven", "tag-line"] } as const;
 type Toast = { text: string; undo?: () => Promise<unknown> };
 const ProcessFlow = lazy(() => import("../components/ProcessFlow"));
+const FlowCanvas = lazy(() => import("../components/FlowCanvas"));
 
 export function FlowEditor({ id }: { id: string }) {
   const flow = useApi<Flow>(`/v1/library/nodes/${id}/flow`);
@@ -18,7 +19,8 @@ export function FlowEditor({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const drag = useRef<number | null>(null);
   const [schema, setSchema] = useState(false); // standaard dicht, op elke pagina
-  const toggle = () => setSchema(!schema);
+  const [editing, setEditing] = useState(false); // schema bewerken met slepen (alleen desktop, alleen met bewerkrecht)
+  const toggle = () => { setSchema(!schema); setEditing(false); };
   useEffect(() => { if (flow.data) setItems(flow.data.items); }, [flow.data]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 8000); return () => clearTimeout(t); }, [toast]);
   const f = flow.data;
@@ -48,11 +50,19 @@ export function FlowEditor({ id }: { id: string }) {
 
   return (
     <Card title={f.position === 3 ? "Taken in volgorde" : "Stappen in volgorde"}
-      actions={items.length > 0 &&
-        <button className="btn btn-quiet btn-sm" aria-expanded={schema} aria-controls={`schema-${id}`} onClick={toggle}>{schema ? "Verberg schema" : "Toon schema"}</button>}>
+      actions={<span className="row">
+        {edit && <button className="btn btn-quiet btn-sm desk-only" aria-pressed={editing} aria-controls={`schema-${id}`}
+          onClick={() => { setEditing(!editing); setSchema(false); }}>{editing ? "Klaar met bewerken" : "Bewerk schema"}</button>}
+        {items.length > 0 && !editing &&
+          <button className="btn btn-quiet btn-sm" aria-expanded={schema} aria-controls={`schema-${id}`} onClick={toggle}>{schema ? "Verberg schema" : "Toon schema"}</button>}
+      </span>}>
       <ErrorNote error={error} />
       <div data-slot="flow-schema" id={`schema-${id}`}>
-        {schema && items.length > 0 && (
+        {editing && (
+          <Suspense fallback={<p className="muted" role="status">Editor laden…</p>}>
+            <FlowCanvas id={id} items={items} noun={noun} onChange={flow.reload} />
+          </Suspense>)}
+        {schema && !editing && items.length > 0 && (
           <Suspense fallback={<p className="muted" role="status">Schema laden…</p>}>
             <ProcessFlow items={items} title={f.title} noun={noun} />
           </Suspense>)}

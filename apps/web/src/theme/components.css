@@ -273,3 +273,45 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .att .ci { display: flex; justify-content: space-between; align-items: center; gap: var(--ns-space-12); padding: var(--ns-space-8) 0; border-bottom: var(--ns-hair); }
 .att .ci:last-child { border-bottom: 0; }
 .att .ci > span { display: flex; flex-direction: column; min-width: 0; }
+
+/* Schema-editor (FlowCanvas, React Flow). Alleen desktop; React Flow-kleuren via eigen tokens. */
+@media (max-width: 1024px) { .desk-only { display: none; } }
+.fe { margin-bottom: var(--ns-space-16); }
+.fe-bar { margin-bottom: var(--ns-space-8); }
+.fe-help { flex: 1 1 100%; font-size: 13px; }
+.fe-chip { cursor: grab; }
+.fe-panel { padding: var(--ns-space-12); margin-bottom: var(--ns-space-8); border: var(--ns-hair); border-radius: var(--ns-r-ctl); background: var(--ns-surface); }
+.fe-msg { margin: 0 0 var(--ns-space-8); font-size: 13px; }
+.fe-err { color: var(--ns-revise-text); }
+.fe-canvas { height: 560px; border: var(--ns-hair); border-radius: var(--ns-r-card); overflow: hidden; background: var(--ns-surface);
+  --xy-background-color: var(--ns-surface); --xy-background-pattern-color: var(--ns-slate-4);
+  --xy-edge-stroke: var(--ns-slate-3); --xy-edge-stroke-selected: var(--ns-fjord-600); --xy-connectionline-stroke: var(--ns-fjord-600);
+  --xy-edge-label-background-color: var(--ns-surface-solid); --xy-edge-label-color: var(--ns-muted);
+  --xy-handle-background-color: var(--ns-fjord-600); --xy-handle-border-color: var(--ns-surface-solid);
+  --xy-controls-button-background-color: var(--ns-surface-solid); --xy-controls-button-background-color-hover: var(--ns-row-hover);
+  --xy-controls-button-color: var(--ns-ink); --xy-controls-button-border-color: var(--ns-line); --xy-controls-box-shadow: none; }
+.fe-canvas .react-flow__edge-text { font-family: var(--ns-mono); font-size: 11px; }
+.fe-canvas .fe-dep path.react-flow__edge-path { stroke-dasharray: 4 3; }
+.fe-canvas .react-flow__arrowhead polyline { stroke: var(--ns-slate-3); fill: var(--ns-slate-3); }
+.fe-canvas .react-flow__handle { width: 10px; height: 10px; }
+.fe-node { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+  font-family: var(--ns-font); font-size: 13px; color: var(--ns-ink); padding: var(--ns-space-4) var(--ns-space-8); box-sizing: border-box;
+  border-radius: 8px; border: 1px solid var(--ns-slate); background: var(--ns-surface-solid); }
+.fe-task { cursor: grab; }
+.fe-ready { background: var(--ns-fjord-100); border: 1.5px solid var(--ns-fjord-600); }
+.fe-waiting { background: var(--ns-revise-bg); border: 1.5px dashed var(--ns-revise); }
+.fe-gap { border: 1px dashed var(--ns-slate-3); color: var(--ns-muted); font-style: italic; }
+.fe-decision { border: 0; background: transparent; cursor: grab; padding: var(--ns-space-8) var(--ns-space-24); }
+.fe-dia { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.fe-dia polygon { fill: var(--ns-surface-solid); stroke: var(--ns-slate); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fe-decision.fe-ready .fe-dia polygon { fill: var(--ns-fjord-100); stroke: var(--ns-fjord-600); }
+.fe-decision.fe-waiting .fe-dia polygon { fill: var(--ns-revise-bg); stroke: var(--ns-revise); stroke-dasharray: 6 3; }
+.fe-decision.fe-gap .fe-dia polygon { stroke: var(--ns-slate-3); stroke-dasharray: 4 3; }
+.fe-start, .fe-end { border: 0; background: var(--ns-mist); border-radius: var(--ns-r-tag); }
+.fe-fork, .fe-join { border: 0; padding: 0; background: var(--ns-slate-2); border-radius: 3px; }
+.fe-stub { border: 1px dashed var(--ns-slate-3); background: transparent; color: var(--ns-muted); }
+.fe-sel { box-shadow: 0 0 0 2px var(--ns-fjord-600); }
+.fe-decision.fe-sel { box-shadow: none; } .fe-decision.fe-sel .fe-dia polygon { stroke: var(--ns-fjord-600); stroke-width: 2.5; }
+.fe-label { overflow-wrap: anywhere; line-height: 1.25; }
+.fe-canvas .react-flow__handle:not(.connectable) { opacity: 0; pointer-events: none; }
+.fe-canvas .react-flow__handle.target { opacity: 0; }
