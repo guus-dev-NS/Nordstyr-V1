@@ -11,8 +11,10 @@ h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 /* Navigatie = iconenbalk + submenu (tweede kolom, inklapbaar). */
 .nav { display: flex; position: sticky; top: 0; height: 100vh; }
 .rail { width: var(--ns-rail-width); background: var(--ns-bg-nav); border-right: var(--ns-hair); display: flex; flex-direction: column;
-  padding: var(--ns-space-16) 0; gap: 2px; overflow-y: auto; }
-.brand { display: flex; justify-content: center; padding: var(--ns-space-8) 0; margin-bottom: var(--ns-space-12); text-decoration: none; }
+  padding: 0 0 var(--ns-space-16); gap: 2px; overflow-y: auto; }
+.brand { display: flex; align-items: center; justify-content: center; height: 52px; flex-shrink: 0; margin-bottom: var(--ns-space-12); text-decoration: none; background: var(--ns-brand-bg); }
+.brand .mark { stroke: var(--ns-brand-fg); }
+.brand .mark .north { stroke: var(--ns-fjord-300); }
 .logo { display: inline-flex; align-items: center; gap: 10px; }
 .mark { stroke: var(--ns-ink); stroke-width: 3.2; stroke-linecap: round; }
 .mark .north { stroke: var(--ns-fjord-600); }
