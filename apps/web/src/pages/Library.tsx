@@ -5,6 +5,7 @@ import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { go } from "../router";
 import { FlowEditor } from "./FlowEditor";
+import { ItemStatus, ItemTable } from "../components/ItemTable";
 import { PeopleTags } from "../components/People";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
@@ -15,16 +16,6 @@ import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethod
 // Toevoegen is contextueel: in een afdeling alleen een proces, in een proces alleen een taak, enzovoort.
 const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
 
-function ItemList({ title, items, empty }: { title: string; items: Item[]; empty?: string }) {
-  return (
-    <Card title={title}>
-      {!items.length && <p className="muted">{empty ?? "Nog niets zichtbaar."}</p>}
-      <div className="list">{items.map((n) => <a key={n.id} href={`#/library/${n.id}`}>
-        <span>{n.title}</span>
-        <span className="row">{n.level && <span className="tag tag-plain">{n.level}</span>}<span className="muted">›</span></span></a>)}</div>
-    </Card>);
-}
-
 export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
   const types = useApi<LevelType[]>("/v1/library/level-types");
@@ -34,12 +25,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const list = (
     <>
       <ErrorNote error={children.error} />
-      {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && meth && (
-        <>
-          <ItemList title={levelName(meth, 1) || "Kompas"} items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
-            empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
-          <ItemList title="Afdelingen" items={items.filter((n) => !isOrgWide(meth, n.position ?? 0))} empty="Nog geen afdelingen." />
-        </>)}
+      {id ? (items.length > 0 && <Card title="Onderdelen"><ItemTable items={items} /></Card>) : children.data && <ItemTable items={items} empty="Nog niets in de kennisbank." />}
     </>);
   return (
     <>
@@ -76,7 +62,7 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
           <div className="head">
             <h1>{p.title}</h1>
             <div className="row">
-              {p.version ? <span className="tag tag-ok">v{p.version} goedgekeurd</span> : <span className="tag tag-line">nog niet goedgekeurd</span>}
+              <ItemStatus item={{ id: p.id, title: p.title, status: p.version ? "published" : "draft", version: p.version }} />
               {p.people ? <PeopleTags people={p.people} /> : p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
             </div>
           </div>
