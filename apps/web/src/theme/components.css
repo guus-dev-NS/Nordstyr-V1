@@ -490,3 +490,11 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .steps li { padding: 2px var(--ns-space-8); border-radius: var(--ns-r-tag); }
 .steps li.cur { background: var(--ns-mist); color: var(--ns-ink); font-weight: 600; }
 .steps li.done { color: var(--ns-ok); }
+
+/* Neutrale tellerpil (tabs, paginakop): blauw is alleen voor acties */
+.ct { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: var(--ns-space-8); border-radius: var(--ns-r-tag); background: var(--ns-mist); color: var(--ns-muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.tab[aria-current="page"] .ct { color: var(--ns-ink); }
+.page-head-main h1 .ct { margin-left: 0; }
+.dt-search { appearance: none; -webkit-appearance: none; height: 40px; min-width: 240px; padding: 0 var(--ns-space-12); border: var(--ns-hair); border-radius: var(--ns-r-ctl); background: var(--ns-surface-solid); color: var(--ns-ink); }
+.dt-search::placeholder { color: var(--ns-muted); }
+.dt-search:focus-visible { outline: 2px solid var(--ns-fjord-600); outline-offset: 1px; }
