@@ -63,10 +63,10 @@ function ContextTest() {
   return (
     <section className="stack ctx">
       <h2>Test de context voor een taak</h2>
-      <p className="muted">Zie welke goedgekeurde context jouw AI krijgt, met jouw rechten.</p>
+      {/* Laat zien welke goedgekeurde context jouw AI krijgt, met jouw rechten. */}
       <form className="row ctx-form" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <input className="input grow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
-          placeholder="Bijvoorbeeld: een klant meldt een beschadigd product" />
+          placeholder="Beschrijf een taak, bijvoorbeeld: een klant meldt een beschadigd product" />
         <button className="btn btn-primary" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
       </form>
       <div className="row chips"><span className="muted">Probeer:</span>{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
