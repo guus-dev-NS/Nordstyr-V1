@@ -401,3 +401,8 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .matrix-col, .matrix-cell { text-align: center; white-space: nowrap; }
 .matrix-group th { padding-top: var(--ns-space-16); font-weight: 600; color: var(--ns-text, inherit); border-bottom: var(--ns-hair); }
 .matrix-scope { display: block; margin: 2px auto 0; font-size: 11px; border: 0; background: transparent; color: var(--ns-muted); cursor: pointer; }
+
+/* Capture: gegroepeerde aandachtslijsten, compacte lege toestand */
+.att-group + .att-group { margin-top: var(--ns-space-16); }
+.att-title { font-size: 13px; font-weight: 600; margin: 0 0 var(--ns-space-4); }
+.ok-line { margin: 0; }
