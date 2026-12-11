@@ -114,3 +114,8 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 ## Eigenaar en uitvoerder (11 dec 2026)
 - Eigenaar (`nodes.owner_user_id`) blijft altijd een mens: beslist, keurt goed, geeft beheerrecht. Uitvoerder = `nodes.performer_user_id` of `performer_agent_id` (hoogstens één, actief; zetten = update-recht op de knoop). Uitvoerder geeft geen rechten.
 - `gov_library.node_people(node)` → `{owner, performer}` met `kind` user/agent, `name`, `via` (niveau waarvan geërfd, null = eigen); invoker, klim stopt bij onzichtbare ouder. In API: knoop (`people`), pagina, flow-items. Agents: `/v1/agents`.
+
+## Wat AI krijgt (11 dec 2026)
+- Besluit Guus: standaard open, per koppeling dicht te zetten. `app.ai_exposure_rules`: item_id (id uit elke module, geen FK) × client_id (null = alle AI-koppelingen) × role_id (null = iedereen) × effect block/allow. `app.ai_client_policies`: per OAuth-client `mode` open/allowlist (geen rij = open). Lezen en beheren: access.manage.
+- `app.ai_exposure(p_client)` (security definer): modus + geblokkeerde en toegestane ids voor de huidige gebruiker (via zijn rollen). De API filtert: item of iets in zijn kruimelpad geblokkeerd = achtergehouden; allowlist = item of voorouder moet toegestaan zijn. Blokkeren wint.
+- `app.deliveries.withheld`: aantal achtergehouden items per levering (geen ids).
