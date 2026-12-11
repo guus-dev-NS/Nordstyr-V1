@@ -74,6 +74,18 @@ app.get("/v1/methodology", async (c) => {
   return m ? c.json(m) : c.json(notFound, 404);
 });
 
+// Meldingen (bel): de module levert de items, de kern houdt "gelezen" bij. Geen module = lege lijst.
+app.get("/v1/notifications", async (c) => {
+  const items = await run(c, async (tx) => (await governanceFor(tx))?.notifications?.(tx) ?? []);
+  return c.json({ items, unread: items.filter((i) => i.unread).length });
+});
+app.post("/v1/notifications/seen", async (c) => {
+  await run(c, (tx) => tx`insert into app.notification_state (tenant_id, user_id, seen_at)
+    values (app.current_tenant(), app.current_user_id(), now())
+    on conflict (tenant_id, user_id) do update set seen_at = now()`);
+  return c.body(null, 204);
+});
+
 // Inhoud komt uit de governance-module van de tenant (nu de kennisbank). Geen module, geen recht
 // of onbekend = 404 (bestaan lekt niet).
 app.get("/v1/nodes/:id", async (c) => {

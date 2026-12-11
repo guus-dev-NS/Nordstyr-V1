@@ -39,8 +39,7 @@ const WEB_NAME_ALLOWLIST: Record<string, number> = {
 const WEB_LIBRARY_CALLS: Record<string, number> = {
   "apps/web/src/App.tsx": 1,
   "apps/web/src/components/ProcessFlow.tsx": 1,
-  "apps/web/src/components/Bell.tsx": 2,
-  "apps/web/src/pages/ImportReview.tsx": 3,
+    "apps/web/src/pages/ImportReview.tsx": 3,
   "apps/web/src/pages/FlowEditor.tsx": 5,
   "apps/web/src/api.ts": 1,
   "apps/web/src/pages/Proposals.tsx": 6,
