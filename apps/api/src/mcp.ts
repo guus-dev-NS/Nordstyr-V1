@@ -3,16 +3,18 @@
 // (propose_change, besluit Guus 9 dec 2026) dient een voorstel in dat de eigenaar in NordStyr beoordeelt, en
 // publiceert nooit. Elke query draait met de RLS-context van de gebruiker, via de governance-module van de tenant.
 // Elke tool die inhoud levert (get_context, get_page, get_guardrails) schrijft in dezelfde transactie naar het
-// leveringslog (app.deliveries). Nog niet: scope per AI-toepassing en modelbeleid (ai_apps, Fase 2).
+// leveringslog (app.deliveries). Wat AI krijgt bepalen de regels per item, koppeling en rol (exposure.ts): geblokkeerd
+// of (bij allowlist) niet toegestaan = bestaat niet voor deze AI (404/leeg), ook bij zoeken, bladeren en voorstellen.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { verifyToken, type Identity } from "./auth.js";
-import { withContext } from "./db.js";
+import { withContext, type Tx } from "./db.js";
 import { rateBody, rateLimit } from "./rate.js";
 import { buildContext, MAX_CONTEXT_PAGES, MAX_DOCUMENT_CHARS, MAX_GUARDRAILS, termsOf } from "./context.js";
 import { logDelivery } from "./deliveries.js";
+import { exposed, filterExposed, loadExposure, restrictive } from "./exposure.js";
 import { activeModules, governanceFor, referenceFor } from "./modules/registry.js";
 
 export { termsOf };
@@ -24,6 +26,7 @@ const notFound = { ...text({ error: "not_found" }), isError: true };
 function buildServer(id: Identity) {
   const server = new McpServer({ name: "nordstyr", version: "0.3.0" });
   const run = <T>(fn: Parameters<typeof withContext<T>>[2]) => withContext(id.tenantId, id.userId, fn);
+  const rules = (tx: Tx) => loadExposure(tx, id.clientId);
 
   server.registerTool("get_page", {
     description: "Geeft één goedgekeurd item met versie, pad en eigenaar, of de volledige tekst van een document uit richtlijnen & bronnen.",
@@ -33,7 +36,9 @@ function buildServer(id: Identity) {
     const page = await run(async (tx) => {
       // Bibliotheekpagina of onderwerp uit richtlijnen & bronnen (guardrails); beide alleen gepubliceerd.
       const ref = await referenceFor(tx);
+      const e = await rules(tx);
       const p = (await (await governanceFor(tx))?.get(tx, pageId)) ?? (await ref?.get(tx, pageId));
+      if (p && !exposed(e, p)) { await logDelivery(tx, id, "get_page", null, [], "mcp", 1); return null; }
       if (p && p.version !== null) {   // alleen goedgekeurde inhoud naar AI
         await logDelivery(tx, id, "get_page", null, [{ id: p.id, version: p.version }]);
         return p;
@@ -41,6 +46,7 @@ function buildServer(id: Identity) {
       // Of een document bij richtlijnen & bronnen: de gelezen tekst (geen versies; iedereen in de tenant leest het).
       const d = await ref?.document?.(tx, pageId, MAX_DOCUMENT_CHARS);
       if (!d) return null;
+      if (!exposed(e, d)) { await logDelivery(tx, id, "get_page", null, [], "mcp", 1); return null; }
       await logDelivery(tx, id, "get_page", null, [{ id: d.id, version: null }]);
       return d;
     });
@@ -53,8 +59,8 @@ function buildServer(id: Identity) {
       "het gaat vóór afdelingskennis.",
     inputSchema: {},
   }, async () => text(await run(async (tx) => {
-    const g = (await (await referenceFor(tx))?.guardrails(tx, MAX_GUARDRAILS)) ?? [];
-    if (g.length) await logDelivery(tx, id, "get_guardrails", null, g.map((p) => ({ id: p.id, version: p.version })));
+    const { items: g, withheld } = filterExposed(await rules(tx), (await (await referenceFor(tx))?.guardrails(tx, MAX_GUARDRAILS)) ?? []);
+    if (g.length || withheld) await logDelivery(tx, id, "get_guardrails", null, g.map((p) => ({ id: p.id, version: p.version })), "mcp", withheld);
     return g;
   })));
 
@@ -65,8 +71,8 @@ function buildServer(id: Identity) {
       "eerste stap; guardrails gaan vóór afdelingskennis. Noem bij je antwoord de titel en versie als bron.",
     inputSchema: { question: z.string().min(2).max(2000), max_pages: z.number().int().min(1).max(MAX_CONTEXT_PAGES).optional() },
   }, async ({ question, max_pages }) => text(await run(async (tx) => {
-    const r = await buildContext(tx, question, max_pages ?? MAX_CONTEXT_PAGES);
-    await logDelivery(tx, id, "get_context", question, [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })));
+    const r = await buildContext(tx, question, max_pages ?? MAX_CONTEXT_PAGES, await rules(tx));
+    await logDelivery(tx, id, "get_context", question, [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "mcp", r.withheld);
     return r;
   })));
 
@@ -74,13 +80,33 @@ function buildServer(id: Identity) {
   const searchDesc = `Zoekt in goedgekeurde inhoud. Geeft maximaal ${MAX_RESULTS} titels met id, geen volledige inhoud.`;
   const searchShape = { query: z.string().min(2).max(200) };
   const searchFn = async ({ query }: { query: string }) =>
-    text(await run(async (tx) => (await governanceFor(tx))?.search(tx, query, MAX_RESULTS) ?? []));
+    text(await run(async (tx) => {
+      const gov = await governanceFor(tx);
+      const e = await rules(tx);
+      if (!restrictive(e)) return (await gov?.search(tx, query, MAX_RESULTS)) ?? [];
+      // Met regels: per treffer het kruimelpad ophalen (hoogstens 3x MAX_RESULTS) en toetsen.
+      const out = [];
+      for (const item of (await gov?.search(tx, query, MAX_RESULTS * 3)) ?? []) {
+        if (out.length >= MAX_RESULTS) break;
+        const p = await gov?.get(tx, item.id);
+        if (p && exposed(e, p)) out.push(item);
+      }
+      return out;
+    }));
   const listDesc = "Toont de structuur van de kennisbank (de lagen en items van de gekozen methodiek): titels en id's, ook van items zonder " +
     "goedgekeurde inhoud. Zonder parent_id de bovenste laag. Gebruik dit om een item te vinden voor propose_change.";
   const listShape = { parent_id: z.string().optional() };
   const listFn = async ({ parent_id }: { parent_id?: string }) => {
     if (parent_id && !UUID.test(parent_id)) return text([]);
-    return text(await run(async (tx) => (await governanceFor(tx))?.list(tx, parent_id) ?? []));
+    return text(await run(async (tx) => {
+      const gov = await governanceFor(tx);
+      const e = await rules(tx);
+      if (!restrictive(e)) return (await gov?.list(tx, parent_id)) ?? [];
+      // Een kind erft de regels van zijn ouder: toets het kind met het kruimelpad van de ouder.
+      const parent = parent_id ? ((await gov?.get(tx, parent_id)) ?? { id: parent_id }) : null;
+      const trail = parent ? [...("trail" in parent ? parent.trail ?? [] : []), { id: parent.id }] : [];
+      return ((await gov?.list(tx, parent_id)) ?? []).filter((item) => exposed(e, { id: item.id, trail }));
+    }));
   };
   for (const name of ["search_knowledge", "search_library"]) server.registerTool(name, { description: searchDesc, inputSchema: searchShape }, searchFn);
   for (const name of ["list_knowledge", "list_library"]) server.registerTool(name, { description: listDesc, inputSchema: listShape }, listFn);
@@ -91,8 +117,13 @@ function buildServer(id: Identity) {
     inputSchema: { page_id: z.string(), content: z.string().min(1).max(100_000), summary: z.string().max(2000).optional() },
   }, async ({ page_id, content, summary }) => {
     if (!UUID.test(page_id)) return notFound;
-    const v = await run(async (tx) => (await governanceFor(tx))?.addVersion(tx, page_id,
-      { format: "markdown", text: content }, "proposed", summary ?? null) ?? null);
+    const v = await run(async (tx) => {
+      const gov = await governanceFor(tx);
+      const p = await gov?.get(tx, page_id);
+      if (!exposed(await rules(tx), p ?? { id: page_id })) return null;
+      return gov?.addVersion(tx, page_id,
+      { format: "markdown", text: content }, "proposed", summary ?? null) ?? null;
+    });
     return v ? text({ ...v, message: "Voorstel ingediend. De eigenaar beoordeelt het in NordStyr." }) : notFound;
   });
 

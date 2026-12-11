@@ -10,10 +10,12 @@ import { audit } from "./audit.js";
 import { deliveries, overview } from "./deliveries.js";
 import { settings } from "./settings.js";
 import { agents } from "./agents.js";
+import { exposure } from "./exposure.routes.js";
 import { governAi } from "./govern_ai.js";
 import { library } from "./modules/gov_library.routes.js";
 import { reference } from "./modules/ref_data.routes.js";
 import { buildContext, MAX_CONTEXT_PAGES } from "./context.js";
+import { loadExposure } from "./exposure.js";
 import { logDelivery } from "./deliveries.js";
 import { governanceFor, referenceFor } from "./modules/registry.js";
 
@@ -153,8 +155,9 @@ app.post("/v1/context-test", async (c) => {
   if (typeof q !== "string" || q.trim().length < 2 || q.length > 2000) return c.json({ error: "invalid" }, 400);
   const id = c.get("identity");
   return c.json(await run(c, async (tx) => {
-    const r = await buildContext(tx, q.trim(), MAX_CONTEXT_PAGES);
-    await logDelivery(tx, id, "get_context", q.trim(), [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "api");
+    // Zelfde regels als voor AI (zonder koppeling: alleen regels voor alle AI), zodat de test toont wat AI krijgt.
+    const r = await buildContext(tx, q.trim(), MAX_CONTEXT_PAGES, await loadExposure(tx, null));
+    await logDelivery(tx, id, "get_context", q.trim(), [...r.guardrails, ...r.documents, ...r.pages].map((p) => ({ id: p.id, version: p.version })), "api", r.withheld);
     return r;
   }));
 });
@@ -164,6 +167,7 @@ app.route("/v1/deliveries", deliveries);
 app.route("/v1/overview", overview);
 app.route("/v1/settings", settings);
 app.route("/v1/agents", agents);
+app.route("/v1/ai-exposure", exposure);
 app.route("/v1/govern", governAi);
 app.route("/v1/library", library);
 app.route("/v1/reference", reference);
