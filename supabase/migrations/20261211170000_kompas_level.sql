@@ -5,7 +5,7 @@ drop policy node_insert on gov_library.nodes;
 create policy node_insert on gov_library.nodes for insert to nordstyr_user
   with check (tenant_id = app.current_tenant() and owner_user_id = app.current_user_id() and (
     (parent_id is null and app.has_permission('node.own', department_id))
-    or (parent_id is null and department_id is null and gov_library.level_pos(level_type_id) = 1
+    or (parent_id is null and department_id is null and exists (select 1 from gov_library.level_types lt where lt.id = level_type_id and lt.position = 1)
         and app.has_permission('access.manage'))
     or (parent_id is not null and gov_library.can(parent_id, 'own'))));
 

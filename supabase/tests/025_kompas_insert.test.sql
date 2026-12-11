@@ -10,6 +10,7 @@ select id as bib from gov_library.level_types where tenant_id = :'t' and positio
 select id as kast from gov_library.level_types where tenant_id = :'t' and position = 2 \gset
 select is((select name from gov_library.level_types where id = :'bib'), 'Kompas', 'laag 1 heet Kompas');
 
+grant usage on schema extensions to nordstyr_user;
 select app.set_context(:'t', :'adm');
 set local role nordstyr_user;
 select lives_ok(format($$insert into gov_library.nodes (tenant_id, level_type_id, title, owner_user_id) values (%L, %L, 'Missie', %L)$$,
