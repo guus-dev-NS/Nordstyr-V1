@@ -280,6 +280,12 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-bar { margin-bottom: var(--ns-space-8); }
 .fe-help { flex: 1 1 100%; font-size: 13px; }
 .fe-chip { cursor: grab; }
+.fe-body { display: flex; gap: var(--ns-space-8); align-items: stretch; }
+.fe-body > .fe-canvas { flex: 1; min-width: 0; }
+.fe-palette { width: 148px; flex: none; display: flex; flex-direction: column; gap: var(--ns-space-8); padding: var(--ns-space-12); border: var(--ns-hair); border-radius: var(--ns-r-card); background: var(--ns-surface); }
+.fe-palette .fe-chip { justify-content: flex-start; }
+.fe-pal-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.fe-pal-n { font-size: 12px; }
 .fe-panel { padding: var(--ns-space-12); margin-bottom: var(--ns-space-8); border: var(--ns-hair); border-radius: var(--ns-r-ctl); background: var(--ns-surface); }
 .fe-msg { margin: 0 0 var(--ns-space-8); font-size: 13px; }
 .fe-err { color: var(--ns-revise-text); }
