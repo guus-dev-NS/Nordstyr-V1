@@ -160,7 +160,7 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
   .main { padding: var(--ns-space-24) var(--ns-space-16); }
   .card { padding: var(--ns-space-16); }
   .head > .row, .row > .field { flex: 1 1 100%; }
-  .grid2, .glance { grid-template-columns: minmax(0, 1fr); }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
   .tabs { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
     -webkit-mask-image: linear-gradient(to right, var(--ns-ink) calc(100% - 32px), transparent); mask-image: linear-gradient(to right, var(--ns-ink) calc(100% - 32px), transparent); padding-right: var(--ns-space-24); }
   .tab { white-space: nowrap; scroll-snap-align: start; }
@@ -206,20 +206,25 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 
 /* Startpagina */
 .home .grow { flex: 1; min-width: 180px; }
-.ctx { max-width: none; }
-.ctx-form { max-width: 720px; }
-.card.ctx > h2 { margin-bottom: 0; }
+.home { max-width: 1200px; }
+/* Begroeting met context-test: één kaart met accentrand bovenaan. */
+.hero { display: flex; flex-direction: column; gap: var(--ns-space-16); border-top: 4px solid var(--ns-fjord-600); }
+.hero h1 { font-size: 26px; }
+.ctx h2 { font-size: 15px; }
+.ctx p { margin: 0; }
 .ctx .row { flex-wrap: nowrap; }
 .ctx .btn { flex-shrink: 0; }
-.home { max-width: 1040px; }
-.home-sub { margin-top: var(--ns-space-16); }
-.glance { align-items: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ns-space-24); }
+.ctx-form { max-width: 760px; }
+.ctx-form .input { height: 44px; }
+.ctx-form .btn { height: 44px; }
+.home .kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.home .kpi .progress { align-self: stretch; margin-top: auto; }
+.kpi .badge .icon { width: 16px; height: 16px; }
 .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ns-space-8); }
 .tile .list { align-self: stretch; }
 .tile .btn { margin-top: var(--ns-space-8); }
-.glance .tile > .btn { margin-top: auto; }
-.glance .tile .progress { align-self: stretch; }
-.chips { gap: var(--ns-space-4) var(--ns-space-12); }
+.chips { gap: var(--ns-space-8); }
+.ctx .chips { flex-wrap: wrap; }
 .chip { background: var(--ns-surface-solid); border: var(--ns-hair); border-radius: var(--ns-r-tag); padding: 6px var(--ns-space-12); cursor: pointer; color: var(--ns-ink); font-size: 13px; transition: border-color var(--ns-fast); }
 .chip:hover { border-color: var(--ns-fjord-600); color: var(--ns-fjord-800); }
 .tile-n { font-size: 40px; line-height: 1; font-weight: 600; }
@@ -306,7 +311,7 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .progress small { color: var(--ns-muted); }
 .att .ci { display: flex; justify-content: space-between; align-items: center; gap: var(--ns-space-12); padding: var(--ns-space-8) 0; border-bottom: var(--ns-hair); }
 .att .ci:last-child { border-bottom: 0; }
-.att .ci > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.att .ci > span:first-child { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
 .att .ci[class*="tone-"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex-shrink: 0; }
 
 /* Schema-editor (FlowCanvas, React Flow). Alleen desktop; React Flow-kleuren via eigen tokens. */
