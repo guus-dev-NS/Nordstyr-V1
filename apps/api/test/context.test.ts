@@ -192,6 +192,7 @@ describe("Leveringslog", () => {
 describe("Overzicht Deliver", () => {
   const ov = async (t: string, u: string) => (await app.request("/v1/overview/deliver", { headers: { authorization: `Bearer ${await token({ tenant_id: t, app_user_id: u })}` } })).json();
   it("telt per AI-toepassing, vragen zonder context en open voorstellen; alleen eigen rijen zonder audit.read", async () => {
+    await sql`delete from app.deliveries where tenant_id = ${ids.t} and user_id = ${ids.owner}`;   // rest van eerdere tests
     await sql`insert into app.deliveries (tenant_id, user_id, tool, query, items) values
       (${ids.t}, ${ids.owner}, 'get_context', 'ovtest creditnota', '[]'),
       (${ids.t}, ${ids.owner}, 'get_context', 'ovtest creditnota', '[]'),
