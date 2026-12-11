@@ -29,6 +29,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | ref_data.items | onderwerp in kast; owner leeg = kasteigenaar | kasteigenaar of access.manage |
 | ref_data.item_versions | zoals node_versions; gepubliceerd leest iedereen, concept/voorstel alleen maker + eigenaar | iedereen draft/proposed; eigenaar publiceert/wijst af |
 | ref_data.sources | bron in ander systeem (adapter, system, label, ref) | eigenaar onderwerp |
+| ref_data.documents | bestand bij onderwerp (pdf, docx, xlsx, md, ...), privé bucket `reference` onder `<tenant_id>/`; geen update | eigenaar onderwerp; iedereen leest |
 | agents | benoemde AI-agents (name uniek, description, model, status active/retired); alleen weergave van wie uitvoert, geen rechten of data | lezen iedereen; tenant.settings |
 | ai_runs | log van elke taalmodelaanroep: route, provider/model, tekens in/uit, status (started/ok/failed/blocked); nooit inhoud of sleutels. Schrijven alleen via `app.ai_reserve`/`ai_finish` | functies |
 | audit_log | actor, action, object, before/after; append-only | alleen triggers |

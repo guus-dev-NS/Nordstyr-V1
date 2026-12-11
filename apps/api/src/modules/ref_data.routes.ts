@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
 import { SOURCE_ADAPTERS } from "../sources/registry.js";
+import { fileStore, sha256Hex } from "../capture/store.js";
 
 type Env = { Variables: { identity: Identity } };
 export const reference = new Hono<Env>();
@@ -81,8 +82,15 @@ reference.patch("/cabinets/:id", async (c) => {
 
 reference.delete("/cabinets/:id", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
-  const r = await run(c, (tx) => tx`delete from ref_data.cabinets where id = ${c.req.param("id")} returning id`);
-  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+  const r = await run(c, async (tx) => {
+    const paths = await tx`select d.storage_path from ref_data.documents d join ref_data.items i on i.id = d.item_id
+      where i.cabinet_id = ${c.req.param("id")}`;
+    const gone = await tx`delete from ref_data.cabinets where id = ${c.req.param("id")} returning id`;
+    return gone.length ? paths.map((p) => p.storage_path as string) : null;
+  });
+  if (!r) return c.json(notFound, 404);
+  await removeFiles(r);
+  return c.body(null, 204);
 });
 
 // ---------------------------------------------------------------------------
@@ -130,8 +138,14 @@ reference.patch("/items/:id", async (c) => {
 
 reference.delete("/items/:id", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
-  const r = await run(c, (tx) => tx`delete from ref_data.items where id = ${c.req.param("id")} returning id`);
-  return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+  const r = await run(c, async (tx) => {
+    const paths = await tx`select storage_path from ref_data.documents where item_id = ${c.req.param("id")}`;
+    const gone = await tx`delete from ref_data.items where id = ${c.req.param("id")} returning id`;
+    return gone.length ? paths.map((p) => p.storage_path as string) : null;
+  });
+  if (!r) return c.json(notFound, 404);
+  await removeFiles(r);
+  return c.body(null, 204);
 });
 
 // Eén onderwerp: gepubliceerde inhoud, zichtbare versies (eigenaar en maker zien concepten/voorstellen), bronnen.
@@ -152,7 +166,11 @@ reference.get("/items/:id", async (c) => {
       where v.item_id = ${item.id} order by v.version desc`;
     const sources = await tx`select id, adapter, system, label, ref, created_at from ref_data.sources
       where item_id = ${item.id} order by created_at`;
-    return { ...item, versions, sources };
+    const documents = await tx`select d.id, d.file_name, d.mime_type, d.size_bytes, d.created_at,
+        coalesce(u.display_name, u.email) as created_by
+      from ref_data.documents d left join app.users u on u.id = d.created_by
+      where d.item_id = ${item.id} order by d.created_at`;
+    return { ...item, versions, sources, documents };
   }));
 });
 
@@ -228,4 +246,75 @@ reference.delete("/items/:id/sources/:sid", async (c) => {
   const r = await run(c, (tx) => tx`delete from ref_data.sources where id = ${c.req.param("sid")}
     and item_id = ${c.req.param("id")} returning id`);
   return r?.length ? c.body(null, 204) : c.json(notFound, 404);
+});
+
+// ---------------------------------------------------------------------------
+// Documenten: bestanden die hier zelf bewaard worden (pdf, docx, xlsx, md, ...), privé bucket 'reference' per tenant.
+// Iedereen in de tenant downloadt; alleen de eigenaar van het onderwerp uploadt of verwijdert (RLS).
+// Het type volgt uit de extensie (niet uit de browser) en downloaden is altijd een bijlage.
+// ---------------------------------------------------------------------------
+export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
+export const DOCUMENT_TYPES: Record<string, string> = {
+  pdf: "application/pdf", doc: "application/msword", rtf: "application/rtf", odt: "application/vnd.oasis.opendocument.text",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ods: "application/vnd.oasis.opendocument.spreadsheet", csv: "text/csv",
+  ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  odp: "application/vnd.oasis.opendocument.presentation",
+  md: "text/markdown", txt: "text/plain", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+};
+const docStore = () => fileStore(process.env, "reference");
+async function removeFiles(paths: string[]) {
+  const store = docStore();
+  if (store) await Promise.all(paths.map((p) => store.remove(p)));
+}
+
+reference.post("/items/:id/documents", async (c) => {
+  if (!ids(c, "id")) return c.json(notFound, 404);
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File) || file.size === 0) return c.json({ error: "invalid" }, 400);
+  if (file.size > MAX_DOCUMENT_BYTES) return c.json({ error: "too_large", message: "Bestand is groter dan 25 MB." }, 413);
+  const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(-200) || "document";
+  const mime = DOCUMENT_TYPES[name.split(".").pop()?.toLowerCase() ?? ""];
+  if (!mime) return c.json({ error: "unsupported", message: "Dit bestandstype wordt niet ondersteund." }, 415);
+  const owns = await run(c, async (tx) => (await tx`select ref_data.owns_item(${c.req.param("id")}) as ok`)[0].ok as boolean);
+  if (!owns) return c.json(notFound, 404);
+  const store = docStore();
+  if (!store) return c.json({ error: "storage", message: "Opslag is niet beschikbaar." }, 503);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const path = `${c.get("identity").tenantId}/${crypto.randomUUID()}`;
+  await store.put(path, bytes, mime);
+  try {
+    const sha = await sha256Hex(bytes);
+    const row = await run(c, async (tx) => (await tx`insert into ref_data.documents
+        (tenant_id, item_id, file_name, mime_type, size_bytes, sha256, storage_path, created_by)
+      values (app.current_tenant(), ${c.req.param("id")}, ${name}, ${mime}, ${bytes.length}, ${sha}, ${path}, app.current_user_id())
+      returning id, file_name, mime_type, size_bytes, created_at`)[0]);
+    if (!row) await store.remove(path);
+    return reply(c, row, 201);
+  } catch (e) {
+    await store.remove(path);
+    throw e;
+  }
+});
+
+reference.get("/items/:id/documents/:did", async (c) => {
+  if (!ids(c, "id", "did")) return c.json(notFound, 404);
+  const doc = await run(c, async (tx) => (await tx`select file_name, mime_type, storage_path from ref_data.documents
+    where id = ${c.req.param("did")} and item_id = ${c.req.param("id")}`)[0]);
+  const file = doc ? await docStore()?.get(doc.storage_path) : null;
+  if (!doc || !file) return c.json(notFound, 404);
+  return new Response(file.bytes as BodyInit, { headers: { "content-type": doc.mime_type,
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
+    "x-content-type-options": "nosniff", "cache-control": "private, no-store" } });
+});
+
+reference.delete("/items/:id/documents/:did", async (c) => {
+  if (!ids(c, "id", "did")) return c.json(notFound, 404);
+  const r = await run(c, (tx) => tx`delete from ref_data.documents where id = ${c.req.param("did")}
+    and item_id = ${c.req.param("id")} returning storage_path`);
+  if (!r?.length) return c.json(notFound, 404);
+  await removeFiles([r[0].storage_path as string]);
+  return c.body(null, 204);
 });

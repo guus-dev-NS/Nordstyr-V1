@@ -2,7 +2,7 @@
 // voor elk proces geldt. Beheerder maakt richtlijnengroepen en wijst een eigenaar aan; eigenaar beheert onderwerpen,
 // publiceert en legt bronnen vast; iedereen leest gepubliceerde inhoud en kan een voorstel doen. Rechten: de API.
 import { useState } from "react";
-import { api } from "../api";
+import { api, download } from "../api";
 import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { useApi } from "../useApi";
@@ -14,7 +14,11 @@ type ItemRow = { id: string; title: string; owner: string | null; owns: boolean;
 type Version = { version: number; status: "draft" | "proposed" | "published" | "superseded" | "rejected"; content: Record<string, unknown>;
   note: string | null; review_note: string | null; created_at: string; created_by: string | null };
 type Source = { id: string; system: string; label: string; ref: string };
-type Detail = { id: string; title: string; cabinet_id: string; cabinet: string; owner: string | null; owns: boolean; versions: Version[]; sources: Source[] };
+type Doc = { id: string; file_name: string; size_bytes: number; created_at: string; created_by: string | null };
+type Detail = { id: string; title: string; cabinet_id: string; cabinet: string; owner: string | null; owns: boolean; versions: Version[];
+  sources: Source[]; documents?: Doc[] };
+const DOC_ACCEPT = ".pdf,.doc,.docx,.rtf,.odt,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp,.md,.txt,.png,.jpg,.jpeg";
+const kb = (n: number) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 type User = { id: string; email: string; display_name: string | null; status: string };
 
 export function Reference({ cabinet, item }: { cabinet?: string; item?: string }) {
@@ -185,6 +189,8 @@ function ItemView({ id }: { id: string }) {
             </div>)}</div>
         </Card>}
 
+        <Documents id={id} docs={d.documents ?? []} owns={d.owns} act={act} />
+
         <Card title="Bronnen in andere systemen">
           <p className="muted">Verwijzing naar de plek waar dit beheerd wordt (bijv. PIM, DAM, HR-systeem). Live ophalen uit die systemen volgt later.</p>
           {d.sources.length === 0 ? <p className="muted">Geen bronnen.</p>
@@ -202,5 +208,41 @@ function ItemView({ id }: { id: string }) {
         </Card>
       </>}
     </div>
+  );
+}
+
+// Documenten die NordStyr zelf bewaart (beleid, handboek, tabellen). Iedereen downloadt; eigenaar uploadt en verwijdert.
+function Documents({ id, docs, owns, act }: { id: string; docs: Doc[]; owns: boolean; act: (fn: () => Promise<unknown>) => Promise<void> }) {
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const upload = (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    void act(async () => {
+      for (const f of Array.from(files)) {
+        const form = new FormData();
+        form.append("file", f);
+        await api(`/v1/reference/items/${id}/documents`, { method: "POST", body: form });
+      }
+    }).finally(() => setBusy(false));
+  };
+  return (
+    <Card title="Documenten">
+      <p className="muted">Bestanden die hier zelf bewaard worden, zoals een handboek, beleid of tabel. Iedereen in de organisatie kan ze downloaden.</p>
+      {docs.length === 0 ? <p className="muted">Nog geen documenten.</p>
+        : <div className="list">{docs.map((x) => <div key={x.id} className="row">
+            <button className="btn btn-sm btn-quiet" onClick={() => act(() => download(`/v1/reference/items/${id}/documents/${x.id}`, x.file_name))}>{x.file_name}</button>
+            <span className="muted">{kb(x.size_bytes)}{x.created_by ? ` · ${x.created_by}` : ""}</span><span className="spacer" />
+            {owns && <button className="btn btn-sm btn-quiet" onClick={() => act(() => api(`/v1/reference/items/${id}/documents/${x.id}`, { method: "DELETE" }))}>Verwijderen</button>}
+          </div>)}</div>}
+      {owns && <label className="dropzone" data-over={over || undefined}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
+        <input className="visually-hidden" type="file" multiple accept={DOC_ACCEPT} disabled={busy}
+          onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
+        <strong>{busy ? "Bezig met uploaden…" : "Sleep bestanden hierheen of klik om te kiezen"}</strong>
+        <span className="muted">PDF, Word, Excel, PowerPoint, Markdown, tekst of afbeelding · max. 25 MB per bestand</span>
+      </label>}
+    </Card>
   );
 }
