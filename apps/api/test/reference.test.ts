@@ -2,6 +2,7 @@
 // andere tenant en uitgeschakelde module = 404.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setModule, setup, teardown, token } from "./fixture.js";
+import { memoryStore, setFileStore } from "../src/capture/store.js";
 
 const { app } = await import("../src/app.js");
 
@@ -17,7 +18,14 @@ beforeAll(async () => {
   for (const [who, t, u] of [["owner", ids.t, ids.owner], ["reader", ids.t, ids.reader], ["admin", ids.t, ids.admin],
     ["other", ids.t2, ids.other]] as const) tk[who] = await token({ tenant_id: t, app_user_id: u });
 });
-afterAll(async () => { await teardown(ids); });
+afterAll(async () => { setFileStore(undefined); await teardown(ids); });
+const store = memoryStore();
+setFileStore(store);
+const upload = (item: string, who: string, name: string, bytes = "inhoud") => {
+  const form = new FormData();
+  form.append("file", new File([bytes], name));
+  return app.request(`/v1/reference/items/${item}/documents`, { method: "POST", headers: { authorization: `Bearer ${tk[who]}` }, body: form });
+};
 
 describe("Richtlijnen & bronnen", () => {
   let cab = "", item = "";
@@ -68,6 +76,27 @@ describe("Richtlijnen & bronnen", () => {
     expect(r.guardrails.map((g: { title: string }) => g.title)).toEqual(["Verlof"]);
   });
 
+  it("documenten: eigenaar uploadt en verwijdert, lezer downloadt, andere tenant niets", async () => {
+    expect((await upload(item, "reader", "verlof.pdf")).status).toBe(404);
+    expect((await upload(item, "owner", "script.html")).status).toBe(415);
+    const r = await upload(item, "owner", "verlof.xlsx", "cijfers");
+    expect(r.status).toBe(201);
+    const doc = await r.json();
+    expect(doc).toMatchObject({ file_name: "verlof.xlsx", size_bytes: 7 });
+    expect(store.files.size).toBe(1);
+    const seen = await json("GET", `/v1/reference/items/${item}`, "reader");
+    expect(seen.documents.map((d: { file_name: string }) => d.file_name)).toEqual(["verlof.xlsx"]);
+    const dl = await call("GET", `/v1/reference/items/${item}/documents/${doc.id}`, "reader");
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get("content-disposition")).toContain("attachment");
+    expect(await dl.text()).toBe("cijfers");
+    expect((await call("GET", `/v1/reference/items/${item}/documents/${doc.id}`, "other")).status).toBe(404);
+    expect((await call("DELETE", `/v1/reference/items/${item}/documents/${doc.id}`, "reader")).status).toBe(404);
+    expect((await call("DELETE", `/v1/reference/items/${item}/documents/${doc.id}`, "owner")).status).toBe(204);
+    expect(store.files.size).toBe(0);
+    expect((await upload(item, "owner", "beleid.md")).status).toBe(201);
+  });
+
   it("andere tenant en uitgeschakelde module: 404", async () => {
     expect((await call("GET", `/v1/reference/items/${item}`, "other")).status).toBe(404);
     expect((await json("GET", "/v1/reference/cabinets", "other")).cabinets).toEqual([]);
@@ -79,5 +108,6 @@ describe("Richtlijnen & bronnen", () => {
       expect(r.guardrails).toEqual([]);
     } finally { await setModule(ids.t, "ref_data", true); }
     expect((await call("DELETE", `/v1/reference/cabinets/${cab}`, "admin")).status).toBe(204);
+    expect(store.files.size).toBe(0);
   });
 });

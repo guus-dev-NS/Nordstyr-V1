@@ -36,13 +36,13 @@ let override: FileStore | null | undefined;
 export const setFileStore = (s: FileStore | null | undefined) => { override = s; };
 
 /** De opslag van deze omgeving, of null (lokaal zonder Storage: bestand wordt niet bewaard). */
-export function fileStore(env: Record<string, string | undefined> = process.env): FileStore | null {
+export function fileStore(env: Record<string, string | undefined> = process.env, bucket = "imports"): FileStore | null {
   if (override !== undefined) return override;
   if (!env.SUPABASE_URL) return null;
   let secret: string | undefined;
   try { secret = env.SUPABASE_SECRET_KEYS ? (JSON.parse(env.SUPABASE_SECRET_KEYS) as Record<string, string>).default : undefined; } catch { /* leeg */ }
-  if (secret) return supabaseStore(env.SUPABASE_URL, { apikey: secret });
-  if (env.SUPABASE_SERVICE_ROLE_KEY) return supabaseStore(env.SUPABASE_URL, { apikey: env.SUPABASE_SERVICE_ROLE_KEY, bearer: env.SUPABASE_SERVICE_ROLE_KEY });
+  if (secret) return supabaseStore(env.SUPABASE_URL, { apikey: secret }, bucket);
+  if (env.SUPABASE_SERVICE_ROLE_KEY) return supabaseStore(env.SUPABASE_URL, { apikey: env.SUPABASE_SERVICE_ROLE_KEY, bearer: env.SUPABASE_SERVICE_ROLE_KEY }, bucket);
   return null;
 }
 
