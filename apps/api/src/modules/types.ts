@@ -77,9 +77,11 @@ export interface ReferenceModule {
 export type GovernOverview = {
   waiting: { id: string; title: string; version: number; created_at: string }[];
   review_due: { id: string; title: string; due_at: string }[];
-  tasks: { total: number; ready: number };
+  /** Het werkitem-niveau (bijv. Taak): aantal en aantal gepubliceerd. `label` is de naam van dat niveau. */
+  items: { label: string; total: number; ready: number };
   gaps: { id: string; title: string; path: string | null }[];
-  cabinets: { id: string; title: string; total: number; ready: number }[];
+  /** Groepering van de items (bijv. afdeling). */
+  groups: { id: string; title: string; total: number; ready: number }[];
 };
 
 export type CaptureOverview = {
@@ -87,7 +89,7 @@ export type CaptureOverview = {
   mine_waiting: { id: string; title: string; version: number; created_at: string }[];
   stale_drafts: { id: string; title: string; days: number }[];
   empty_total: number;
-  empty: { id: string; title: string; level: "process" | "task"; path: string | null }[];
+  empty: { id: string; title: string; level: string; action: "import" | "describe"; path: string | null }[];
 };
 
 export type Proposal = { node_id: string; title: string; version: number; note: string | null; created_at: string; created_by: string | null; published_version: number | null };

@@ -6,9 +6,9 @@ import { GovernOverview } from "../src/pages/GovernOverview";
 vi.mock("../src/api", () => ({ api: vi.fn(async () => ({
   waiting: [{ id: "p1", title: "Inkoopproces", version: 3, created_at: "2026-12-10T10:00:00Z" }],
   review_due: [{ id: "p2", title: "Klachtafhandeling", due_at: "2026-12-08T00:00:00Z" }],
-  tasks: { total: 4, ready: 3 },
+  items: { label: "Taak", total: 4, ready: 3 },
   gaps: [{ id: "t1", title: "Factuur controleren", path: "Finance › Facturatie" }],
-  cabinets: [{ id: "k1", title: "Finance", total: 4, ready: 3 }],
+  groups: [{ id: "k1", title: "Finance", total: 4, ready: 3 }],
 })) }));
 afterEach(cleanup);
 

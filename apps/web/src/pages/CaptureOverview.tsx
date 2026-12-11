@@ -7,7 +7,7 @@ type Ov = {
   mine_waiting: { id: string; title: string; version: number; created_at: string }[];
   stale_drafts: { id: string; title: string; days: number }[];
   empty_total: number;
-  empty: { id: string; title: string; level: "process" | "task"; path: string | null }[];
+  empty: { id: string; title: string; level: string; action: "import" | "describe"; path: string | null }[];
 };
 
 const Kpi = ({ label, value, sub, warn, href }: { label: string; value: string; sub: string; warn?: boolean; href?: string }) => {
@@ -31,15 +31,15 @@ export function CaptureOverview() {
         <div className="kpis">
           <Kpi label="Geïmporteerd" value={String(d.imported)} sub="documenten, 30 dagen" />
           <Kpi label="Wachten op eigenaar" value={String(d.mine_waiting.length)} sub="open voorstellen van jou" href="#/proposals" />
-          <Kpi label="Lege plekken" value={String(d.empty_total)} sub="processen en taken zonder inhoud" warn={d.empty_total > 0} />
+          <Kpi label="Lege plekken" value={String(d.empty_total)} sub="onderdelen zonder inhoud" warn={d.empty_total > 0} />
         </div>
         <Card title="Heeft aandacht nodig">
           {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
             <div className="list att">
               {d.empty.map((e) => (
                 <div className="ci" key={e.id}>
-                  <span>{e.level === "process" ? "Proces" : "Taak"} "{e.title}" {e.level === "process" ? "heeft geen taken" : "heeft geen stappen"}{e.path && <span className="muted"> · {e.path}</span>}</span>
-                  {e.level === "process" ? <a className="btn btn-sm btn-primary" href="#/import">Importeer</a>
+                  <span>{e.level} "{e.title}" {e.action === "import" ? "heeft geen onderdelen" : "heeft geen inhoud"}{e.path && <span className="muted"> · {e.path}</span>}</span>
+                  {e.action === "import" ? <a className="btn btn-sm btn-primary" href="#/import">Importeer</a>
                     : <a className="btn btn-sm btn-secondary" href={`#/library/${e.id}/beschrijf`}>Beschrijf</a>}
                 </div>))}
               {d.stale_drafts.map((e) => (

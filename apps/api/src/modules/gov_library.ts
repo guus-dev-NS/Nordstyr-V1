@@ -219,6 +219,7 @@ export const govLibrary: GovernanceModule = {
       from t join gov_library.nodes n on n.id = t.id join gov_library.level_types l on l.id = n.level_type_id and l.position = 4
       join gov_library.nodes k on k.id = t.kast_id left join gov_library.nodes p on p.id = n.parent_id
       order by k.title, n.title`;
+    const [{ name: taakNaam }] = await tx`select coalesce((select name from gov_library.level_types where position = 4), 'Taak') as name`;
     const perKast = new Map<string, { id: string; title: string; total: number; ready: number }>();
     for (const r of taken) {
       const k = perKast.get(r.kast_id as string) ?? { id: r.kast_id as string, title: r.kast as string, total: 0, ready: 0 };
@@ -228,9 +229,9 @@ export const govLibrary: GovernanceModule = {
     return {
       waiting: waiting.map((r) => ({ id: r.id as string, title: r.title as string, version: r.version as number, created_at: new Date(r.created_at as string).toISOString() })),
       review_due: due.map((r) => ({ id: r.id as string, title: r.title as string, due_at: new Date(r.due_at as string).toISOString() })),
-      tasks: { total: taken.length, ready: taken.filter((r) => r.ready).length },
+      items: { label: taakNaam, total: taken.length, ready: taken.filter((r) => r.ready).length },
       gaps: taken.filter((r) => !r.ready).slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string, path: (r.parent as string | null) ? `${r.kast} › ${r.parent}` : (r.kast as string) })),
-      cabinets: [...perKast.values()],
+      groups: [...perKast.values()],
     };
   },
 
@@ -243,7 +244,7 @@ export const govLibrary: GovernanceModule = {
       where v.status = 'draft' and v.created_by = app.current_user_id() and v.created_at < now() - interval '7 days'
       order by v.created_at limit 10`;
     // Lege plekken: processen (positie 3) zonder taken en taken (positie 4) zonder stappen, alleen waar de lezer aan mag bijdragen.
-    const empty = await tx`select n.id, n.title, l.position as level,
+    const empty = await tx`select n.id, n.title, l.position as pos, l.name as level,
         (select string_agg(p.title, ' › ' order by d.depth desc) from (
           with recursive up as (select n.parent_id as id, 1 as depth union all select x.parent_id, up.depth + 1 from gov_library.nodes x join up on x.id = up.id)
           select id, depth from up where id is not null) d join gov_library.nodes p on p.id = d.id) as path
@@ -256,7 +257,7 @@ export const govLibrary: GovernanceModule = {
       mine_waiting: mine.map((r) => ({ id: r.id as string, title: r.title as string, version: r.version as number, created_at: iso(r.created_at) })),
       stale_drafts: stale.map((r) => ({ id: r.id as string, title: r.title as string, days: r.days as number })),
       empty_total: empty.length,
-      empty: empty.slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string, level: r.level === 3 ? "process" as const : "task" as const, path: (r.path as string | null) ?? null })),
+      empty: empty.slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string, level: r.level as string, action: r.pos === 3 ? "import" as const : "describe" as const, path: (r.path as string | null) ?? null })),
     };
   },
 

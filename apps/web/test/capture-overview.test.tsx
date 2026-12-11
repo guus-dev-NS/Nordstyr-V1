@@ -6,8 +6,8 @@ import { CaptureOverview } from "../src/pages/CaptureOverview";
 vi.mock("../src/api", () => ({ api: vi.fn(async () => ({
   imported: 14, mine_waiting: [{ id: "p", title: "X", version: 2, created_at: "2026-12-10T10:00:00Z" }],
   stale_drafts: [{ id: "d1", title: "Onboarding", days: 12 }], empty_total: 2,
-  empty: [{ id: "a", title: "Offerte opstellen", level: "process", path: "Sales" },
-          { id: "b", title: "Factuur controleren", level: "task", path: "Finance › Facturatie" }],
+  empty: [{ id: "a", title: "Offerte opstellen", level: "Proces", action: "import", path: "Sales" },
+          { id: "b", title: "Factuur controleren", level: "Taak", action: "describe", path: "Finance › Facturatie" }],
 })) }));
 afterEach(cleanup);
 
