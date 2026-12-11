@@ -155,7 +155,7 @@ library.get("/nodes/:id/flow", async (c) => {
       from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
       where n.id = ${id} and l.position in (3, 4)`;
     if (!n) return null;
-    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, gov_library.readiness(n.id) as readiness
+    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, n.flow_x as x, n.flow_y as y, gov_library.readiness(n.id) as readiness
       from gov_library.nodes n where n.parent_id = ${id} order by n.sort_key`;
     const deps = await tx`select d.id, d.node_id, d.after_id, a.title from gov_library.flow_dependencies d
       join gov_library.nodes a on a.id = d.after_id join gov_library.nodes w on w.id = d.node_id
@@ -174,10 +174,13 @@ library.get("/nodes/:id/flow", async (c) => {
 // Volgorde (after: id van een broer/zus, null = vooraan), soort, baan en tegelijk (met de vorige) van één onderdeel.
 library.patch("/nodes/:id/flow", async (c) => {
   const b = await body(c, z.object({ after: uuid.nullable().optional(), flow_kind: FlowKind.optional(), flow_lane: FlowLane.optional(),
-    flow_parallel: z.boolean().optional() }));
+    flow_parallel: z.boolean().optional(),
+    x: z.number().finite().nullable().optional(), y: z.number().finite().nullable().optional() })
+    .refine((v) => (v.x === undefined) === (v.y === undefined) && ((v.x ?? null) === null) === ((v.y ?? null) === null)));
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   return reply(c, await run(c, async (tx) => {
+    if ("x" in d && !(await tx`select gov_library.set_flow_pos(${c.req.param("id")}, ${d.x ?? null}::real, ${d.y ?? null}::real) as ok`)[0].ok) return null;
     const [{ ok }] = await tx`select gov_library.set_flow(${c.req.param("id")}, ${"after" in d}, ${d.after ?? null}::uuid,
       ${d.flow_kind ?? null}, ${d.flow_lane ?? null}, ${d.flow_parallel ?? null}::boolean) as ok`;
     if (!ok) return null;

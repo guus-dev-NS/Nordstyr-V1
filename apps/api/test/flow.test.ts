@@ -51,6 +51,14 @@ describe("Procesvolgorde en beslispunten", () => {
     expect((await call("DELETE", `/v1/library/nodes/${n.B}/branches/${stop.id}`, "owner")).status).toBe(204);
   });
 
+  it("vrije plek: x en y samen, wissen kan, lezer 404", async () => {
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { x: 10 })).status).toBe(400);
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { x: 10, y: 20 })).status).toBe(200);
+    const f = await json("GET", `/v1/library/nodes/${n.proc}/flow`, "owner") as Flow;
+    expect(f.items.find((i) => i.id === n.D)).toMatchObject({ x: 10, y: 20 });
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { x: null, y: null })).status).toBe(200);
+    expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "reader", { x: 1, y: 2 })).status).toBe(404);
+  });
   it("ongeldige invoer: tak op gewone taak, flow op een kast", async () => {
     expect((await call("POST", `/v1/library/nodes/${n.A}/branches`, "owner", { label: "X" })).status).toBe(400);
     expect((await call("GET", `/v1/library/nodes/${ids.open}/flow`, "owner")).status).toBe(404);
