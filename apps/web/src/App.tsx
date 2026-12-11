@@ -122,7 +122,7 @@ function Shell() {
       <div className="nav" id="hoofdnav" data-sub={subOpen ? "open" : "closed"}>
         {/* Iconenbalk: pijlers Capture / Govern / Deliver plus Kennisbank (besluit Guus 11 dec 2026); beheer onderaan. */}
         <nav className="rail" aria-label="Hoofdnavigatie">
-          <a className="brand" href="#/home" aria-label="NordStyr, naar de startpagina"><Mark /></a>
+          <a className="brand" href="#/home" aria-label="Start" title="Start" aria-current={rs === "home" ? "page" : undefined}><Mark /></a>
           {RAIL.map(r => rail(r.id, r.label, r.home, r.icon, rs === r.id))}
           <span className="rail-gap" />
           {platform && rail("platform", "Platform", "platform", ICON.lock, rs === "platform")}
@@ -195,7 +195,6 @@ const ICON = {
   gov: "M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4zM5.8 8l1.5 1.5L10.5 6",
   ask: "M3 8a5 5 0 1 1 2 4l-2.5 1 .8-2.3A5 5 0 0 1 3 8z",
   lock: "M4.5 7.5h7v6h-7zM6 7.5V5.5a2 2 0 0 1 4 0v2",
-  home: "M2.5 7.5L8 3l5.5 4.5v6h-11z",
   gear: "M8 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
 };
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) =>
@@ -217,7 +216,6 @@ const Logo = () => (
 
 // Iconenbalk: welke pagina's bij welk item horen (het item kleurt mee en toont zijn submenu).
 const RAIL: { id: string; label: string; home: string; icon: string; sections: string[] }[] = [
-  { id: "home", label: "Start", home: "home", icon: ICON.home, sections: ["home"] },
   { id: "capture", label: "Capture", home: "capture", icon: ICON.cap, sections: ["capture", "import"] },
   { id: "govern", label: "Govern", home: "govern", icon: ICON.gov, sections: ["govern", "proposals", "library"] },
   { id: "deliver", label: "Deliver", home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "deliveries"] },
