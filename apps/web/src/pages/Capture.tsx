@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
 import { useApi } from "../useApi";
+import { captureTemplate } from "../captureTemplate";
 import { childOf, levelName, plural, topLevel, useMethodology } from "../methodology";
 
 type Options = { model: string | null; max_bytes: number };
@@ -24,7 +25,11 @@ export function Capture() {
   const meth = useMethodology().data;
   const targets = useApi<(Item & { path?: string[] })[]>("/v1/library/contributable-nodes");
   const options = useApi<Options>("/v1/library/import-options");
-  const [method, setMethod] = useState<"import" | null>(null);
+  const [method, setMethod] = useState<"import" | "template" | null>(null);
+  const [copied, setCopied] = useState(false);
+  const template = captureTemplate(meth);
+  const copy = () => navigator.clipboard?.writeText(template).then(() => setCopied(true));
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([template], { type: "text/markdown" })); a.download = "nordstyr-vastlegsjabloon.md"; a.click(); URL.revokeObjectURL(a.href); };
   const [node, setNode] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
@@ -81,6 +86,9 @@ export function Capture() {
         <button type="button" className="method" onClick={() => setMethod("import")}>
           <span className="method-ico" aria-hidden="true">⇪</span><strong>Document importeren</strong>
           <span className="muted">Word, PDF, Markdown of tekst. Nordstyr splitst het in {[proc, task, step].filter((x) => x !== undefined).map((x) => plural(lc(x))).join(", ")}.</span></button>
+        <button type="button" className="method" onClick={() => setMethod("template")}>
+          <span className="method-ico" aria-hidden="true">❝</span><strong>Sjabloon voor je AI</strong>
+          <span className="muted">Neem een sjabloon mee naar je eigen AI. Die interviewt je, vult het in, en je importeert het resultaat als voorstel.</span></button>
         <a className="method" href="#/library">
           <span className="method-ico" aria-hidden="true">✎</span><strong>Zelf schrijven</strong>
           <span className="muted">Maak een pagina in de kennisbank en schrijf de kennis direct uit.</span></a>
@@ -88,6 +96,14 @@ export function Capture() {
           <span className="method-ico" aria-hidden="true">⌘</span><strong>Proces tekenen</strong>
           <span className="muted">Teken taken, beslispunten en takken. Alleen op desktop.</span></a>
       </div>}
+      {method === "template" && <Card title="Sjabloon voor je AI">
+        <p className="muted">Kopieer dit in een AI naar keuze (bijvoorbeeld Claude of ChatGPT). Die stelt je vragen om het proces in kaart te brengen en vult het sjabloon. Sla het resultaat op als .md of .txt en importeer het via "Document importeren". Het wordt een voorstel; niets gaat live zonder goedkeuring.</p>
+        <div className="row"><button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Gekopieerd" : "Kopieer"}</button>
+          <button type="button" className="btn" onClick={download}>Download als .md</button>
+          <button type="button" className="btn" onClick={() => setMethod("import")}>Naar importeren</button>
+          <button type="button" className="btn" onClick={() => setMethod(null)}>Terug</button></div>
+        <textarea readOnly aria-label="Vastlegsjabloon" value={template} rows={18} style={{ width: "100%", fontFamily: "monospace" }} />
+      </Card>}
       {method === "import" && <Card>
         <div className="stepbar" aria-label="Voortgang">{steps.map((t, i) => <span key={t} className="stepdot" data-state={i + 1 < stepNo ? "done" : i + 1 === stepNo ? "now" : undefined}>{i + 1}. {t}</span>)}</div>
         <ErrorNote error={targets.error ?? error} />
