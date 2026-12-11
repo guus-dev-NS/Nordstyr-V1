@@ -17,7 +17,7 @@ const Kpi = ({ label, value, sub, warn, href }: { label: string; value: string; 
 };
 const date = (iso: string) => new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 
-export function GovernOverview() {
+export function GovernOverview({ filter }: { filter?: string }) {
   const o = useApi<Ov>("/v1/overview/govern");
   const d = o.data;
   const pct = d && d.items.total ? Math.round((d.items.ready / d.items.total) * 100) : null;
@@ -33,10 +33,16 @@ export function GovernOverview() {
       {d && <>
         <div className="kpis">
           <Kpi label="Wachten op jou" value={String(d.waiting.length)} sub="voorstellen" warn={d.waiting.length > 0} href="#/proposals" />
-          <Kpi label="Review verlopen" value={String(d.review_due.length)} sub="pagina's" warn={d.review_due.length > 0} />
-          <Kpi label="Taken zonder versie" value={String(d.items.total - d.items.ready)} sub="nog niets gepubliceerd" warn={d.items.total > d.items.ready} />
+          <Kpi label="Review verlopen" value={String(d.review_due.length)} sub="pagina's" warn={d.review_due.length > 0} href="#/govern/review" />
+          <Kpi label="Taken zonder versie" value={String(d.items.total - d.items.ready)} sub="nog niets gepubliceerd" warn={d.items.total > d.items.ready} href="#/govern/gaps" />
           <Kpi label="Klaar voor AI" value={pct === null ? "–" : `${pct}%`} sub={`${d.items.ready} van ${d.items.total} taken gepubliceerd`} href="#/library" />
         </div>
+        {filter === "review" && <Card title="Review verlopen">{d.review_due.length === 0 ? <p className="muted">Geen pagina's met verlopen review.</p> :
+          <div className="list att">{d.review_due.map((p) => <div className="ci" key={p.id}><span>{p.title}<span className="muted"> · sinds {date(p.due_at)}</span></span>
+            <a className="btn btn-sm btn-secondary" href={`#/library/${p.id}`}>Open</a></div>)}</div>}</Card>}
+        {filter === "gaps" && <Card title="Taken zonder versie">{d.gaps.length === 0 ? <p className="muted">Alle taken hebben een gepubliceerde versie.</p> :
+          <div className="list att">{d.gaps.map((p) => <div className="ci" key={p.id}><span>{p.title}{p.path && <span className="muted"> · {p.path}</span>}</span>
+            <a className="btn btn-sm btn-secondary" href={`#/library/${p.id}`}>Open</a></div>)}</div>}</Card>}
         <div className="grid2">
           <Card title="Klaar voor AI per afdeling">
             {d.groups.length === 0 ? <p className="muted">Nog geen afdelingen met taken.</p> : (
