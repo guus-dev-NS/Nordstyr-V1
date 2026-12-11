@@ -38,6 +38,16 @@ export interface GovernanceModule {
   openProposals?(tx: Tx, ids: string[]): Promise<Map<string, { title: string; version: number }>>;
   /** Meldingen voor de bel (laatste 30 dagen, max 30), alleen wat de gebruiker mag zien; `unread` t.o.v. app.notification_state. */
   notifications?(tx: Tx): Promise<Notification[]>;
+  /** Werkbak: openstaande voorstellen op items waarvan de gebruiker eigenaar is, oudste eerst. */
+  proposals?(tx: Tx): Promise<Proposal[]>;
+  /** Items waarvan de review verlopen is, voor wie eigenaar is. */
+  reviewDue?(tx: Tx): Promise<ReviewDue[]>;
+  /** Publiceert een concept/voorstel. Null als de gebruiker geen eigenaar is of de versie niet kan (wordt 404). */
+  publish?(tx: Tx, id: string, version: number): Promise<{ version: number; status: string; reviewed_at: string } | null>;
+  /** Wijst een voorstel af met reden. Null als niet eigenaar of geen voorstel (wordt 404). */
+  reject?(tx: Tx, id: string, version: number, reason: string): Promise<{ version: number; status: string; review_note: string } | null>;
+  /** Eigenaar bevestigt dat de gepubliceerde versie nog klopt. Null = 404. */
+  confirmReview?(tx: Tx, id: string): Promise<{ version: number; reviewed_at: string } | null>;
   /** Govern-overzicht voor de gebruiker (alleen wat RLS toont): wachtende voorstellen, verlopen reviews, taken zonder
    *  gepubliceerde versie en voortgang per afdeling. */
   overview?(tx: Tx): Promise<GovernOverview>;
@@ -77,6 +87,9 @@ export type CaptureOverview = {
   empty_total: number;
   empty: { id: string; title: string; level: "process" | "task"; path: string | null }[];
 };
+
+export type Proposal = { node_id: string; title: string; version: number; note: string | null; created_at: string; created_by: string | null; published_version: number | null };
+export type ReviewDue = { id: string; title: string; version: number; reviewed_at: string; due_at: string };
 
 export type Notification = {
   kind: "proposal_new" | "review_due" | "proposal_rejected" | "proposal_approved";

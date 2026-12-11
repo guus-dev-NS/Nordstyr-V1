@@ -59,7 +59,7 @@ function Shell() {
   const route = useRoute();
   const me = useApi<Me>("/v1/me");
   // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
-  const waiting = useApi<unknown[]>("/v1/library/proposals").data?.length ?? 0;
+  const waiting = useApi<unknown[]>("/v1/proposals").data?.length ?? 0;
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorageSet("ns-theme", theme); }, [theme]);
   // Mobiel: hoofdmenu als lade; sluit bij elke navigatie en met Escape.

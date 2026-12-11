@@ -140,10 +140,10 @@ describe("Bibliotheekbeheer", () => {
 
   it("reviewcyclus: verlopen review verschijnt bij de eigenaar en verdwijnt na bevestigen", async () => {
     await sql`update gov_library.node_versions set reviewed_at = now() - interval '40 days' where node_id = ${page} and status = 'published'`;
-    expect((await json("GET", "/v1/library/review-due", "owner")).map((r: { id: string }) => r.id)).toEqual([page]);
-    expect(await json("GET", "/v1/library/review-due", "reader")).toEqual([]);
-    expect((await call("POST", `/v1/library/nodes/${page}/review`, "owner")).status).toBe(200);
-    expect(await json("GET", "/v1/library/review-due", "owner")).toEqual([]);
+    expect((await json("GET", "/v1/review-due", "owner")).map((r: { id: string }) => r.id)).toEqual([page]);
+    expect(await json("GET", "/v1/review-due", "reader")).toEqual([]);
+    expect((await call("POST", `/v1/nodes/${page}/review`, "owner")).status).toBe(200);
+    expect(await json("GET", "/v1/review-due", "owner")).toEqual([]);
   });
 
   it("verplaatsen naar de bovenste laag vereist node.own; andere tenant en module uit = 404", async () => {
@@ -162,14 +162,14 @@ describe("Bibliotheekbeheer", () => {
     const r = await call("POST", `/v1/library/nodes/${ids.open}/versions`, "contrib", { content: { text: "voorstel" }, status: "proposed", note: "graag" });
     expect(r.status).toBe(201);
     const { version } = await r.json();
-    const inbox = await json("GET", "/v1/library/proposals", "owner") as { node_id: string; version: number; note: string }[];
+    const inbox = await json("GET", "/v1/proposals", "owner") as { node_id: string; version: number; note: string }[];
     expect(inbox.find((p) => p.node_id === ids.open && p.version === version)?.note).toBe("graag");
-    expect(await json("GET", "/v1/library/proposals", "reader")).toEqual([]);
-    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "contrib", { reason: "nee" })).status).toBe(404);
-    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", {})).status).toBe(400);
-    const rej = await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "te vaag" });
+    expect(await json("GET", "/v1/proposals", "reader")).toEqual([]);
+    expect((await call("POST", `/v1/nodes/${ids.open}/versions/${version}/reject`, "contrib", { reason: "nee" })).status).toBe(404);
+    expect((await call("POST", `/v1/nodes/${ids.open}/versions/${version}/reject`, "owner", {})).status).toBe(400);
+    const rej = await call("POST", `/v1/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "te vaag" });
     expect(await rej.json()).toMatchObject({ status: "rejected", review_note: "te vaag" });
-    expect((await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/publish`, "owner")).status).toBe(404);
+    expect((await call("POST", `/v1/nodes/${ids.open}/versions/${version}/publish`, "owner")).status).toBe(404);
   });
 
   it("meldingen: eigenaar ziet nieuw voorstel, voorsteller het besluit, lezer niets; gelezen-markering", async () => {
@@ -182,7 +182,7 @@ describe("Bibliotheekbeheer", () => {
     expect(((await json("GET", "/v1/notifications", "reader")) as N).items).toEqual([]);
     expect((await call("POST", "/v1/notifications/seen", "owner")).status).toBe(204);
     expect(((await json("GET", "/v1/notifications", "owner")) as N).unread).toBe(0);
-    await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "past niet" });
+    await call("POST", `/v1/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "past niet" });
     const author = await json("GET", "/v1/notifications", "contrib") as N;
     expect(author.items.find((i) => i.kind === "proposal_rejected")).toMatchObject({ title: "Handboek", detail: "past niet", unread: true });
     // eigenaar krijgt geen melding over zijn eigen besluit, en de andere tenant ziet niets van dit alles

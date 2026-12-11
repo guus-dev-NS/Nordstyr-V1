@@ -27,7 +27,7 @@ function ItemList({ title, items, empty }: { title: string; items: Item[]; empty
 export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
   const types = useApi<LevelType[]>("/v1/library/level-types");
-  const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/library/review-due");
+  const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/review-due");
   const meth = useMethodology().data;
   const items = children.data ?? [];
   const list = (
@@ -137,7 +137,7 @@ function Write({ id, own, published, onSaved, describe }: { id: string; own: boo
     try {
       const v = await api<{ version: number }>(`/v1/library/nodes/${id}/versions`,
         { method: "POST", body: { content: toContent(value), status: own ? "draft" : "proposed" } });
-      if (publish) await api(`/v1/library/nodes/${id}/versions/${v.version}/publish`, { method: "POST" });
+      if (publish) await api(`/v1/nodes/${id}/versions/${v.version}/publish`, { method: "POST" });
       setMsg(publish ? `v${v.version} gepubliceerd.` : own ? `Concept v${v.version} bewaard.` : `Voorstel v${v.version} ingediend. De eigenaar keurt het goed.`);
       setOpen(false); onSaved();
     } catch (e) { setError(e as Error); }
@@ -223,7 +223,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
     try { await api(path, { method: "POST" }); versions.reload(); onPublished(); } catch (e) { setError(e as Error); }
   };
   return (
-    <Card title="Versies" actions={<button className="btn btn-sm btn-quiet" onClick={() => act(`/v1/library/nodes/${id}/review`)}>Review bevestigen</button>}>
+    <Card title="Versies" actions={<button className="btn btn-sm btn-quiet" onClick={() => act(`/v1/nodes/${id}/review`)}>Review bevestigen</button>}>
       <ErrorNote error={error} />
       {!versions.data?.length && <p className="muted">Nog geen versies.</p>}
       <table><tbody>{versions.data?.map((v) => (
@@ -234,7 +234,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
           <td style={{ textAlign: "right" }}>{v.status === "proposed"
             ? <a className="btn btn-sm btn-primary" href={`#/proposals/${id}/${v.version}`}>Beoordelen</a>
             : v.status === "draft" &&
-            <button className="btn btn-sm btn-primary" onClick={() => act(`/v1/library/nodes/${id}/versions/${v.version}/publish`)}>Publiceren</button>}</td>
+            <button className="btn btn-sm btn-primary" onClick={() => act(`/v1/nodes/${id}/versions/${v.version}/publish`)}>Publiceren</button>}</td>
         </tr>))}</tbody></table>
     </Card>
   );
