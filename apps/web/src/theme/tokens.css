@@ -6,7 +6,7 @@
    ========================================================================== */
 :root {
   /* Vlakken en tekst */
-  --ns-paper: #F6F8FB; --ns-surface: #FFFFFF; --ns-surface-solid: #FFFFFF; --ns-mist: #EEF2F8; --ns-line: #DCE3EC;
+  --ns-paper: #F6F8FB; --ns-surface: #FFFFFF; --ns-surface-solid: #FFFFFF; --ns-scrim: rgba(10,20,40,.45); --ns-mist: #EEF2F8; --ns-line: #DCE3EC;
   --ns-ink: #0B1220; --ns-muted: #5B6577; --ns-on-accent: #FFFFFF;
   --ns-slate: #0B1220; --ns-slate-2: #334155; --ns-slate-3: #94A3B8; --ns-slate-4: #C8D2DE;
   /* Merkkleur (fjord) */
@@ -49,7 +49,7 @@
 }
 
 [data-theme="dark"] {
-  --ns-paper: #04060C; --ns-surface: rgba(255,255,255,.04); --ns-surface-solid: #0A0F1C; --ns-mist: rgba(255,255,255,.07); --ns-line: rgba(255,255,255,.12);
+  --ns-paper: #04060C; --ns-surface: rgba(255,255,255,.04); --ns-surface-solid: #0A0F1C; --ns-scrim: rgba(0,0,0,.65); --ns-mist: rgba(255,255,255,.07); --ns-line: rgba(255,255,255,.12);
   --ns-ink: #EEF2F8; --ns-muted: #9AA6B8; --ns-on-accent: #04060C;
   --ns-slate: #EEF2F8; --ns-slate-2: #CBD5E1; --ns-slate-3: rgba(255,255,255,.34); --ns-slate-4: rgba(255,255,255,.18);
   --ns-fjord-900: #BAE6FD; --ns-fjord-800: #7DD3FC; --ns-fjord-600: #38BDF8; --ns-fjord-400: #60A5FA; --ns-fjord-300: #93C5FD; --ns-fjord-100: rgba(59,130,246,.16);
