@@ -3,10 +3,10 @@
 // concept (flowEdit.ts: lijst Op's, lokaal toegepast); pas bij "Opslaan" en na de impactmelding gaan ze als bestaande
 // API-aanroepen naar de server, in volgorde (niet atomair: bij een fout stopt het en laadt de lijst opnieuw). Posities worden niet
 // bewaard. Geladen pas als iemand "Bewerk schema" opent. React Flow-logo verborgen (proOptions.hideAttribution).
-import { Background, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+import { Background, Controls, Handle, MiniMap, NodeToolbar, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/style.css";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { api, type FlowItem } from "../api";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
 import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type Op } from "./flowEdit";
@@ -18,14 +18,30 @@ type FEdge = Edge<{ g: GEdge }>;
 type Kind = "task" | "decision";
 const DND = "application/x-nordstyr-flow";
 
-function FlowNode({ data, selected }: NodeProps<FNode>) {
+const Actions = createContext<{ rename: (id: string, title: string) => void; remove: (id: string) => void; busy: boolean; single: boolean }>(
+  { rename: () => {}, remove: () => {}, busy: false, single: true });
+const href = (d: Data) => d.id.startsWith("new:") ? null : d.readiness === "gap" ? `#/library/${d.id}/beschrijf` : `#/library/${d.id}`;
+
+function FlowNode({ id, data, selected }: NodeProps<FNode>) {
+  const act = useContext(Actions);
   const k = data.kind;
+  const link = data.editable ? href(data) : null;
   const cls = `fe-node fe-${k}${data.side ? " fe-side" : ""}${data.readiness ? ` fe-${data.readiness}` : ""}${selected ? " fe-sel" : ""}`;
   return (
     <div className={cls}>
       {k !== "start" && <Handle type="target" position={Position.Top} isConnectable={data.editable || k === "end"} />}
       {k === "decision" && <svg className="fe-dia" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,50 50,0 100,50 50,100" /></svg>}
-      <span className="fe-label">{k === "stub" ? `↗ ${data.label}` : data.label}</span>
+      {selected && act.single && data.editable && !act.busy
+        ? <input className="fe-input nodrag" aria-label="Naam" autoFocus defaultValue={data.label}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={(e) => { const t = e.currentTarget.value.trim(); if (t && t !== data.label) act.rename(id, t); }}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = data.label; e.currentTarget.blur(); } }} />
+        : <span className="fe-label">{k === "stub" ? `↗ ${data.label}` : data.label}</span>}
+      {data.editable && (
+        <NodeToolbar isVisible={selected && act.single} position={Position.Right} offset={10} className="fe-toolbar">
+          <button className="btn btn-quiet btn-sm" disabled={act.busy} onClick={() => act.remove(id)}>Verwijderen</button>
+          {link && <a className="btn btn-quiet btn-sm" href={link}>{data.readiness === "gap" ? "Beschrijf" : "Open"}{k === "decision" ? " (beslisregel)" : ""}</a>}
+        </NodeToolbar>)}
       {k !== "end" && <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />}
     </div>);
 }
@@ -41,15 +57,22 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
   const [nodes, setNodes] = useState<FNode[]>([]);
   const [edges, setEdges] = useState<FEdge[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [relabel, setRelabel] = useState<{ decision: string; bid: string; label: string } | null>(null);
   const [adding, setAdding] = useState<{ kind: Kind; after: string | null; title: string } | null>(null);
   const [ops, setOps] = useState<Op[]>([]);
+  const hist = useRef<{ past: Op[][]; future: Op[][]; ops: Op[]; clip: { kind: Kind; title: string }[] }>({ past: [], future: [], ops: [], clip: [] });
+  const [sel, setSel] = useState<string[]>([]);
+  const commit = (next: Op[]) => { hist.current.past.push(hist.current.ops); hist.current.future = []; hist.current.ops = next; setOps(next); };
+  const reset = () => { hist.current = { ...hist.current, past: [], future: [], ops: [] }; setOps([]); };
+  const undo = () => { const h = hist.current; const p = h.past.pop(); if (!p) return; h.future.push(h.ops); h.ops = p; setOps(p); setMsg(null); };
+  const redo = () => { const h = hist.current; const f = h.future.pop(); if (!f) return; h.past.push(h.ops); h.ops = f; setOps(f); setMsg(null); };
   const [confirming, setConfirming] = useState(false);
   const [tick, setTick] = useState(0);   // opnieuw plaatsen, ook als het concept niet veranderde
   const [busy, setBusy] = useState(false);
   const items = useMemo(() => draftItems(base, ops), [base, ops]);
   const graph = useMemo(() => buildGraph(items), [items]);
   const dirty = ops.length > 0;
-  const push = (o: Op) => { setMsg(null); setOps((cur) => addOp(base, cur, o)); };
+  const push = (o: Op) => { setMsg(null); commit(addOp(base, hist.current.ops, o)); };
 
   useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
   useEffect(() => {   // niet-opgeslagen wijzigingen: waarschuw bij sluiten of wegnavigeren
@@ -65,17 +88,20 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
     return () => { window.removeEventListener("beforeunload", before); window.removeEventListener("hashchange", leave); };
   }, [dirty]);
 
+  const pos = (i: string) => items.find((x) => x.id === i);
   useEffect(() => {
     let live = true;
     layout(graph).then((pl) => {
       if (!live) return;
       setNodes(pl.nodes.map((n) => {
         const editable = n.kind === "task" || n.kind === "decision";
-        return { id: n.id, type: "flow", position: { x: n.x, y: n.y }, width: n.w, height: n.h, draggable: editable,
+        const it = editable ? pos(n.id) : undefined;
+        const own = it && it.x != null && it.y != null;   // eigen plek (vrij geplaatst) gaat voor elkjs
+        return { id: n.id, type: "flow", position: own ? { x: it!.x!, y: it!.y! } : { x: n.x, y: n.y }, width: n.w, height: n.h, draggable: editable,
           selectable: editable, deletable: editable, data: { ...n, editable: editable || n.kind === "stub" } };
       }));
       setEdges(pl.edges.map((e) => ({ id: e.id, source: e.from, target: e.to, label: e.label, type: "smoothstep",
-        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: !!(e.branch || e.dep), deletable: !!(e.branch || e.dep),
+        className: e.dashed ? "fe-edge fe-dep" : "fe-edge", selectable: !!(e.branch || e.dep), deletable: !!(e.branch || e.dep), reconnectable: !!(e.branch || e.dep) ? "target" : false,
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { g: e } })));
     }, () => live && setMsg({ text: "Het schema kon niet worden opgebouwd.", error: true }));
     return () => { live = false; };
@@ -90,7 +116,7 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
       setMsg({ text: "Schema opgeslagen" });
     } catch (e) {
       setMsg({ text: `${(e as Error).message || "Dat lukte niet."} ${done} van ${ops.length} wijzigingen zijn opgeslagen; de rest niet.`, error: true });
-    } finally { setBusy(false); setConfirming(false); setOps([]); onChange(); }
+    } finally { setBusy(false); setConfirming(false); reset(); onChange(); }
   };
   const ys = () => new Map(rf.getNodes().filter((n) => n.data.editable).map((n) => [n.id, n.position.y + (n.height ?? 0) / 2]));
   const gnode = (nid: string | null) => nodes.find((n) => n.id === nid)?.data;
@@ -99,15 +125,49 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
     const r = connect(gnode(c.source), gnode(c.target), items);
     if ("error" in r) setMsg({ text: r.error, error: true }); else { const { text: _t, ...op } = r; push(op as Op); }
   };
-  const onDragStop = (_: unknown, n: FNode) => {
-    const after = afterAt(items, ys(), n.position.y + (n.height ?? 0) / 2, n.id);
-    if (after === prevOf(items, n.id)) { setTick((t) => t + 1); return; }   // zelfde plek: terug naar de geplaatste positie
-    push({ t: "move", id: n.id, after });
+  // Slepen (een of meer blokken): plek wordt bewaard; de volgorde volgt de hoogte waar het blok neerkomt.
+  const onDragStop = (_: unknown, _n: FNode, dragged: FNode[]) => {
+    let next = hist.current.ops;
+    for (const n of [...dragged].sort((p, q) => p.position.y - q.position.y)) {
+      const cur = draftItems(base, next);
+      const after = afterAt(cur, ys(), n.position.y + (n.height ?? 0) / 2, n.id);
+      if (after !== prevOf(cur, n.id)) next = addOp(base, next, { t: "move", id: n.id, after });
+      next = addOp(base, next, { t: "pos", id: n.id, x: Math.round(n.position.x), y: Math.round(n.position.y) });
+    }
+    setMsg(null); commit(next);
+  };
+  const selected = () => rf.getNodes().filter((n) => n.selected && n.data.editable).map((n) => n.id);
+  const removeSel = () => { const ids = selected(); if (ids.length) void rf.deleteElements({ nodes: ids.map((id) => ({ id })) }); };
+  const copy = () => {
+    const ids = new Set(selected());
+    hist.current.clip = items.filter((i) => ids.has(i.id)).map((i) => ({ kind: i.flow_kind, title: i.title }));
+    setMsg({ text: hist.current.clip.length ? `${hist.current.clip.length} gekopieerd (alleen naam en soort; inhoud niet)` : "Selecteer eerst iets om te kopiëren." });
+  };
+  const paste = () => {
+    const clip = hist.current.clip; if (!clip.length) return;
+    const ids = new Set(selected());
+    let after: string | null = [...items].reverse().find((i) => ids.has(i.id))?.id ?? items[items.length - 1]?.id ?? null;
+    let next = hist.current.ops;
+    for (const c of clip) { const nid = tmpId(); next = addOp(base, next, { t: "add", id: nid, kind: c.kind, title: `${c.title} (kopie)`, after }); after = nid; }
+    setMsg(null); commit(next);
+  };
+  const arrange = () => {
+    let next = hist.current.ops;
+    for (const i of items) if (i.x != null) next = addOp(base, next, { t: "pos", id: i.id, x: null, y: null });
+    setMsg(null); commit(next); setTick((t) => t + 1);
+  };
+  const keys = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest("input, textarea")) return;
+    const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (m && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (m && k === "y") { e.preventDefault(); redo(); }
+    else if (m && k === "c") { e.preventDefault(); copy(); }
+    else if (m && k === "v") { e.preventDefault(); paste(); }
   };
   // Verwijderen: alles komt in het concept; React Flow verwijdert zelf niets.
   const onBeforeDelete = async ({ nodes: ns, edges: es }: { nodes: FNode[]; edges: FEdge[] }) => {
     const own = es.filter((e) => !ns.some((n) => n.id === e.source || n.id === e.target));
-    let next = ops, any = false;
+    let next = hist.current.ops, any = false;
     for (const e of own) {
       const g = e.data?.g;
       const o: Op | null = g?.branch ? { t: "unbranch", decision: g.branch.decision, bid: g.branch.id }
@@ -115,9 +175,26 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
       if (o) { next = addOp(base, next, o); any = true; }
     }
     for (const n of ns) { next = addOp(base, next, { t: "remove", id: n.id }); any = true; }
-    if (any) { setMsg(null); setOps(next); }
+    if (any) { setMsg(null); commit(next); }
     else if (own.length) setMsg({ text: "Deze pijl volgt uit de volgorde. Versleep een onderdeel om hem te veranderen.", error: true });
     return false;
+  };
+
+  const actions = useMemo(() => ({ busy, single: sel.length <= 1, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
+    remove: (nid: string) => void rf.deleteElements({ nodes: [{ id: nid }] }) }), [busy, base, rf, sel.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onReconnect = (old: FEdge, c: Connection) => {
+    const g = old.data?.g, from = gnode(c.source), to = gnode(c.target);
+    if (!g || !from || !to || c.source !== old.source) { setMsg({ text: "Hang een pijl alleen om aan de kant van het doel.", error: true }); return; }
+    if (g.branch) {
+      if (to.kind === "end") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "end", target_id: null, end_label: to.label });
+      else if (to.kind === "task" || to.kind === "decision") push({ t: "rebranch", decision: g.branch.decision, bid: g.branch.id, kind: "node", target_id: to.id, end_label: null });
+      else setMsg({ text: "Een tak gaat naar een taak, beslispunt of einde.", error: true });
+    } else if (g.dep) {
+      const r = connect(from, to, items);
+      if ("error" in r) { setMsg({ text: r.error, error: true }); return; }
+      push({ t: "undep", node: g.dep.node, did: g.dep.id }); const { text: _t, ...op } = r; push(op as Op);
+    }
   };
 
   const start = (kind: Kind, after: string | null) => setAdding({ kind, after, title: "" });
@@ -140,11 +217,19 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
       onClick={() => start(k, items[items.length - 1]?.id ?? null)}>+ {label(k)}</button>);
 
   return (
-    <div className="fe">
+    <Actions.Provider value={actions}>
+    <div className="fe" onKeyDown={keys}>
       <div className="fe-bar row">
         <span className="muted">Sleep naar het schema:</span>
         {chip("task")}{chip("decision")}
-        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel omhoog of omlaag om de volgorde te veranderen. Selecteer en druk Delete om te verwijderen. Niets wordt bewaard tot je op Opslaan klikt.</span>
+        <span className="fe-sep" />
+        <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.past.length} onClick={undo} title="Ctrl+Z">Ongedaan</button>
+        <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.future.length} onClick={redo} title="Ctrl+Shift+Z">Opnieuw</button>
+        <button className="btn btn-quiet btn-sm" disabled={busy || !sel.length} onClick={copy} title="Ctrl+C">Kopieer</button>
+        <button className="btn btn-quiet btn-sm" disabled={busy || !hist.current.clip.length} onClick={paste} title="Ctrl+V">Plak</button>
+        {sel.length > 1 && <button className="btn btn-quiet btn-sm" disabled={busy} onClick={removeSel}>Verwijder selectie ({sel.length})</button>}
+        <button className="btn btn-quiet btn-sm" disabled={busy} onClick={arrange}>Automatisch ordenen</button>
+        <span className="muted fe-help">Trek een pijl vanaf de punt onder een onderdeel: van een beslispunt wordt het een tak, anders "pas na". Versleep een onderdeel waarheen je wilt: de plek wordt bewaard en de volgorde volgt de hoogte. Shift+slepen selecteert meerdere. Klik op een onderdeel om de naam te wijzigen; verwijderen kan met de knop of Delete. Dubbelklik op een tak om hem een naam te geven; sleep het pijlpunt om een tak of "pas na" om te hangen. Niets wordt bewaard tot je op Opslaan klikt.</span>
       </div>
       {adding && (
         <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -158,8 +243,15 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
         <div className="fe-panel row" role="status">
           <span><strong>{ops.length} {ops.length === 1 ? "wijziging" : "wijzigingen"}</strong> in concept, nog niet opgeslagen.</span>
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirming(true)}>Opslaan…</button>
-          <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setOps([])}>Wijzigingen weggooien</button>
+          <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => commit([])}>Wijzigingen weggooien</button>
         </div>)}
+      {relabel && (
+        <form className="fe-panel row" onSubmit={(e) => { e.preventDefault(); if (relabel.label.trim()) { push({ t: "rebranch", decision: relabel.decision, bid: relabel.bid, label: relabel.label.trim() }); setRelabel(null); } }}>
+          <label className="field"><span>Naam van de tak</span>
+            <input className="input" autoFocus value={relabel.label} onChange={(e) => setRelabel({ ...relabel, label: e.target.value })} /></label>
+          <button className="btn btn-primary btn-sm" disabled={!relabel.label.trim()}>Wijzigen</button>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setRelabel(null)}>Annuleren</button>
+        </form>)}
       {confirming && (() => { const im = impact(base, ops); return (
         <div className="fe-panel" role="alertdialog" aria-label="Opslaan bevestigen">
           <p><strong>Dit heeft impact op de bibliotheek:</strong></p>
@@ -175,12 +267,16 @@ function Canvas({ id, items: base, noun, onChange, onDirty }: Props) {
         <ReactFlow<FNode, FEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes}
           // Verwijderen loopt via onBeforeDelete (altijd false), dus hier alleen positie, maat en selectie.
           onNodesChange={(ch) => setNodes((ns) => ch.applyTo(ns))} onEdgesChange={(ch) => setEdges((es) => ch.applyTo(es))}
-          onConnect={onConnect} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
+          onConnect={onConnect} onReconnect={onReconnect}
+          onEdgeDoubleClick={(_, e) => { const b = e.data?.g.branch; const cur = b && items.find((i) => i.id === b.decision)?.branches.find((x) => x.id === b.id); if (b && cur) setRelabel({ decision: b.decision, bid: b.id, label: cur.label }); }} onNodeDragStop={onDragStop} onBeforeDelete={onBeforeDelete}
+          snapToGrid snapGrid={[16, 16]} onSelectionChange={({ nodes: ns }) => setSel(ns.map((n) => n.id))}
           nodesConnectable={!busy} nodesDraggable={!busy} connectionRadius={48} deleteKeyCode={["Backspace", "Delete"]} fitView minZoom={0.3} maxZoom={1.5}
           proOptions={{ hideAttribution: true }}>
           <Background gap={16} size={1} />
           <Controls showInteractive={false} />
+          <MiniMap pannable zoomable />
         </ReactFlow>
       </div>
-    </div>);
+    </div>
+    </Actions.Provider>);
 }

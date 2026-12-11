@@ -84,3 +84,32 @@ describe("Bewerk schema-knop", () => {
     expect(await screen.findByRole("button", { name: "Bewerk schema" })).toBeTruthy();
   });
 });
+
+describe("hernoemen en plek", () => {
+  it("rename en pos komen in het concept en vervallen als ze niets veranderen", () => {
+    let ops: Op[] = addOp(items, [], { t: "rename", id: "a", title: "Nieuw" });
+    ops = addOp(items, ops, { t: "pos", id: "a", x: 10, y: 20 });
+    expect(draftItems(items, ops)[0]).toMatchObject({ title: "Nieuw", x: 10, y: 20 });
+    expect(addOp(items, ops, { t: "rename", id: "a", title: "A" }).some((o) => o.t === "rename")).toBe(false);
+    expect(addOp(items, ops, { t: "pos", id: "a", x: null, y: null }).some((o) => o.t === "pos")).toBe(false);
+    expect(impact(items, ops).lines.join("|")).toMatch(/Hernoemd.*Plek/s);
+  });
+  it("hernoemen van een nieuw onderdeel past de toevoeging aan; verwijderen haalt pos weg", () => {
+    let ops: Op[] = [{ t: "add", id: "new:9", kind: "task", title: "X", after: null }];
+    ops = addOp(items, ops, { t: "rename", id: "new:9", title: "Y" });
+    expect(ops).toEqual([{ t: "add", id: "new:9", kind: "task", title: "Y", after: null }]);
+    ops = addOp(items, [{ t: "pos", id: "c", x: 1, y: 2 }], { t: "remove", id: "c" });
+    expect(ops).toEqual([{ t: "remove", id: "c" }]);
+  });
+});
+
+describe("tak wijzigen", () => {
+  it("wijzigingen aan dezelfde tak worden samengevoegd; nieuwe tak neemt ze over", () => {
+    let ops: Op[] = addOp(items, [], { t: "rebranch", decision: "d", bid: "x", label: "Akkoord" });
+    ops = addOp(items, ops, { t: "rebranch", decision: "d", bid: "x", kind: "node", target_id: "c" });
+    expect(ops).toEqual([{ t: "rebranch", decision: "d", bid: "x", label: "Akkoord", kind: "node", target_id: "c" }]);
+    expect(draftItems(items, ops)[1].branches[0]).toMatchObject({ label: "Akkoord", kind: "node", target_id: "c" });
+    const nb: Op[] = [{ t: "branch", decision: "d", bid: "new:5", label: "Nee", kind: "end", end_label: "Einde" }];
+    expect(addOp(items, nb, { t: "rebranch", decision: "d", bid: "new:5", label: "Afgewezen" })).toEqual([{ ...nb[0], label: "Afgewezen" }]);
+  });
+});

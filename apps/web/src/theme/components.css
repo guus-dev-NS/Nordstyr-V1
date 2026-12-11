@@ -315,3 +315,6 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-label { overflow-wrap: anywhere; line-height: 1.25; }
 .fe-canvas .react-flow__handle:not(.connectable) { opacity: 0; pointer-events: none; }
 .fe-canvas .react-flow__handle.target { opacity: 0; }
+.fe-input { width: 100%; font: inherit; text-align: center; border: 0; border-bottom: 1px solid var(--ns-fjord-600); background: transparent; color: inherit; outline: none; }
+.fe-toolbar { display: flex; flex-direction: column; gap: var(--ns-space-1, 4px); }
+.fe-sep { width: 1px; align-self: stretch; background: var(--ns-border, currentColor); opacity: .3; }

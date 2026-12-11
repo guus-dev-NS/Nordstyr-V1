@@ -8,8 +8,11 @@ export type Op =
   | { t: "move"; id: string; after: string | null }
   | { t: "add"; id: string; kind: "task" | "decision"; title: string; after: string | null }
   | { t: "remove"; id: string }
+  | { t: "rename"; id: string; title: string }
+  | { t: "pos"; id: string; x: number | null; y: number | null }
   | { t: "branch"; decision: string; bid: string; label: string; kind: "node" | "end"; target_id?: string; end_label?: string }
   | { t: "unbranch"; decision: string; bid: string }
+  | { t: "rebranch"; decision: string; bid: string; label?: string; kind?: "node" | "end"; target_id?: string | null; end_label?: string | null }
   | { t: "dep"; node: string; did: string; after_id: string; title: string }
   | { t: "undep"; node: string; did: string };
 
@@ -29,8 +32,12 @@ export function applyOp(items: FlowItem[], o: Op): FlowItem[] {
     case "add": return place(items, { id: o.id, title: o.title, flow_kind: o.kind, flow_lane: "main", flow_parallel: false, readiness: "gap", depends_on: [],
       branches: o.kind === "decision" ? [{ id: `${o.id}:ja`, label: "Ja", kind: "next", target_id: null, end_label: null },
         { id: `${o.id}:nee`, label: "Nee", kind: "end", target_id: null, end_label: "Einde" }] : [] }, o.after);
+    case "pos": return items.map((i) => i.id === o.id ? { ...i, x: o.x, y: o.y } : i);
+    case "rename": return items.map((i) => i.id === o.id ? { ...i, title: o.title } : i);
     case "remove": return items.filter((i) => i.id !== o.id).map((i) => ({ ...i, branches: i.branches.filter((b) => b.target_id !== o.id), depends_on: i.depends_on.filter((d) => d.node_id !== o.id) }));
     case "branch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: [...i.branches, { id: o.bid, label: o.label, kind: o.kind, target_id: o.target_id ?? null, end_label: o.end_label ?? null }] });
+    case "rebranch": { const { t: _t, decision, bid, ...ch } = o;
+      return items.map((i) => i.id !== decision ? i : { ...i, branches: i.branches.map((b) => b.id === bid ? { ...b, ...ch } : b) }); }
     case "unbranch": return items.map((i) => i.id !== o.decision ? i : { ...i, branches: i.branches.filter((b) => b.id !== o.bid) });
     case "dep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: [...i.depends_on, { id: o.did, node_id: o.after_id, title: o.title }] });
     case "undep": return items.map((i) => i.id !== o.node ? i : { ...i, depends_on: i.depends_on.filter((d) => d.id !== o.did) });
@@ -49,8 +56,24 @@ export function addOp(base: FlowItem[], ops: Op[], o: Op): Op[] {
     const rest = drop(o.id, prev);
     return isTmp(o.id) ? rest : [...rest, o];
   }
+  if (o.t === "rebranch") {   // nieuwe tak: in de toevoeging zelf; anders één wijziging per tak, samengevoegd
+    const { t: _t, decision: _d, bid, ...ch } = o;
+    if (isTmp(bid)) return ops.map((x) => (x.t === "branch" && x.bid === bid ? { ...x, ...ch, target_id: ch.target_id === null ? undefined : ch.target_id ?? x.target_id, end_label: ch.end_label === null ? undefined : ch.end_label ?? x.end_label } as Op : x));
+    const prev = ops.find((x): x is typeof o => x.t === "rebranch" && x.bid === bid);
+    return [...ops.filter((x) => x !== prev), prev ? { ...prev, ...o } : o];
+  }
   if (o.t === "unbranch" && isTmp(o.bid)) return ops.filter((x) => !(x.t === "branch" && x.bid === o.bid));
   if (o.t === "undep" && isTmp(o.did)) return ops.filter((x) => !(x.t === "dep" && x.did === o.did));
+  if (o.t === "rename") {   // nieuw onderdeel: naam in de toevoeging zelf; anders één rename per onderdeel
+    if (isTmp(o.id)) return ops.map((x) => (x.t === "add" && x.id === o.id ? { ...x, title: o.title } : x));
+    const rest = ops.filter((x) => !(x.t === "rename" && x.id === o.id));
+    return base.find((i) => i.id === o.id)?.title === o.title ? rest : [...rest, o];
+  }
+  if (o.t === "pos") {
+    const rest = ops.filter((x) => !(x.t === "pos" && x.id === o.id));
+    const was = base.find((i) => i.id === o.id);
+    return was && (was.x ?? null) === o.x && (was.y ?? null) === o.y ? rest : [...rest, o];
+  }
   if (o.t === "move") return [...ops.filter((x) => !(x.t === "move" && x.id === o.id)), o];
   return [...ops, o];
 }
@@ -71,8 +94,11 @@ export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
       }
       break;
     }
+    case "rename": await call(`${lib}/${r(o.id)}`, "PATCH", { title: o.title }); break;
+    case "pos": await call(`${lib}/${r(o.id)}/flow`, "PATCH", { x: o.x, y: o.y }); break;
     case "remove": await call(`${lib}/${o.id}`, "DELETE"); break;
     case "branch": await call(`${lib}/${r(o.decision)}/branches`, "POST", { label: o.label, kind: o.kind, ...(o.target_id ? { target_id: r(o.target_id) } : {}), ...(o.end_label ? { end_label: o.end_label } : {}) }); break;
+    case "rebranch": { const { t: _t, decision, bid, ...ch } = o; await call(`${lib}/${decision}/branches/${bid}`, "PATCH", { ...ch, ...(ch.target_id ? { target_id: r(ch.target_id) } : {}) }); break; }
     case "unbranch": await call(`${lib}/${o.decision}/branches/${o.bid}`, "DELETE"); break;
     case "dep": await call(`${lib}/${r(o.node)}/dependencies`, "POST", { after_id: r(o.after_id) }); break;
     case "undep": await call(`${lib}/${o.node}/dependencies/${o.did}`, "DELETE"); break;
@@ -94,10 +120,14 @@ export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: 
     for (const i of base) for (const d of i.depends_on) if (d.node_id === o.id && !ops.some((x) => x.t === "remove" && x.id === i.id))
       lines.push(`"${i.title}" gaat niet meer "pas na" "${it?.title}"`);
   }
+  for (const o of ops) if (o.t === "rename") lines.push(`Hernoemd: "${title(o.id)}" wordt "${o.title}"`);
+  const placed = ops.filter((o) => o.t === "pos" && !ops.some((x) => x.t === "remove" && x.id === o.id)).length;
+  if (placed) lines.push(`Plek in het schema gewijzigd: ${placed} ${placed === 1 ? "onderdeel" : "onderdelen"} (de volgorde blijft bepalend voor AI)`);
   const moves = ops.filter((o) => o.t === "move");
   if (moves.length) lines.push(`Volgorde gewijzigd: ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
   for (const o of ops) {
     if (o.t === "branch") lines.push(`Tak "${o.label}" toegevoegd aan "${title(o.decision)}"`);
+    if (o.t === "rebranch") lines.push(`Tak van "${title(o.decision)}" gewijzigd${o.label ? `: "${o.label}"` : ""}${o.kind ? " (ander doel)" : ""}`);
     if (o.t === "unbranch") lines.push(`Tak "${base.find((i) => i.id === o.decision)?.branches.find((b) => b.id === o.bid)?.label ?? ""}" verwijderd van "${title(o.decision)}"`);
     if (o.t === "dep") { const out = !inProc(o.after_id); if (out) severe = true;
       lines.push(`"${title(o.node)}" pas na "${o.title}"${out ? " (ander proces: raakt dat proces)" : ""}`); }
