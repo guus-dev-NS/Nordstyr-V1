@@ -36,7 +36,7 @@ export const govLibrary: GovernanceModule = {
   async get(tx, id) {
     // Pagina-type is het contract; de rij levert precies die kolommen.
     const [p] = await tx`
-      select n.id, n.title, v.version, v.content, u.display_name as owner
+      select n.id, n.title, v.version, v.content, u.display_name as owner, gov_library.node_people(n.id) as people
       from gov_library.nodes n
       left join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
       left join app.users u on u.id = n.owner_user_id

@@ -6,7 +6,10 @@ export type Item = { id: string; title: string; level?: string | null; position?
 /** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
 export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };
-export type Page = Item & { process?: string; version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
+// Eigenaar (mens) en uitvoerder (mens of AI-agent) zoals getoond; via = niveau waarvan geërfd (null = eigen).
+export type Person = { kind: "user" | "agent"; id: string; name: string | null; via: string | null };
+export type People = { owner: Person | null; performer: Person | null };
+export type Page = Item & { people?: People; process?: string; version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 
 /** Eén laag van de methodiek van een governance-module. `has_flow`: items in deze laag hebben een plek in een
  *  procesverloop (volgorde, beslispunten); `org_wide`: laag voor organisatiebrede items; `children`: posities die eronder mogen. */
