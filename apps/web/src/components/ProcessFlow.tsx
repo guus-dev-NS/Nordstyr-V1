@@ -39,10 +39,10 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
   const href = (n: PNode) => n.kind === "stub" || n.readiness !== "gap" ? `#/library/${n.ref}` : `#/library/${n.ref}/beschrijf`;
   const name = (n: PNode) => n.kind === "stub" ? `Pas na: ${n.label} openen`
     : `${n.kind === "decision" ? "Beslispunt" : `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`} ${n.label}${n.side ? ", zijtak" : ""}${n.readiness ? `, ${STATE[n.readiness]}` : ""}`
-      + (n.readiness === "gap" ? `: beschrijf deze ${noun}` : n.readiness === "waiting" ? ": voorstel openen" : ": openen");
+      + (n.who ? `, ${n.who.tip}` : "") + (n.readiness === "gap" ? `: beschrijf deze ${noun}` : n.readiness === "waiting" ? ": voorstel openen" : ": openen");
 
   const shape = (n: PNode) => {
-    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    const cx = n.x + n.w / 2, w = n.kind === "task" && n.who, cy = n.y + n.h / 2 - (w ? 8 : 0);
     if (n.kind === "fork" || n.kind === "join") return <rect className="n-bar" x={n.x} y={n.y} width={n.w} height={n.h} rx={3} />;
     const cls = n.kind === "start" || n.kind === "end" ? "n-term" : n.kind === "stub" ? "n-stub"
       : n.readiness === "ready" ? "n-st-ready" : n.readiness === "waiting" ? "n-st-wait" : n.readiness === "gap" ? "n-st-gap" : "n-step";
@@ -55,7 +55,9 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
     const by = n.kind === "decision" ? n.y + n.h / 4 : n.y + 2;
     return (
       <>
+        {n.who && <title>{n.who.tip}</title>}
         {body}
+        {w && <text textAnchor="middle" className={`t-who${n.who!.ai ? " t-who-ai" : ""}`} x={cx} y={n.y + n.h - 9}>{n.who!.text}</text>}
         {n.side && <text className="t-lane" x={n.x + 4} y={n.y - 4}>zijtak</text>}
         <text textAnchor="middle" className={n.readiness === "gap" ? "t-ghost" : n.kind === "stub" ? "t-stub" : undefined}>
           {lines.map((l, i) => <tspan key={i} x={cx} y={cy + (i - (lines.length - 1) / 2) * 16 + 5}>{l}</tspan>)}
@@ -94,6 +96,7 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
           <span><i className="sw sw-gap" />! nog niet beschreven</span>
         </>}
         <span><i className="sw sw-dep" />pas na</span>
+        <span>AI: uitgevoerd door een AI-agent</span>
       </div>
     </div>);
 }

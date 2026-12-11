@@ -56,3 +56,15 @@ describe("Procesvolgorde", () => {
     expect(screen.getByRole("button", { name: "Pas na toevoegen" })).toBeTruthy();
   });
 });
+
+describe("schema: wie voert uit", () => {
+  it("uitvoerder (AI-agent of collega) gaat voor eigenaar; tooltip noemt beide", async () => {
+    const { who } = await import("../src/components/flowGraph");
+    const owner = { kind: "user", id: "u", name: "Eva", via: "Proces" } as const;
+    const ai = who(item("a", "A", { people: { owner, performer: { kind: "agent", id: "g", name: "Inkoopbot", via: null } } }) as never);
+    expect(ai).toMatchObject({ text: "AI: Inkoopbot", ai: true });
+    expect(ai?.tip).toContain("Eigenaar: Eva (via Proces)");
+    expect(who(item("b", "B", { people: { owner, performer: null } }) as never)).toMatchObject({ text: "eigenaar: Eva", ai: false });
+    expect(who(item("c", "C") as never)).toBeUndefined();
+  });
+});
