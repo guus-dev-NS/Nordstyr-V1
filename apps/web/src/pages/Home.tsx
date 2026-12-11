@@ -75,7 +75,7 @@ function ContextTest() {
       {res && (
         <Card title="Je AI zou dit krijgen">
           {res.guardrails.length + res.pages.length === 0
-            ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit NordStyr.</p>
+            ? <p className="muted">{res.note ?? "Geen goedgekeurde context voor deze taak."} Je AI krijgt niets uit Nordstyr.</p>
             : <div className="list">{res.guardrails.map((p) => row(p, "richtlijnen & bronnen"))}{res.pages.map((p) => row(p))}</div>}
           <p className="muted">Alleen goedgekeurde versies, alleen wat jij mag lezen. Deze test staat in het leveringslog.</p>
         </Card>)}

@@ -4,7 +4,7 @@ const sections: { title: string; items: [string, string][] }[] = [
   { title: "Hosting en subverwerkers", items: [
     ["Database, login, opslag en API", "Supabase, regio EU (Frankfurt, Duitsland). Alle klantdata, inclusief geüploade originelen, staat hier."],
     ["Webapplicatie", "Cloudflare (alleen de statische webapp; geen klantdata in opslag)."],
-    ["Inloggen", "Via de identiteitsdienst van de klant zelf, zoals Microsoft Entra ID. NordStyr slaat geen wachtwoorden op."],
+    ["Inloggen", "Via de identiteitsdienst van de klant zelf, zoals Microsoft Entra ID. Nordstyr slaat geen wachtwoorden op."],
     ["Taalmodel voor documentimport", "Kiest de klant zelf onder Instellingen, bijvoorbeeld Mistral (EU). Alleen het geüploade document gaat naar het model, nooit de database."],
     ["Definitieve hosting", "De huidige hosting is een tussenoplossing; de definitieve (Europese) host volgt na de pilots. [invullen]"],
     ["Verwerkersovereenkomst (DPA)", "[invullen]"],
@@ -14,7 +14,7 @@ const sections: { title: string; items: [string, string][] }[] = [
     ["Rechten", "Eigen rollen per afdeling en niveau. Wat iemand niet mag zien, bestaat voor die persoon niet. Een beheerder is niet automatisch lezer."],
     ["Audit trail", "Elke wijziging wordt automatisch vastgelegd en kan niet worden aangepast of gewist. Beheerders kunnen de log inzien en exporteren."],
     ["Versleuteling", "Verbindingen via TLS; opslag versleuteld door de hostingpartij. [invullen: details en certificeringen]"],
-    ["Toegang door team NordStyr", "Alleen voor aansluiten, modules en support, via een aparte platformrol die geen inhoud leest. [invullen: supportprocedure]"],
+    ["Toegang door team Nordstyr", "Alleen voor aansluiten, modules en support, via een aparte platformrol die geen inhoud leest. [invullen: supportprocedure]"],
     ["Incidenten en meldplicht", "[invullen]"],
   ] },
   { title: "AI- en databeleid", items: [
@@ -31,7 +31,7 @@ export function Trust() {
     <main className="main read">
       <a className="wordmark" href="/">nordstyr</a>
       <div className="head"><h1>Trust center</h1></div>
-      <p className="muted">Hoe NordStyr omgaat met de kennis van jouw organisatie. Vragen: [invullen: contactadres].</p>
+      <p className="muted">Hoe Nordstyr omgaat met de kennis van jouw organisatie. Vragen: [invullen: contactadres].</p>
       {sections.map((s) => (
         <section key={s.title} className="card stack">
           <h2>{s.title}</h2>

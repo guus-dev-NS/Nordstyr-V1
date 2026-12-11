@@ -34,7 +34,7 @@ export function Deliveries() {
   return (
     <>
       <div className="head"><h1>Leveringslog</h1></div>
-      <p className="muted">{org ? "Wat NordStyr aan AI-toepassingen leverde, voor iedereen in de organisatie." : "Wat NordStyr aan jouw AI-toepassingen leverde."}{" "}
+      <p className="muted">{org ? "Wat Nordstyr aan AI-toepassingen leverde, voor iedereen in de organisatie." : "Wat Nordstyr aan jouw AI-toepassingen leverde."}{" "}
         Alleen goedgekeurde versies worden geleverd. Titels van pagina's die je zelf niet mag lezen blijven verborgen.</p>
       <ErrorNote error={error ?? first.error ?? facets.error} />
       <Card>
@@ -44,7 +44,7 @@ export function Deliveries() {
             {facets.data?.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>}
           <Field label="AI-toepassing"><select className="input" value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}>
             <option value="">Alle</option>
-            {facets.data?.clients.map((c) => <option key={c} value={c}>{c === "app" ? "NordStyr-app" : c}</option>)}</select></Field>
+            {facets.data?.clients.map((c) => <option key={c} value={c}>{c === "app" ? "Nordstyr-app" : c}</option>)}</select></Field>
           <Field label="Van"><input className="input" type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
           <Field label="Tot en met"><input className="input" type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
         </div>
