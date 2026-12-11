@@ -448,3 +448,9 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .seg-opt[data-on] { border-color: var(--ns-fjord-600); background: var(--ns-mist); }
 .seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .seg-opt:focus-within { outline: 2px solid var(--ns-fjord-600); outline-offset: 2px; }
+
+/* Rechtenmatrix: groene vinkjes, grijze streepjes (Instellingen) */
+.matrix-tick { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 8px; border-radius: var(--ns-radius-sm, 6px); color: var(--ns-muted); opacity: .6; }
+.matrix-tick.on { color: var(--ns-ok); opacity: 1; font-weight: 700; }
+.matrix-tick:hover { background: var(--ns-mist); }
+.dt-name { font-weight: 600; text-decoration: none; }
