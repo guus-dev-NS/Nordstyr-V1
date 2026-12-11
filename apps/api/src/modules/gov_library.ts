@@ -6,10 +6,10 @@ export const govLibrary: GovernanceModule = {
 
   // De vaste ladder (positie 1..5, elke laag alleen de volgende als kind); namen per tenant.
   async describe(tx) {
-    const rows = await tx`select position, name from gov_library.level_types order by position`;
+    const rows = await tx`select position, name, child_position, has_flow from gov_library.level_types order by position`;
     return { module: "gov_library", levels: rows.map((r) => {
       const position = r.position as number;
-      return { position, name: r.name as string, children: position < 5 ? [position + 1] : [], has_flow: position >= 4, org_wide: position === 1 };
+      return { position, name: r.name as string, children: r.child_position ? [r.child_position as number] : [], has_flow: r.has_flow as boolean, org_wide: position === 1 };
     }) };
   },
 
