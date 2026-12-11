@@ -9,8 +9,8 @@ type Finding = { kind: "gap" | "outdated" | "conflict" | "guideline"; node_id: s
 type Analysis = { summary: string; findings: Finding[]; pages: number; model: string | null };
 const KIND: Record<Finding["kind"], string> = { gap: "Hiaten", outdated: "Verouderd", conflict: "Tegenstrijdigheden", guideline: "Afwijkt van richtlijn" };
 
-/** Analyseer: Govern-AI leest de gepubliceerde kennis; wijzigingen komen alleen als voorstel binnen. Niets wordt bewaard. */
-function Analyze() {
+/** Analyseer met AI: Govern-AI leest de gepubliceerde kennis; wijzigingen komen alleen als voorstel binnen. Niets wordt bewaard. */
+function useAnalyze() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Analysis | null>(null);
   const [err, setErr] = useState<Error | null>(null);
@@ -20,25 +20,27 @@ function Analyze() {
     catch (e) { setErr(e as Error); }
     finally { setBusy(false); }
   };
-  const noModel = (err as { status?: number } | null)?.status === 503;
-  const counts = res ? (Object.keys(KIND) as Finding["kind"][]).map((k) => ({ k, n: res.findings.filter((f) => f.kind === k).length })) : [];
+  return { busy, res, err, run, clear: () => { setRes(null); setErr(null); } };
+}
+
+function AnalyzeStrip({ a }: { a: ReturnType<typeof useAnalyze> }) {
+  const { res, err } = a;
+  if (!res && !err) return null;
+  if (err) {
+    const noModel = (err as { status?: number }).status === 503;
+    return (
+      <div className="ci tone-warn" role="alert" data-flag="Analyse">
+        <span>{noModel ? <>Er is nog geen Govern-model ingesteld. <a href="#/admin/ai-model">Kies er een bij Instellingen &gt; AI-model</a>.</> : err.message}</span>
+        <button className="btn btn-sm btn-secondary" onClick={a.clear}>Sluiten</button>
+      </div>);
+  }
+  const counts = (Object.keys(KIND) as Finding["kind"][]).map((k) => ({ k, n: res!.findings.filter((f) => f.kind === k).length })).filter((c) => c.n);
+  const made = res!.findings.filter((f) => f.proposal).length;
   return (
-    <Card title="Analyseer kennisbank">
-      <p className="muted">AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.</p>
-      <p><button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? "Bezig met analyseren…" : "Analyseer"}</button></p>
-      {noModel && <p role="alert">Er is nog geen Govern-model ingesteld. <a href="#/admin/ai-model">Kies er een bij Instellingen &gt; AI-model</a>.</p>}
-      {err && !noModel && <ErrorNote error={err} />}
-      {res && (<>
-        <p>{res.summary}</p>
-        {res.findings.length > 0 && <p className="muted">{counts.filter((c) => c.n).map((c) => `${c.n} ${KIND[c.k].toLowerCase()}`).join(" · ")} · {res.pages} pagina's{res.model ? ` · ${res.model}` : ""}</p>}
-        {res.findings.length > 0 && <div className="list att">{res.findings.map((f, i) => (
-          <div className="ci tone-warn" data-flag={KIND[f.kind]} key={i}>
-            <span>{f.title}{f.node_title && <span className="muted"> · {f.node_title}</span>}</span>
-            {f.proposal && f.node_id ? <a className="btn btn-sm btn-secondary" href={`#/proposals/${f.node_id}/${f.proposal.version}`}>Voorstel</a>
-              : f.node_id ? <a className="btn btn-sm btn-secondary" href={`#/library/${f.node_id}`}>Open</a> : null}
-          </div>))}</div>}
-      </>)}
-    </Card>);
+    <div className="ci tone-ok" role="status" data-flag="Analyse">
+      <span>{res!.findings.length === 0 ? res!.summary : <>{counts.map((c) => `${c.n} ${KIND[c.k].toLowerCase()}`).join(" · ")} · {made} {made === 1 ? "voorstel" : "voorstellen"} aangemaakt</>}</span>
+      <span>{res!.findings.length > 0 && <a className="btn btn-sm btn-primary" href="#/proposals">Naar Voorstellen</a>} <button className="btn btn-sm btn-secondary" onClick={a.clear}>Sluiten</button></span>
+    </div>);
 }
 
 type Ov = {
@@ -54,13 +56,16 @@ const date = (iso: string) => new Date(iso).toLocaleDateString("nl-NL", { day: "
 export function GovernOverview({ filter }: { filter?: string }) {
   const o = useApi<Ov>("/v1/overview/govern");
   const d = o.data;
+  const an = useAnalyze();
   const pct = d && d.items.total ? Math.round((d.items.ready / d.items.total) * 100) : null;
   const attention = d ? d.waiting.length + d.review_due.length + d.gaps.length : 0;
   return (
     <div className="stack">
       <PageHead title="Govern" text="Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina."
-        actions={<><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></>} />
+        actions={<><button className="btn btn-secondary" onClick={an.run} disabled={an.busy}
+          title="AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.">{an.busy ? "Analyseren…" : "✦ Analyseer met AI"}</button><a className="btn btn-secondary" href="#/proposals">Voorstellen</a><a className="btn btn-primary" href="#/library">Kennisbank</a></>} />
       <ErrorNote error={o.error} />
+      <AnalyzeStrip a={an} />
       {d && <>
         <div className="kpis">
           <Kpi label="Wachten op jou" value={d.waiting.length} pill={d.waiting.length ? "beoordeel" : "niets open"} sub="voorstellen" tone={toneCount(d.waiting.length)} href="#/proposals" />
@@ -75,7 +80,6 @@ export function GovernOverview({ filter }: { filter?: string }) {
         {filter === "gaps" && <Card title="Taken zonder versie">{d.gaps.length === 0 ? <p className="muted">Alle taken hebben een gepubliceerde versie.</p> :
           <div className="list att">{d.gaps.map((p) => <div className="ci tone-warn" data-flag="Zonder versie" key={p.id}><span>{p.title}{p.path && <span className="muted"> · {p.path}</span>}</span>
             <a className="btn btn-sm btn-secondary" href={`#/library/${p.id}`}>Open</a></div>)}</div>}</Card>}
-        <Analyze />
         <div className="grid2">
           <Card title="Klaar voor AI per afdeling">
             <DataTable label="Klaar voor AI per afdeling" rows={d.groups} rowKey={(k) => k.id} empty="Nog geen afdelingen met taken."
