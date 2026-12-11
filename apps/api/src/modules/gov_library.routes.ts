@@ -481,62 +481,6 @@ library.get("/contributable-nodes", async (c) => reply(c, await run(c, (tx) =>
     from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
     where gov_library.can(n.id, 'contribute') order by n.title`)));
 
-// Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
-library.post("/nodes/:id/versions/:v/publish", async (c) => {
-  const v = Number(c.req.param("v"));
-  if (!ids(c, "id") || !Number.isInteger(v)) return c.json(notFound, 404);
-  return reply(c, await run(c, async (tx) => {
-    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
-    const [target] = await tx`select status from gov_library.node_versions where node_id = ${c.req.param("id")} and version = ${v}`;
-    if (!target || !["draft", "proposed"].includes(target.status)) return null;
-    await tx`update gov_library.node_versions set status = 'superseded' where node_id = ${c.req.param("id")} and status = 'published'`;
-    return (await tx`update gov_library.node_versions set status = 'published', reviewed_at = now(), reviewed_by = app.current_user_id()
-      where node_id = ${c.req.param("id")} and version = ${v} returning version, status, reviewed_at`)[0];
-  }));
-});
-
-// Afwijzen: alleen eigenaar, alleen een voorstel, met reden. Afgewezen is definitief (trigger).
-library.post("/nodes/:id/versions/:v/reject", async (c) => {
-  const b = await body(c, z.object({ reason: z.string().trim().min(1).max(2000) }));
-  const v = Number(c.req.param("v"));
-  if (!ids(c, "id") || !Number.isInteger(v)) return c.json(notFound, 404);
-  if (!b.success) return c.json({ error: "invalid" }, 400);
-  return reply(c, await run(c, async (tx) => {
-    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
-    return (await tx`update gov_library.node_versions set status = 'rejected', review_note = ${b.data.reason},
-        reviewed_at = now(), reviewed_by = app.current_user_id()
-      where node_id = ${c.req.param("id")} and version = ${v} and status = 'proposed'
-      returning version, status, review_note`)[0];
-  }));
-});
-
-// Inbox: openstaande voorstellen op knopen waarvan deze gebruiker eigenaar is, oudste eerst.
-library.get("/proposals", async (c) => reply(c, await run(c, (tx) => tx`
-  select n.id as node_id, n.title, v.version, v.note, v.created_at, u.display_name as created_by,
-         (select p.version from gov_library.node_versions p where p.node_id = n.id and p.status = 'published') as published_version
-  from gov_library.node_versions v
-  join gov_library.nodes n on n.id = v.node_id
-  left join app.users u on u.id = v.created_by
-  where v.status = 'proposed' and gov_library.can(n.id, 'own')
-  order by v.created_at`)));
-
-// Reviewcyclus: eigenaar bevestigt dat de gepubliceerde versie nog klopt.
-library.post("/nodes/:id/review", async (c) => {
-  if (!ids(c, "id")) return c.json(notFound, 404);
-  return reply(c, await run(c, async (tx) => {
-    if (!(await tx`select gov_library.can(${c.req.param("id")}, 'own') as ok`)[0].ok) return null;
-    return (await tx`update gov_library.node_versions set reviewed_at = now(), reviewed_by = app.current_user_id()
-      where node_id = ${c.req.param("id")} and status = 'published' returning version, reviewed_at`)[0];
-  }));
-});
-
-// Pagina's waarvan de review verlopen is, voor wie eigenaar is.
-library.get("/review-due", async (c) => reply(c, await run(c, (tx) => tx`
-  select n.id, n.title, v.version, v.reviewed_at, v.reviewed_at + n.review_interval as due_at
-  from gov_library.nodes n join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
-  where n.review_interval is not null and v.reviewed_at + n.review_interval < now() and gov_library.can(n.id, 'own')
-  order by due_at`)));
-
 // ---------------------------------------------------------------------------
 // Toekenningen op een knoop: eigenaar of access.manage
 // ---------------------------------------------------------------------------

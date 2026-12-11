@@ -15,7 +15,7 @@ type Proposal = { node_id: string; title: string; version: number; note: string 
 type ImportItem = { id: string; title: string; parent_title: string; created_at: string; created_by_email: string | null; can_decide: boolean };
 
 export function Proposals({ node, version }: { node?: string; version?: string }) {
-  const list = useApi<Proposal[]>("/v1/library/proposals");
+  const list = useApi<Proposal[]>("/v1/proposals");
   const imports = useApi<ImportItem[]>("/v1/library/import-proposals");
   if (node === "import" && version) return <ImportReview id={version} />;
   if (node && version) return <Review node={node} version={Number(version)} onDone={() => { list.reload(); go("proposals"); }} />;
@@ -84,13 +84,13 @@ function Review({ node, version, onDone }: { node: string; version: number; onDo
                 onChange={(e) => setReason(e.target.value)} aria-label="Reden" />
               <div className="row">
                 <button className="btn btn-primary" disabled={!reason.trim()}
-                  onClick={() => act(`/v1/library/nodes/${node}/versions/${version}/reject`, { reason })}>Afwijzen</button>
+                  onClick={() => act(`/v1/nodes/${node}/versions/${version}/reject`, { reason })}>Afwijzen</button>
                 <button className="btn btn-quiet" onClick={() => setRejecting(false)}>Annuleren</button>
               </div>
             </div>
           ) : (
             <div className="row">
-              <button className="btn btn-primary" onClick={() => act(`/v1/library/nodes/${node}/versions/${version}/publish`)}>Goedkeuren en publiceren</button>
+              <button className="btn btn-primary" onClick={() => act(`/v1/nodes/${node}/versions/${version}/publish`)}>Goedkeuren en publiceren</button>
               <button className="btn btn-secondary" onClick={() => setRejecting(true)}>Afwijzen…</button>
             </div>
           )}

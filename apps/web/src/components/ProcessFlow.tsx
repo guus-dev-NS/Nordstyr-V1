@@ -27,7 +27,7 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
   // Wacht: open het voorstel als je dat mag beoordelen, anders het onderdeel zelf.
   const openWaiting = async (id: string) => {
     try {
-      const list = await api<{ node_id: string; version: number }[]>("/v1/library/proposals");
+      const list = await api<{ node_id: string; version: number }[]>("/v1/proposals");
       const p = list.find((x) => x.node_id === id);
       go(p ? `proposals/${id}/${p.version}` : `library/${id}`);
     } catch { go(`library/${id}`); }

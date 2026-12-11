@@ -153,6 +153,50 @@ export const govLibrary: GovernanceModule = {
     return items as never;
   },
 
+  async proposals(tx) {
+    return (await tx`
+      select n.id as node_id, n.title, v.version, v.note, v.created_at, u.display_name as created_by,
+             (select p.version from gov_library.node_versions p where p.node_id = n.id and p.status = 'published') as published_version
+      from gov_library.node_versions v
+      join gov_library.nodes n on n.id = v.node_id
+      left join app.users u on u.id = v.created_by
+      where v.status = 'proposed' and gov_library.can(n.id, 'own')
+      order by v.created_at`) as never;
+  },
+
+  async reviewDue(tx) {
+    return (await tx`
+      select n.id, n.title, v.version, v.reviewed_at, v.reviewed_at + n.review_interval as due_at
+      from gov_library.nodes n join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+      where n.review_interval is not null and v.reviewed_at + n.review_interval < now() and gov_library.can(n.id, 'own')
+      order by due_at`) as never;
+  },
+
+  // Publiceren: alleen eigenaar. Vorige gepubliceerde versie wordt superseded.
+  async publish(tx, id, v) {
+    if (!(await tx`select gov_library.can(${id}, 'own') as ok`)[0].ok) return null;
+    const [target] = await tx`select status from gov_library.node_versions where node_id = ${id} and version = ${v}`;
+    if (!target || !["draft", "proposed"].includes(target.status)) return null;
+    await tx`update gov_library.node_versions set status = 'superseded' where node_id = ${id} and status = 'published'`;
+    return (await tx`update gov_library.node_versions set status = 'published', reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${id} and version = ${v} returning version, status, reviewed_at`)[0] as never ?? null;
+  },
+
+  // Afwijzen: alleen eigenaar, alleen een voorstel. Afgewezen is definitief (trigger).
+  async reject(tx, id, v, reason) {
+    if (!(await tx`select gov_library.can(${id}, 'own') as ok`)[0].ok) return null;
+    return (await tx`update gov_library.node_versions set status = 'rejected', review_note = ${reason},
+        reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${id} and version = ${v} and status = 'proposed'
+      returning version, status, review_note`)[0] as never ?? null;
+  },
+
+  async confirmReview(tx, id) {
+    if (!(await tx`select gov_library.can(${id}, 'own') as ok`)[0].ok) return null;
+    return (await tx`update gov_library.node_versions set reviewed_at = now(), reviewed_by = app.current_user_id()
+      where node_id = ${id} and status = 'published' returning version, reviewed_at`)[0] as never ?? null;
+  },
+
   async overview(tx) {
     const waiting = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v
       join gov_library.nodes n on n.id = v.node_id where v.status = 'proposed' and gov_library.can(n.id, 'own')

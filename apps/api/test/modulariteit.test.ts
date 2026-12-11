@@ -37,17 +37,17 @@ const WEB_NAME_ALLOWLIST: Record<string, number> = {
 };
 // Bestaande lekken web: aantal directe "/v1/library"-aanroepen per bestand.
 const WEB_LIBRARY_CALLS: Record<string, number> = {
-  "apps/web/src/App.tsx": 1,
-  "apps/web/src/components/ProcessFlow.tsx": 1,
+  "apps/web/src/App.tsx": 0,
+  "apps/web/src/components/ProcessFlow.tsx": 0,
     "apps/web/src/pages/ImportReview.tsx": 3,
   "apps/web/src/pages/FlowEditor.tsx": 5,
   "apps/web/src/api.ts": 1,
-  "apps/web/src/pages/Proposals.tsx": 6,
+  "apps/web/src/pages/Proposals.tsx": 3,
   "apps/web/src/components/flowEdit.ts": 1,
   "apps/web/src/pages/Structure.tsx": 2,
   "apps/web/src/pages/Capture.tsx": 4,
-  "apps/web/src/pages/Home.tsx": 3,
-  "apps/web/src/pages/Library.tsx": 20,
+  "apps/web/src/pages/Home.tsx": 1,
+  "apps/web/src/pages/Library.tsx": 16,
   "apps/web/src/pages/Visibility.tsx": 8,
   "apps/web/src/pages/DrawProcess.tsx": 2,};
 

@@ -85,8 +85,8 @@ function CaptureTile() {
 }
 
 function GovernTile() {
-  const p = useApi<Proposal[]>("/v1/library/proposals");
-  const d = useApi<Due[]>("/v1/library/review-due");
+  const p = useApi<Proposal[]>("/v1/proposals");
+  const d = useApi<Due[]>("/v1/review-due");
   const open = p.data?.length ?? 0, due = d.data?.length ?? 0;
   return <Tile pillar="Govern" title={open === 1 ? "voorstel wacht op jou" : "voorstellen wachten op jou"} count={p.data ? open : "–"}
     link="#/proposals" linkLabel="Voorstellen beoordelen"><ErrorNote error={p.error ?? d.error} />

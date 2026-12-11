@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import { cors } from "hono/cors";
 import { verifyToken, type Identity } from "./auth.js";
 import { withContext } from "./db.js";
@@ -84,6 +85,30 @@ app.post("/v1/notifications/seen", async (c) => {
     values (app.current_tenant(), app.current_user_id(), now())
     on conflict (tenant_id, user_id) do update set seen_at = now()`);
   return c.body(null, 204);
+});
+
+// Werkbak en reviewcyclus: de module levert en wijzigt, de kern routeert. Geen module of geen recht = 404/lege lijst.
+app.get("/v1/proposals", async (c) => c.json(await run(c, async (tx) => (await governanceFor(tx))?.proposals?.(tx) ?? [])));
+app.get("/v1/review-due", async (c) => c.json(await run(c, async (tx) => (await governanceFor(tx))?.reviewDue?.(tx) ?? [])));
+app.post("/v1/nodes/:id/versions/:v/publish", async (c) => {
+  const v = Number(c.req.param("v")), id = c.req.param("id");
+  if (!UUID.test(id) || !Number.isInteger(v)) return c.json(notFound, 404);
+  const r = await run(c, async (tx) => (await governanceFor(tx))?.publish?.(tx, id, v) ?? null);
+  return r ? c.json(r) : c.json(notFound, 404);
+});
+app.post("/v1/nodes/:id/versions/:v/reject", async (c) => {
+  const v = Number(c.req.param("v")), id = c.req.param("id");
+  if (!UUID.test(id) || !Number.isInteger(v)) return c.json(notFound, 404);
+  const b = z.object({ reason: z.string().trim().min(1).max(2000) }).safeParse(await c.req.json().catch(() => null));
+  if (!b.success) return c.json({ error: "invalid" }, 400);
+  const r = await run(c, async (tx) => (await governanceFor(tx))?.reject?.(tx, id, v, b.data.reason) ?? null);
+  return r ? c.json(r) : c.json(notFound, 404);
+});
+app.post("/v1/nodes/:id/review", async (c) => {
+  const id = c.req.param("id");
+  if (!UUID.test(id)) return c.json(notFound, 404);
+  const r = await run(c, async (tx) => (await governanceFor(tx))?.confirmReview?.(tx, id) ?? null);
+  return r ? c.json(r) : c.json(notFound, 404);
 });
 
 // Inhoud komt uit de governance-module van de tenant (nu de kennisbank). Geen module, geen recht
