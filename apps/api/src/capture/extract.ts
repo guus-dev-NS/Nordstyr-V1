@@ -1,6 +1,7 @@
 // Capture-adapter 'upload': zet een document om naar Markdown. Stap 1 van documentimport, zonder taalmodel;
 // extractie met een taalmodel (stappen, rollen, uitzonderingen) komt als volgende adapter achter dit contract.
 import { docxToMarkdown } from "./docx.js";
+import { xlsxToText } from "./xlsx.js";
 import { extractText, getDocumentProxy } from "unpdf";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -17,6 +18,20 @@ export async function toMarkdown(name: string, bytes: Uint8Array): Promise<Extra
     else if (k === "pdf") text = (await extractText(await getDocumentProxy(bytes), { mergePages: false })).text
       .map((p) => p.trim()).filter(Boolean).join("\n\n");
     else text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { ok: false, error: "unreadable" };
+  }
+  text = tidy(text);
+  return text ? { ok: true, text } : { ok: false, error: "empty" };
+}
+
+/** Tekst voor AI uit een document in Richtlijnen & bronnen: alles wat toMarkdown kan, plus csv en xlsx. */
+export async function toText(name: string, bytes: Uint8Array): Promise<Extracted> {
+  const k = name.toLowerCase().match(/\.(xlsx|csv)$/)?.[1];
+  if (!k) return toMarkdown(name, bytes);
+  let text: string;
+  try {
+    text = k === "xlsx" ? xlsxToText(bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     return { ok: false, error: "unreadable" };
   }

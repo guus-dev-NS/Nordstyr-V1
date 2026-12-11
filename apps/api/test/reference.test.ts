@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setModule, setup, teardown, token } from "./fixture.js";
 import { memoryStore, setFileStore } from "../src/capture/store.js";
+import { strToU8, zipSync } from "fflate";
 
 const { app } = await import("../src/app.js");
 
@@ -21,9 +22,9 @@ beforeAll(async () => {
 afterAll(async () => { setFileStore(undefined); await teardown(ids); });
 const store = memoryStore();
 setFileStore(store);
-const upload = (item: string, who: string, name: string, bytes = "inhoud") => {
+const upload = (item: string, who: string, name: string, bytes: string | Uint8Array = "inhoud") => {
   const form = new FormData();
-  form.append("file", new File([bytes], name));
+  form.append("file", new File([bytes as BlobPart], name));
   return app.request(`/v1/reference/items/${item}/documents`, { method: "POST", headers: { authorization: `Bearer ${tk[who]}` }, body: form });
 };
 
@@ -95,6 +96,29 @@ describe("Richtlijnen & bronnen", () => {
     expect((await call("DELETE", `/v1/reference/items/${item}/documents/${doc.id}`, "owner")).status).toBe(204);
     expect(store.files.size).toBe(0);
     expect((await upload(item, "owner", "beleid.md")).status).toBe(201);
+  });
+
+  it("documenttekst: bij upload gelezen voor AI, eigenaar leest opnieuw, lezer niet", async () => {
+    const md = await (await upload(item, "owner", "verlofbeleid.md", "# Verlof\n\nWerknemers krijgen 25 vakantiedagen.")).json();
+    expect(md.text_status).toBe("ok");
+    const xlsx = zipSync({
+      "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="Dagen" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
+      "xl/sharedStrings.xml": strToU8("<sst><si><t>Dienstjaren</t></si><si><t>Extra dagen</t></si></sst>"),
+      "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>' +
+        '<row r="2"><c r="A2"><v>10</v></c><c r="B2"><v>2</v></c></row></sheetData></worksheet>'),
+    });
+    const x = await (await upload(item, "owner", "staffel.xlsx", xlsx)).json();
+    expect(x.text_status).toBe("ok");
+    const png = await (await upload(item, "owner", "logo.png", "png")).json();
+    expect(png.text_status).toBe("unsupported");
+    const seen = await json("GET", `/v1/reference/items/${item}`, "reader");
+    expect(Object.fromEntries(seen.documents.map((d: { file_name: string; text_status: string }) => [d.file_name, d.text_status])))
+      .toMatchObject({ "verlofbeleid.md": "ok", "staffel.xlsx": "ok", "logo.png": "unsupported" });
+    expect((await call("POST", `/v1/reference/items/${item}/documents/${x.id}/text`, "reader")).status).toBe(404);
+    expect((await call("POST", `/v1/reference/items/${item}/documents/${x.id}/text`, "other")).status).toBe(404);
+    expect(await json("POST", `/v1/reference/items/${item}/documents/${x.id}/text`, "owner"))
+      .toMatchObject({ id: x.id, text_status: "ok", truncated: false });
   });
 
   it("andere tenant en uitgeschakelde module: 404", async () => {

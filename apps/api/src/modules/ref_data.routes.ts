@@ -8,6 +8,7 @@ import type { Identity } from "../auth.js";
 import { withContext, type Tx } from "../db.js";
 import { SOURCE_ADAPTERS } from "../sources/registry.js";
 import { fileStore, sha256Hex } from "../capture/store.js";
+import { MAX_IMPORT_BYTES, toText } from "../capture/extract.js";
 
 type Env = { Variables: { identity: Identity } };
 export const reference = new Hono<Env>();
@@ -167,8 +168,9 @@ reference.get("/items/:id", async (c) => {
     const sources = await tx`select id, adapter, system, label, ref, created_at from ref_data.sources
       where item_id = ${item.id} order by created_at`;
     const documents = await tx`select d.id, d.file_name, d.mime_type, d.size_bytes, d.created_at,
-        coalesce(u.display_name, u.email) as created_by
+        coalesce(u.display_name, u.email) as created_by, coalesce(t.status, 'pending') as text_status
       from ref_data.documents d left join app.users u on u.id = d.created_by
+      left join ref_data.document_texts t on t.document_id = d.id
       where d.item_id = ${item.id} order by d.created_at`;
     return { ...item, versions, sources, documents };
   }));
@@ -264,6 +266,15 @@ export const DOCUMENT_TYPES: Record<string, string> = {
   md: "text/markdown", txt: "text/plain", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
 };
 const docStore = () => fileStore(process.env, "reference");
+// Tekst voor AI (get_context): bij upload uit het bestand gehaald. Groter dan 10 MB lezen we niet (rekentijd op Edge);
+// het document blijft dan wel te downloaden. Status zegt waarom er geen tekst is.
+export const MAX_TEXT_CHARS = 300_000;
+export async function documentText(name: string, bytes: Uint8Array) {
+  if (bytes.length > MAX_IMPORT_BYTES) return { status: "too_large", text: "", truncated: false };
+  const r = await toText(name, bytes);
+  if (!r.ok) return { status: r.error, text: "", truncated: false };
+  return { status: "ok", text: r.text.slice(0, MAX_TEXT_CHARS), truncated: r.text.length > MAX_TEXT_CHARS };
+}
 async function removeFiles(paths: string[]) {
   const store = docStore();
   if (store) await Promise.all(paths.map((p) => store.remove(p)));
@@ -287,10 +298,16 @@ reference.post("/items/:id/documents", async (c) => {
   await store.put(path, bytes, mime);
   try {
     const sha = await sha256Hex(bytes);
-    const row = await run(c, async (tx) => (await tx`insert into ref_data.documents
-        (tenant_id, item_id, file_name, mime_type, size_bytes, sha256, storage_path, created_by)
-      values (app.current_tenant(), ${c.req.param("id")}, ${name}, ${mime}, ${bytes.length}, ${sha}, ${path}, app.current_user_id())
-      returning id, file_name, mime_type, size_bytes, created_at`)[0]);
+    const text = await documentText(name, bytes);
+    const row = await run(c, async (tx) => {
+      const [d] = await tx`insert into ref_data.documents
+          (tenant_id, item_id, file_name, mime_type, size_bytes, sha256, storage_path, created_by)
+        values (app.current_tenant(), ${c.req.param("id")}, ${name}, ${mime}, ${bytes.length}, ${sha}, ${path}, app.current_user_id())
+        returning id, file_name, mime_type, size_bytes, created_at`;
+      if (d) await tx`insert into ref_data.document_texts (tenant_id, document_id, status, text, truncated)
+        values (app.current_tenant(), ${d.id}, ${text.status}, ${text.text}, ${text.truncated})`;
+      return d ? { ...d, text_status: text.status } : d;
+    });
     if (!row) await store.remove(path);
     return reply(c, row, 201);
   } catch (e) {
@@ -308,6 +325,23 @@ reference.get("/items/:id/documents/:did", async (c) => {
   return new Response(file.bytes as BodyInit, { headers: { "content-type": doc.mime_type,
     "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
     "x-content-type-options": "nosniff", "cache-control": "private, no-store" } });
+});
+
+// Tekst opnieuw lezen uit het origineel (backfill voor documenten van vóór de tekstextractie). Alleen de eigenaar (RLS).
+reference.post("/items/:id/documents/:did/text", async (c) => {
+  if (!ids(c, "id", "did")) return c.json(notFound, 404);
+  const doc = await run(c, async (tx) => (await tx`select d.id, d.file_name, d.storage_path from ref_data.documents d
+    where d.id = ${c.req.param("did")} and d.item_id = ${c.req.param("id")} and ref_data.owns_item(d.item_id)`)[0]);
+  if (!doc) return c.json(notFound, 404);
+  const file = await docStore()?.get(doc.storage_path);
+  if (!file) return c.json({ error: "storage", message: "Origineel niet gevonden in de opslag." }, 503);
+  const text = await documentText(doc.file_name, file.bytes);
+  await run(c, async (tx) => {
+    await tx`delete from ref_data.document_texts where document_id = ${doc.id}`;
+    await tx`insert into ref_data.document_texts (tenant_id, document_id, status, text, truncated)
+      values (app.current_tenant(), ${doc.id}, ${text.status}, ${text.text}, ${text.truncated})`;
+  });
+  return c.json({ id: doc.id, text_status: text.status, truncated: text.truncated });
 });
 
 reference.delete("/items/:id/documents/:did", async (c) => {

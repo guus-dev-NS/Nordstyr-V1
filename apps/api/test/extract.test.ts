@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { toMarkdown } from "../src/capture/extract.js";
+import { toMarkdown, toText } from "../src/capture/extract.js";
 
 const fixture = (f: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)));
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -110,5 +110,25 @@ describe("Opslag origineel", () => {
     expect(seen[0].url).toBe("https://x.supabase.co/storage/v1/object/imports/t1/abc");
     expect(seen[0].headers).toMatchObject({ apikey: "sb_secret_x", "x-upsert": "false" });
     expect(seen[0].headers).not.toHaveProperty("authorization");
+  });
+});
+
+describe("toText (richtlijnen & bronnen)", () => {
+  it("Excel: werkbladnaam en rijen, gedeelde en inline tekst, entiteiten", async () => {
+    const x = zipSync({
+      "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="Kosten &amp; baten" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="/xl/worksheets/sheet1.xml"/></Relationships>'),
+      "xl/sharedStrings.xml": strToU8("<sst><si><t>Post</t></si><si><r><t>Bed</t></r><r><t>rag</t></r></si></sst>"),
+      "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row>' +
+        '<row><c t="inlineStr"><is><t>Reis &lt;NL&gt;</t></is></c><c><v>12.5</v></c></row><row><c/></row></sheetData></worksheet>'),
+    });
+    expect(await toText("a.xlsx", x)).toEqual({ ok: true, text: "## Kosten & baten\nPost | Bedrag\nReis <NL> | 12.5" });
+  });
+  it("CSV als tekst; overige formaten via toMarkdown; kapot of leeg", async () => {
+    expect(await toText("a.csv", strToU8("naam;dagen\nJan;25\n"))).toEqual({ ok: true, text: "naam;dagen\nJan;25" });
+    expect((await toText("a.md", strToU8("# Kop"))).ok).toBe(true);
+    expect(await toText("a.xlsx", strToU8("geen zip"))).toEqual({ ok: false, error: "unreadable" });
+    expect(await toText("a.csv", new Uint8Array())).toEqual({ ok: false, error: "empty" });
+    expect(await toText("a.png", strToU8("x"))).toEqual({ ok: false, error: "unsupported" });
   });
 });
