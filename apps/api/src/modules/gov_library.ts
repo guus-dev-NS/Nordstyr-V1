@@ -127,6 +127,11 @@ export const govLibrary: GovernanceModule = {
 
   // Meldingen (bel): afgeleid uit voorstellen, reviewdatum en besluiten, laatste 30 dagen. Alleen wat deze gebruiker
   // mag zien: voorstel/review voor wie eigenaar is, besluit voor de voorsteller. Titel alleen als de pagina leesbaar is.
+  async ownsAnything(tx) {
+    const [{ ok }] = await tx`select exists (select 1 from gov_library.effective_access
+      where user_id = app.current_user_id() and permission = 'own') as ok`;
+    return ok;
+  },
   async notifications(tx) {
     const items = await tx`
       with ev as (

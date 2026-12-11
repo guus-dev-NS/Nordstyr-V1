@@ -561,21 +561,6 @@ library.get("/nodes/:id/audience", async (c) => {
   }));
 });
 
-// Keuzelijsten om zichtbaarheid toe te kennen: personen, groepen, rollen, afdelingen, niveaus.
-// Alleen voor wie ergens eigenaar is of access.manage heeft; anders 404.
-library.get("/directory", async (c) => reply(c, await run(c, async (tx) => {
-  const [{ ok }] = await tx`select app.has_permission('access.manage') or exists (select 1 from gov_library.effective_access
-    where user_id = app.current_user_id() and permission = 'own') as ok`;
-  if (!ok) return null;
-  const [users, groups, roles, departments, levels] = await Promise.all([
-    tx`select id, coalesce(display_name, email) as name from app.users where status = 'active' order by 2`,
-    tx`select id, name from app.groups order by name`,
-    tx`select id, name from app.roles order by name`,
-    tx`select id, name, parent_id from app.departments order by name`,
-    tx`select id, name, rank from app.org_levels order by rank`]);
-  return { users, groups, roles, departments, levels };
-})));
-
 library.delete("/nodes/:id/grants/:gid", async (c) => {
   if (!ids(c, "id", "gid")) return c.json(notFound, 404);
   const r = await run(c, (tx) => tx`delete from gov_library.grants where id = ${c.req.param("gid")}
