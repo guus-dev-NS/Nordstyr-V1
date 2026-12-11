@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export const Card = ({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) => (
   <section className="card stack">
@@ -53,5 +53,81 @@ export function Progress({ label, done, total, href, note, norm }: { label: stri
       <span className="bar-track" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <span className="bar-fill" style={{ width: `${pct}%` }} />{norm && <span className="bar-norm" title="Norm 80%" />}</span>
       <small>{done} van {total}{note ? <> · {note}</> : null}</small>
+    </div>);
+}
+
+/** Statuspil volgens de kleurregels (PR 114): groen/oranje/rood alleen voor echte status, anders neutraal. */
+export const StatusPill = ({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) =>
+  <span className={`pill tone-${tone}`}>{children}</span>;
+
+/** Paginakop: titel + korte tekst links, teller/pil naast de titel, acties rechtsboven. */
+export function PageHead({ title, text, count, pill, actions }:
+  { title: ReactNode; text?: ReactNode; count?: number; pill?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="page-head">
+      <div className="page-head-main">
+        <h1>{title}{count !== undefined && <span className="count page-head-count">{count}</span>}{pill}</h1>
+        {text && <p className="muted">{text}</p>}
+      </div>
+      {actions && <div className="page-head-actions">{actions}</div>}
+    </header>);
+}
+
+export type TabItem = { key: string; label: ReactNode; href?: string; count?: number };
+/** Tabs: met href zijn het links (route), zonder href knoppen (onSelect). */
+export function Tabs({ tabs, active, onSelect, label = "Pagina" }:
+  { tabs: TabItem[]; active: string; onSelect?: (key: string) => void; label?: string }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {tabs.map((t) => {
+        const cur = t.key === active ? "page" : undefined;
+        const body = <>{t.label}{t.count !== undefined && <span className="count">{t.count}</span>}</>;
+        return t.href
+          ? <a key={t.key} className="tab" href={t.href} aria-current={cur}>{body}</a>
+          : <button key={t.key} type="button" className="tab" aria-current={cur} onClick={() => onSelect?.(t.key)}>{body}</button>;
+      })}
+    </nav>);
+}
+
+export type RowAction = { label: string; onClick?: () => void; href?: string; danger?: boolean };
+export type Column<T> = { key: string; header: string; render: (row: T) => ReactNode };
+export type TableFilter<T> = { key: string; label: string; test: (row: T) => boolean };
+
+/** Tabel met zoeken, filterchips, ⋯-rijmenu en resultaatteller. Zoeken en filteren gebeuren lokaal. */
+export function DataTable<T>({ rows, columns, rowKey, searchText, filters = [], rowActions, empty = "Niets gevonden.", label = "Tabel" }: {
+  rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string;
+  searchText?: (row: T) => string; filters?: TableFilter<T>[];
+  rowActions?: (row: T) => RowAction[]; empty?: ReactNode; label?: string;
+}) {
+  const [q, setQ] = useState("");
+  const [on, setOn] = useState<string | null>(null);
+  const f = filters.find((x) => x.key === on);
+  const needle = q.trim().toLowerCase();
+  const shown = rows.filter((r) => (!f || f.test(r)) && (!needle || !searchText || searchText(r).toLowerCase().includes(needle)));
+  return (
+    <div className="data-table stack">
+      {(searchText || filters.length > 0) && <div className="dt-bar">
+        {searchText && <input type="search" className="dt-search" placeholder="Zoeken" aria-label={`Zoek in ${label}`} value={q} onChange={(e) => setQ(e.target.value)} />}
+        {filters.length > 0 && <div className="chips" role="group" aria-label="Filter">
+          {filters.map((x) => <button key={x.key} type="button" className="chip" aria-pressed={on === x.key} onClick={() => setOn(on === x.key ? null : x.key)}>{x.label}</button>)}
+        </div>}
+        <span className="muted dt-count" role="status">{shown.length === rows.length ? `${rows.length} resultaten` : `${shown.length} van ${rows.length}`}</span>
+      </div>}
+      {shown.length === 0 ? <p className="muted">{empty}</p> :
+        <table aria-label={label}>
+          <thead><tr>{columns.map((c) => <th key={c.key} scope="col">{c.header}</th>)}{rowActions && <th scope="col"><span className="sr-only">Acties</span></th>}</tr></thead>
+          <tbody>{shown.map((r) => {
+            const acts = rowActions?.(r) ?? [];
+            return <tr key={rowKey(r)}>
+              {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
+              {rowActions && <td className="dt-act">{acts.length > 0 && <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) e.currentTarget.removeAttribute("open"); }}>
+                <summary className="btn btn-quiet btn-sm" aria-label={`Meer acties: ${rowKey(r)}`}>⋯</summary>
+                <div className="flow-menu-pop" role="menu">{acts.map((a) => a.href
+                  ? <a key={a.label} role="menuitem" className={`flow-mi${a.danger ? " flow-mi-bad" : ""}`} href={a.href}>{a.label}</a>
+                  : <button key={a.label} type="button" role="menuitem" className={`flow-mi${a.danger ? " flow-mi-bad" : ""}`} onClick={a.onClick}>{a.label}</button>)}</div>
+              </details>}</td>}
+            </tr>;
+          })}</tbody>
+        </table>}
     </div>);
 }
