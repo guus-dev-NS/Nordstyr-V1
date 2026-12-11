@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type FlowItem } from "../api";
 import { go } from "../router";
 import { buildGraph } from "./flowGraph";
-import { layout, type Placed } from "./flowLayout";
+import { applyLook, layout, type Placed } from "./flowLayout";
 
 const BADGE = { ready: ["sb-ready", "✓"], waiting: ["sb-wait", "…"], gap: ["sb-gap", "!"] } as const;
 const STATE = { ready: "klaar voor AI", waiting: "wacht op goedkeuring", gap: "nog niet beschreven" } as const;
@@ -17,7 +17,11 @@ export default function ProcessFlow({ items, title, noun, preview = false }: { i
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    layout(buildGraph(items)).then((p) => { if (live) setPlaced(p); }, () => { if (live) setError("Het schema kon niet worden opgebouwd."); });
+    layout(buildGraph(items)).then((p) => {
+      if (!live) return;
+      const own = new Map(items.filter((i) => i.x != null && i.y != null).map((i) => [i.id, { x: i.x!, y: i.y! }]));
+      setPlaced(applyLook(p, own));
+    }, () => { if (live) setError("Het schema kon niet worden opgebouwd."); });
     return () => { live = false; };
   }, [items]);
   if (error) return <p className="muted">{error}</p>;

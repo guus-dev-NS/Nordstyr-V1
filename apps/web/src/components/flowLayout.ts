@@ -31,6 +31,50 @@ async function engine(): Promise<ELK> {
   return new Bundled();
 }
 
+type Pt = [number, number];
+type Box = { x: number; y: number; w: number; h: number };
+const mid = (b: Box, side: "t" | "r" | "b" | "l"): Pt => side === "t" ? [b.x + b.w / 2, b.y] : side === "b" ? [b.x + b.w / 2, b.y + b.h] : side === "l" ? [b.x, b.y + b.h / 2] : [b.x + b.w, b.y + b.h / 2];
+/** Het punt waar een lijn van het midden van `b` naar `to` de rand van het blok raakt. */
+function clip(b: Box, to: Pt): Pt {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = to[0] - cx, dy = to[1] - cy;
+  if (!dx && !dy) return [cx, cy];
+  const t = Math.min(dx ? (b.w / 2) / Math.abs(dx) : Infinity, dy ? (b.h / 2) / Math.abs(dy) : Infinity);
+  return [cx + dx * t, cy + dy * t];
+}
+
+/** Zet opgeslagen uiterlijk over de elkjs-plaatsing: eigen blokposities, tekst op pijlen, vaste kanten en één knik.
+ * Een pijl waarvan een blok vrij staat of die een knik/kant heeft, wordt rechtstreeks getekend (elkjs kent die plek niet);
+ * de overige pijlen houden hun elkjs-route. Knikken staan in dezelfde coördinaten als de editor. */
+export function applyLook(p: Placed, own: Map<string, { x: number; y: number }>): Placed {
+  const nodes = p.nodes.map((n) => { const o = own.get(n.id); return o ? { ...n, x: o.x, y: o.y } : n; });
+  const box = new Map(nodes.map((n) => [n.id, n as Box]));
+  const edges = p.edges.map((e) => {
+    const look = e.look ?? null, a = box.get(e.from), b = box.get(e.to);
+    const text = e.branch ? e.label : look?.label || e.label;
+    const bend: Pt | null = look?.bx != null && look.by != null ? [look.bx, look.by] : null;
+    const moved = own.has(e.from) || own.has(e.to);
+    if (!a || !b || !(moved || bend || look?.from || look?.to)) {
+      return { ...e, label: text, lx: text && e.lx === undefined ? (e.points[0]?.[0] ?? 0) : e.lx, ly: text && e.ly === undefined ? (e.points[0]?.[1] ?? 0) : e.ly };
+    }
+    const cb: Pt = [b.x + b.w / 2, b.y + b.h / 2], ca: Pt = [a.x + a.w / 2, a.y + a.h / 2];
+    const start = look?.from ? mid(a, look.from) : clip(a, bend ?? cb);
+    const stop = look?.to ? mid(b, look.to) : clip(b, bend ?? ca);
+    const points: Pt[] = bend ? [start, bend, stop] : [start, stop];
+    const at = bend ?? [(start[0] + stop[0]) / 2, (start[1] + stop[1]) / 2];
+    return { ...e, label: text, points, lx: at[0], ly: at[1] - 4 };
+  });
+  // Doek groter maken als iets buiten de oude maat valt of negatief staat; alles opschuiven zodat niets wordt afgesneden.
+  const xs = [...nodes.flatMap((n) => [n.x, n.x + n.w]), ...edges.flatMap((e) => e.points.map((q) => q[0]))];
+  const ys = [...nodes.flatMap((n) => [n.y, n.y + n.h]), ...edges.flatMap((e) => e.points.map((q) => q[1]))];
+  const pad = 8, ox = Math.min(0, ...xs) - pad, oy = Math.min(0, ...ys) - pad;
+  const sx = ox < -pad ? -ox - pad : 0, sy = oy < -pad ? -oy - pad : 0;
+  const w = Math.max(p.width, Math.ceil(Math.max(...xs) + pad + sx)), h = Math.max(p.height, Math.ceil(Math.max(...ys) + pad + sy));
+  if (!sx && !sy) return { ...p, nodes, edges, width: w, height: h };
+  return { width: w, height: h,
+    nodes: nodes.map((n) => ({ ...n, x: n.x + sx, y: n.y + sy })),
+    edges: edges.map((e) => ({ ...e, points: e.points.map((q): Pt => [q[0] + sx, q[1] + sy]), lx: e.lx === undefined ? e.lx : e.lx + sx, ly: e.ly === undefined ? e.ly : e.ly + sy })) };
+}
+
 export async function layout(g: Graph): Promise<Placed> {
   elk ??= engine();
   const e = await elk;
