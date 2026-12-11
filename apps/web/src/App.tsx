@@ -176,7 +176,7 @@ function Shell() {
           {section === "import" && (a === "teken" ? <DrawProcess /> : <Capture />)}
           {section === "platform" && platform && <Platform id={a} />}
           {section === "admin" && <div className="settings">
-            <div className="head"><h1>Instellingen</h1></div>
+            {(a === "reference" || a === "audit") && <div className="head"><h1>Instellingen</h1></div>}
             {a === "people" && <People id={b} />}
             {a === "reference" && <Reference cabinet={b} item={route[3]} />}
             {a === "ai-model" && <AiModel />}
