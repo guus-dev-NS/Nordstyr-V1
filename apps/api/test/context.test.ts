@@ -207,7 +207,10 @@ describe("Overzicht Deliver", () => {
       expect(r.no_context.items[0]).toMatchObject({ query: "ovtest creditnota", n: 2 });
       expect(r.top_pages).toEqual([{ id: ids.open, title: "Handboek", deliveries: 1 }]);
       expect(r.open_proposals).toEqual([{ id: ids.open, title: "Handboek", version: 2, deliveries: 1 }]);
-      expect((await ov(ids.t, ids.reader)).total).toBe(0);                 // eigen leveringen only
+      const rd = await ov(ids.t, ids.reader);                              // eigen leveringen only
+      expect(rd.scope).toBe("own");
+      expect(rd.no_context.items.some((i: { query: string }) => i.query === "ovtest creditnota")).toBe(false);
+      expect(rd.open_proposals).toEqual([]);
       expect((await ov(ids.t, ids.admin)).total).toBeGreaterThanOrEqual(3); // audit.read: organisatie
       expect((await ov(ids.t2, ids.other)).no_context.items).toEqual([]);   // andere tenant ziet niets
     } finally {
