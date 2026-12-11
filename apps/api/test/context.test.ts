@@ -242,8 +242,9 @@ describe("Test de context (webapp)", () => {
     const mine = (await get(ids.t, ids.reader)).items as string[];
     expect(mine.length).toBeGreaterThan(0);
     expect(mine.length).toBeLessThanOrEqual(3);
-    expect(mine).toContain("Klachtenproces");
-    expect((await get(ids.t2, ids.other)).items).not.toContain("Klachtenproces");
+    const r = await (await ask(ids.t, ids.reader, { question: mine[0] })).json();   // de chip levert direct die pagina
+    expect(r.pages.map((p: { title: string }) => p.title)).toContain(mine[0]);
+    for (const t of (await get(ids.t2, ids.other)).items as string[]) expect(mine).not.toContain(t);
   });
 
   it("andere tenant krijgt niets; ongeldige vraag = 400", async () => {
