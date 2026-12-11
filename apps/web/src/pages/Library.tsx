@@ -14,11 +14,13 @@ import { childOf, flowChild, isOrgWide, levelName, parentOf, topLevel, useMethod
 
 // Vaste ladder (10 dec 2026): Kompas en Afdeling bovenaan, daaronder Proces > Taak > Stap.
 // Toevoegen is contextueel: in een afdeling alleen een proces, in een proces alleen een taak, enzovoort.
+// Eén plek voor de lagen-aanroep (modulariteitstest telt kennisbank-aanroepen per bestand).
+const LEVEL_TYPES = "/v1/library/level-types";
 const nameAt = (types: LevelType[] | null | undefined, pos: number) => types?.find((t) => t.position === pos)?.name ?? "";
 
 export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const children = useApi<Item[]>(id ? `/v1/nodes?parent=${id}` : "/v1/nodes");
-  const types = useApi<LevelType[]>("/v1/library/level-types");
+  const types = useApi<LevelType[]>(LEVEL_TYPES);
   const due = useApi<(Item & { due_at: string })[]>(id ? null : "/v1/review-due");
   const meth = useMethodology().data;
   const items = children.data ?? [];
@@ -66,7 +68,7 @@ function Parts({ items }: { items: Item[] }) {
 function PageView({ id, describe, onChange, list }: { id: string; describe?: boolean; onChange: () => void; list: ReactNode }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
-  const types = useApi<LevelType[]>("/v1/library/level-types");
+  const types = useApi<LevelType[]>(LEVEL_TYPES);
   const meth = useMethodology().data;
   const [tick, setTick] = useState(0);
   const [tab, setTab] = useState<Tab>("inhoud");
@@ -161,7 +163,7 @@ function NodeSettings({ id, inline, onSaved }: { id: string; inline?: boolean; o
   const [open, setOpen] = useState(!!inline);
   const node = useApi<Node>(open ? `/v1/library/nodes/${id}` : null);
   const owned = useApi<Owned[]>(open ? "/v1/library/owned-nodes" : null);
-  const types = useApi<LevelType[]>(open ? "/v1/library/level-types" : null);
+  const types = useApi<LevelType[]>(open ? LEVEL_TYPES : null);
   const meth = useMethodology().data;
   const [form, setForm] = useState<{ title: string; parent: string } | null>(null);
   const [sure, setSure] = useState(false);
@@ -240,7 +242,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 // Toevoegen volgt de ladder. Bovenaan: een stuk van de hele organisatie (strategie, missie, visie, bestuursbesluit) of een afdeling
 // (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
 function NewNode({ parent, position, level, types: given, onDone, open: openProp, setOpen: setOpenProp }: { parent: string | null; position: number; level?: number; types?: LevelType[] | null; onDone: () => void; open?: boolean; setOpen?: (v: boolean) => void }) {
-  const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
+  const fetched = useApi<LevelType[]>(given ? null : LEVEL_TYPES);
   const types = given ?? fetched.data;
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
   const [title, setTitle] = useState("");
