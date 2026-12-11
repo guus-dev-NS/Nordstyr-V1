@@ -2,7 +2,7 @@
 // Iedereen ziet zijn eigen leveringen; met audit-recht die van de hele organisatie.
 import { useState } from "react";
 import { api } from "../api";
-import { Card, ErrorNote, Field } from "../components/ui";
+import { Card, DataTable, ErrorNote, PageHead, StatusPill } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Row = { id: string; at: string; user_id: string; user: string | null; client: string; tool: string; query: string | null;
@@ -31,40 +31,46 @@ export function Deliveries() {
       setMore({ qs, items: [...(extra?.items ?? []), ...r.items], next: r.next });
     } catch (e) { setError(e as Error); }
   };
+  const exportCsv = () => {
+    const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [["Tijd", "AI-toepassing", "Gebruiker", "Soort", "Vraag", "Geleverd"].join(","),
+      ...items.map((r) => [r.at, r.client, r.user ?? "", toolLabel[r.tool] ?? r.tool, r.query ?? "",
+        r.items.map((i) => `${i.title ?? "(niet zichtbaar)"}${i.version !== null ? ` v${i.version}` : ""}`).join("; ")].map((v) => q(String(v))).join(","))];
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    Object.assign(document.createElement("a"), { href: url, download: `leveringslog-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <>
-      <div className="head"><h1>Leveringslog</h1></div>
-      <p className="muted">{org ? "Wat Nordstyr aan AI-toepassingen leverde, voor iedereen in de organisatie." : "Wat Nordstyr aan jouw AI-toepassingen leverde."}{" "}
-        Alleen goedgekeurde versies worden geleverd. Titels van pagina's die je zelf niet mag lezen blijven verborgen.</p>
+      <PageHead title="Leveringslog" count={items.length}
+        text={`${org ? "Wat Nordstyr aan AI-toepassingen leverde, voor iedereen in de organisatie." : "Wat Nordstyr aan jouw AI-toepassingen leverde."} Alleen goedgekeurde versies; titels die je niet mag lezen blijven verborgen.`}
+        actions={<button className="btn btn-secondary" onClick={exportCsv} disabled={!items.length}>Exporteren (CSV)</button>} />
       <ErrorNote error={error ?? first.error ?? facets.error} />
-      <Card>
-        <div className="row">
-          {org && <Field label="Gebruiker"><select className="input" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })}>
-            <option value="">Iedereen</option>
-            {facets.data?.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>}
-          <Field label="AI-toepassing"><select className="input" value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}>
-            <option value="">Alle</option>
-            {facets.data?.clients.map((c) => <option key={c} value={c}>{c === "app" ? "Nordstyr-app" : c}</option>)}</select></Field>
-          <Field label="Van"><input className="input" type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-          <Field label="Tot en met"><input className="input" type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
-        </div>
-      </Card>
-      <Card>
-        {first.data && !items.length && <p className="muted">Nog niets geleverd. Koppel een AI-toepassing onder AI koppelen.</p>}
-        <table><tbody>{items.map((r) => (
-          <tr key={r.id}>
-            <td className="mono muted">{new Date(r.at).toLocaleString("nl-NL")}</td>
-            <td>{r.client}{org && <div className="muted">{r.user}</div>}</td>
-            <td>{toolLabel[r.tool] ?? r.tool}{r.query && <div className="muted">“{r.query}”</div>}</td>
-            <td>{r.items.length ? r.items.map((i) => (
-              <div key={i.id}>{i.title
-                ? <a href={`#/library/${i.id}`}>{i.title}</a>
-                : <span className="muted">(niet zichtbaar voor jou)</span>}
-                {i.version !== null && <span className="muted"> v{i.version}</span>}</div>))
-              : <span className="muted">niets gevonden</span>}</td>
-          </tr>))}</tbody></table>
-        {next && <div><button className="btn btn-quiet" onClick={loadMore}>Meer laden</button></div>}
-      </Card>
+      <div className="row" role="group" aria-label="Filters">
+        {org && <select className="input" aria-label="Gebruiker" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })}>
+          <option value="">Alle gebruikers</option>
+          {facets.data?.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
+        <select className="input" aria-label="AI-toepassing" value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}>
+          <option value="">Alle AI-toepassingen</option>
+          {facets.data?.clients.map((c) => <option key={c} value={c}>{c === "app" ? "Nordstyr-app" : c}</option>)}</select>
+        <input className="input" type="date" aria-label="Van" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+        <input className="input" type="date" aria-label="Tot en met" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+      </div>
+      <DataTable label="Leveringen" rows={items} rowKey={(r) => r.id}
+        searchText={(r) => `${r.client} ${r.user ?? ""} ${r.query ?? ""} ${r.items.map((i) => i.title ?? "").join(" ")}`}
+        filters={[{ key: "ok", label: "Geleverd", test: (r) => r.items.length > 0 }, { key: "none", label: "Niets gevonden", test: (r) => r.items.length === 0 },
+          ...Object.entries(toolLabel).map(([k, l]) => ({ key: k, label: l, test: (r: Row) => r.tool === k }))]}
+        empty="Nog niets geleverd. Koppel een AI-toepassing onder AI koppelen."
+        columns={[
+          { key: "at", header: "Tijd", render: (r) => <span className="mono muted">{new Date(r.at).toLocaleString("nl-NL")}</span> },
+          { key: "client", header: "AI-toepassing", render: (r) => <>{r.client}{org && <div className="muted">{r.user}</div>}</> },
+          { key: "tool", header: "Soort", render: (r) => <>{toolLabel[r.tool] ?? r.tool}{r.query && <div className="muted">“{r.query}”</div>}</> },
+          { key: "items", header: "Geleverd", render: (r) => r.items.length ? r.items.map((i) => (
+            <div key={i.id}>{i.title ? <a href={`#/library/${i.id}`}>{i.title}</a> : <span className="muted">(niet zichtbaar voor jou)</span>}
+              {i.version !== null && <span className="muted"> v{i.version}</span>}</div>)) : <span className="muted">niets gevonden</span> },
+          { key: "st", header: "Status", render: (r) => r.items.length ? <StatusPill tone="ok">Geleverd</StatusPill> : <StatusPill tone="warn">Niets gevonden</StatusPill> },
+        ]} />
+      {next && <div><button className="btn btn-quiet" onClick={loadMore}>Meer laden</button></div>}
     </>
   );
 }

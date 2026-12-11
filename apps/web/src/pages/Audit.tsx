@@ -1,7 +1,7 @@
 // Audit trail: wie wijzigde wat en wanneer. Filteren op onderdeel, persoon en periode; exporteren als CSV.
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { api, download } from "../api";
-import { Card, ErrorNote, Field } from "../components/ui";
+import { Card, DataTable, ErrorNote, PageHead } from "../components/ui";
 import { useApi } from "../useApi";
 
 type Item = { id: string; at: string; action: string; table: string; object_id: string | null; actor: string | null;
@@ -55,43 +55,43 @@ export function Audit() {
     } catch (e) { setError(e as Error); }
   };
   const exportCsv = () => download(`/v1/audit?${qs}${qs ? "&" : ""}format=csv`, `audit-${new Date().toISOString().slice(0, 10)}.csv`).catch(setError);
+  const groups = group(items);
+  const openGroup = groups.find((g) => g.key === open);
   return (
     <>
-      <div className="head"><h1>Audit trail</h1>
-        <button className="btn btn-secondary" onClick={exportCsv}>Exporteren (CSV)</button></div>
-      <p className="muted">Elke wijziging wordt automatisch vastgelegd en kan niet worden aangepast of gewist. Inhoud van pagina's is hier afgeschermd; je ziet wel dát en wanneer die wijzigde.</p>
+      <PageHead title="Audit trail" count={groups.length}
+        text="Elke wijziging wordt automatisch vastgelegd en kan niet worden aangepast of gewist. Inhoud van pagina's is afgeschermd; je ziet wel dát en wanneer die wijzigde."
+        actions={<button className="btn btn-secondary" onClick={exportCsv}>Exporteren (CSV)</button>} />
       <ErrorNote error={error ?? first.error ?? facets.error} />
-      <Card>
-        <div className="row">
-          <Field label="Onderdeel"><select className="input" value={f.table} onChange={(e) => setF({ ...f, table: e.target.value })}>
-            <option value="">Alles</option>
-            {facets.data?.tables.map((t) => <option key={t} value={t}>{labelOf(t)}</option>)}</select></Field>
-          <Field label="Door"><select className="input" value={f.actor} onChange={(e) => setF({ ...f, actor: e.target.value })}>
-            <option value="">Iedereen</option>
-            {facets.data?.actors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-          <Field label="Van"><input className="input" type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-          <Field label="Tot en met"><input className="input" type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
-        </div>
-      </Card>
-      <Card>
-        {first.data && !items.length && <p className="muted">Geen wijzigingen gevonden.</p>}
-        <table><tbody>{group(items).map((g) => { const i = g.items[0]; return (
-          <Fragment key={g.key}>
-            <tr onClick={() => setOpen(open === g.key ? null : g.key)} style={{ cursor: "pointer" }}>
-              <td className="mono muted">{new Date(i.at).toLocaleString("nl-NL")}</td>
-              <td>{labelOf(i.table)} <span className="muted">{actionLabel[i.action] ?? i.action}</span>
-                {g.items.length > 1 && <> <span className="tag tag-line">{g.items.length}×</span></>}</td>
-              <td className="muted">{g.changed.map(fieldOf).join(", ")}</td>
-              <td>{i.actor ?? <span className="muted">systeem</span>}</td>
-            </tr>
-            {open === g.key && g.items.map((x) => <tr key={x.id}><td colSpan={4}>
-              <div className="grid2">
-                <div><div className="muted">Voor</div><pre className="codeblock">{x.before ? JSON.stringify(x.before, null, 2) : "—"}</pre></div>
-                <div><div className="muted">Na</div><pre className="codeblock">{x.after ? JSON.stringify(x.after, null, 2) : "—"}</pre></div>
-              </div></td></tr>)}
-          </Fragment>); })}</tbody></table>
-        {next && <div><button className="btn btn-quiet" onClick={loadMore}>Meer laden</button></div>}
-      </Card>
+      <div className="row" role="group" aria-label="Filters">
+        <select className="input" aria-label="Onderdeel" value={f.table} onChange={(e) => setF({ ...f, table: e.target.value })}>
+          <option value="">Alle onderdelen</option>
+          {facets.data?.tables.map((t) => <option key={t} value={t}>{labelOf(t)}</option>)}</select>
+        <select className="input" aria-label="Door" value={f.actor} onChange={(e) => setF({ ...f, actor: e.target.value })}>
+          <option value="">Iedereen</option>
+          {facets.data?.actors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        <input className="input" type="date" aria-label="Van" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+        <input className="input" type="date" aria-label="Tot en met" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+      </div>
+      <DataTable label="Wijzigingen" rows={groups} rowKey={(g) => g.key}
+        searchText={(g) => `${labelOf(g.items[0].table)} ${g.items[0].actor ?? "systeem"} ${g.changed.map(fieldOf).join(" ")}`}
+        filters={Object.entries(actionLabel).map(([k, l]) => ({ key: k, label: l[0].toUpperCase() + l.slice(1), test: (g: Group) => g.items[0].action === k }))}
+        empty="Geen wijzigingen gevonden."
+        rowActions={(g) => [{ label: open === g.key ? "Verberg details" : "Toon details", onClick: () => setOpen(open === g.key ? null : g.key) }]}
+        columns={[
+          { key: "at", header: "Tijd", render: (g) => <span className="mono muted">{new Date(g.items[0].at).toLocaleString("nl-NL")}</span> },
+          { key: "what", header: "Onderdeel", render: (g) => <>{labelOf(g.items[0].table)} <span className="muted">{actionLabel[g.items[0].action] ?? g.items[0].action}</span>
+            {g.items.length > 1 && <> <span className="tag tag-line">{g.items.length}×</span></>}</> },
+          { key: "chg", header: "Velden", render: (g) => <span className="muted">{g.changed.map(fieldOf).join(", ")}</span> },
+          { key: "who", header: "Door", render: (g) => g.items[0].actor ?? <span className="muted">systeem</span> },
+        ]} />
+      {openGroup && <Card title={`Details: ${labelOf(openGroup.items[0].table)}`}>
+        {openGroup.items.map((x) => <div key={x.id} className="grid2">
+          <div><div className="muted">Voor</div><pre className="codeblock">{x.before ? JSON.stringify(x.before, null, 2) : "—"}</pre></div>
+          <div><div className="muted">Na</div><pre className="codeblock">{x.after ? JSON.stringify(x.after, null, 2) : "—"}</pre></div>
+        </div>)}
+      </Card>}
+      {next && <div><button className="btn btn-quiet" onClick={loadMore}>Meer laden</button></div>}
     </>
   );
 }
