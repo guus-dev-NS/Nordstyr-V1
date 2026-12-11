@@ -26,13 +26,14 @@ export const toneOf = (pct: number): Tone => pct >= 80 ? "ok" : pct >= 50 ? "war
 export const toneCount = (n: number, bad = false): Tone => n === 0 ? "ok" : bad ? "bad" : "warn";
 const GLYPH: Record<Tone, string> = { ok: "✓", warn: "!", bad: "!", info: "•" };
 
-export function Kpi({ label, value, sub, tone = "info", pill, href }:
-  { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; pill?: ReactNode; href?: string }) {
+export function Kpi({ label, value, sub, tone = "info", pill, href, icon, children }:
+  { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; pill?: ReactNode; href?: string; icon?: ReactNode; children?: ReactNode }) {
   const body = <>
-    <span className="kpi-top"><span>{label}</span><span className="badge" aria-hidden="true">{GLYPH[tone]}</span></span>
+    <span className="kpi-top"><span>{label}</span><span className="badge" aria-hidden="true">{icon ?? GLYPH[tone]}</span></span>
     <div className="tile-n">{value}</div>
     {pill !== undefined ? <span className="pill">{pill}</span> : null}
-    {sub !== undefined ? <span className="muted">{sub}</span> : null}</>;
+    {sub !== undefined ? <span className="muted">{sub}</span> : null}
+    {children}</>;
   const cls = `card tile kpi tone-${tone}`;
   return href ? <a className={cls} href={href}>{body}</a> : <section className={cls}>{body}</section>;
 }

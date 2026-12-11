@@ -100,7 +100,7 @@ function Shell() {
   const railLabel = rs === "admin" ? "Instellingen" : RAIL.find(r => r.id === rs)?.label ?? "";
   const rail = (id: string, label: string, home: string, d: string, active: boolean) =>
     <a key={id} className="railitem" href={`#/${home}`} aria-current={active ? "page" : undefined}>
-      <Icon d={d} size={20} /><span>{label}</span>
+      <Icon d={d} size={22} /><span>{label}</span>
       {id === "govern" && waiting > 0 && <span className="dot" aria-hidden="true" />}</a>;
   const subItems = (() => {
     if (rs === "capture") return [sub("capture", "Overzicht", section === "capture"), sub("import", "Kennis vastleggen", section === "import" && a !== "teken"),
