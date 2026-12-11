@@ -29,6 +29,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | ref_data.items | onderwerp in kast; owner leeg = kasteigenaar | kasteigenaar of access.manage |
 | ref_data.item_versions | zoals node_versions; gepubliceerd leest iedereen, concept/voorstel alleen maker + eigenaar | iedereen draft/proposed; eigenaar publiceert/wijst af |
 | ref_data.sources | bron in ander systeem (adapter, system, label, ref) | eigenaar onderwerp |
+| agents | benoemde AI-agents (name uniek, description, model, status active/retired); alleen weergave van wie uitvoert, geen rechten of data | lezen iedereen; tenant.settings |
 | ai_runs | log van elke taalmodelaanroep: route, provider/model, tekens in/uit, status (started/ok/failed/blocked); nooit inhoud of sleutels. Schrijven alleen via `app.ai_reserve`/`ai_finish` | functies |
 | audit_log | actor, action, object, before/after; append-only | alleen triggers |
 
@@ -107,3 +108,7 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - API: `POST /v1/library/nodes/:id/import` met `mode=tree` (alleen op Kast of Proces): model (`capture/tree.ts`, `extractProcess`) -> gecontroleerde boom -> importvoorstel (201: id, tasks, decisions, steps); geen model = 503, modelfout = 502. `GET /v1/library/import-proposals[?status=proposed|applied|rejected|all]`, `GET .../:id` (met tree), `POST .../:id/apply` (optioneel `{tree}`), `POST .../:id/reject` (`{reason}`). Eval met echt model: `apps/api/eval/import-tree.eval.ts`.
 
 - AI-limieten (10 dec): `tenants.ai_daily_tenant` (50) en `ai_daily_user_max` (20) zet team NordStyr (`platform_set_ai_limits`); tenantbeheerder zet `settings.ai_daily_user` binnen dat maximum (`set_ai_user_limit`). `ai_reserve` vóór elke modelaanroep (dag = Europe/Amsterdam, geblokkeerd telt niet mee), `ai_usage()` voor het scherm.
+
+## Eigenaar en uitvoerder (11 dec 2026)
+- Eigenaar (`nodes.owner_user_id`) blijft altijd een mens: beslist, keurt goed, geeft beheerrecht. Uitvoerder = `nodes.performer_user_id` of `performer_agent_id` (hoogstens één, actief; zetten = update-recht op de knoop). Uitvoerder geeft geen rechten.
+- `gov_library.node_people(node)` → `{owner, performer}` met `kind` user/agent, `name`, `via` (niveau waarvan geërfd, null = eigen); invoker, klim stopt bij onzichtbare ouder. In API: knoop (`people`), pagina, flow-items. Agents: `/v1/agents`.

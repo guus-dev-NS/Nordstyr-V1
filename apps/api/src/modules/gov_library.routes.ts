@@ -71,13 +71,19 @@ const Node = z.object({
   review_days: z.int().min(1).max(3650).nullable().optional(),
 });
 const nodeCols = (tx: Tx) => tx`id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
-  inherit, visible_upward, extract(day from review_interval)::int as review_days, flow_kind, flow_lane, flow_parallel`;
+  inherit, visible_upward, extract(day from review_interval)::int as review_days, flow_kind, flow_lane, flow_parallel,
+  performer_user_id, performer_agent_id, gov_library.node_people(id) as people`;
+// Uitvoerder (besluit Guus 11 dec 2026): een collega of een AI-agent, null = leeg (erft van boven). Geeft geen rechten.
+// Na insert/update opnieuw lezen: node_people ziet in RETURNING nog de oude stand.
+const reread = async (tx: Tx, id: string | undefined): Promise<Record<string, unknown> | null> =>
+  id ? (await tx`select ${nodeCols(tx)} from gov_library.nodes where id = ${id}`)[0] ?? null : null;
+const Performer = z.object({ kind: z.enum(["user", "agent"]), id: uuid }).nullable();
 
 library.post("/nodes", async (c) => {
   const b = await body(c, Node);
   if (!b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
-  return reply(c, await run(c, async (tx) => (await tx`
+  return reply(c, await run(c, async (tx) => reread(tx, (await tx`
     insert into gov_library.nodes (tenant_id, parent_id, level_type_id, title, owner_user_id, department_id, org_level_id,
                                    inherit, visible_upward, review_interval)
     values (app.current_tenant(), ${d.parent_id ?? null},
@@ -87,7 +93,7 @@ library.post("/nodes", async (c) => {
             ${d.title}, app.current_user_id(),
             ${d.department_id ?? null}, ${d.org_level_id ?? null}, ${d.inherit ?? true}, ${d.visible_upward ?? true},
             ${d.review_days ?? null}::int * interval '1 day')
-    returning ${nodeCols(tx)}`)[0]), 201);
+    returning id`)[0]?.id)), 201);
 });
 
 // Beheergegevens van één knoop (alleen voor de eigenaar).
@@ -97,13 +103,13 @@ library.get("/nodes/:id", async (c) => {
     where id = ${c.req.param("id")} and gov_library.can(id, 'own')`)[0]));
 });
 
-// Wijzigen en verplaatsen (parent_id). Eigenaar overdragen: owner_user_id.
+// Wijzigen en verplaatsen (parent_id). Eigenaar overdragen: owner_user_id (altijd een mens). Uitvoerder: performer.
 library.patch("/nodes/:id", async (c) => {
-  const b = await body(c, Node.partial().extend({ owner_user_id: uuid.optional() }));
+  const b = await body(c, Node.partial().extend({ owner_user_id: uuid.optional(), performer: Performer.optional() }));
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   const has = (k: keyof typeof d) => k in d;
-  return reply(c, await run(c, async (tx) => (await tx`update gov_library.nodes set
+  return reply(c, await run(c, async (tx) => reread(tx, (await tx`update gov_library.nodes set
       title = coalesce(${d.title ?? null}, title),
       level_type_id = coalesce(${d.level_type_id ?? null}::uuid, level_type_id),
       owner_user_id = coalesce(${d.owner_user_id ?? null}::uuid, owner_user_id),
@@ -112,8 +118,10 @@ library.patch("/nodes/:id", async (c) => {
       org_level_id = case when ${has("org_level_id")} then ${d.org_level_id ?? null}::uuid else org_level_id end,
       inherit = coalesce(${d.inherit ?? null}::boolean, inherit),
       visible_upward = coalesce(${d.visible_upward ?? null}::boolean, visible_upward),
-      review_interval = case when ${has("review_days")} then ${d.review_days ?? null}::int * interval '1 day' else review_interval end
-    where id = ${c.req.param("id")} returning ${nodeCols(tx)}`)[0]));
+      review_interval = case when ${has("review_days")} then ${d.review_days ?? null}::int * interval '1 day' else review_interval end,
+      performer_user_id = case when ${has("performer")} then ${d.performer?.kind === "user" ? d.performer.id : null}::uuid else performer_user_id end,
+      performer_agent_id = case when ${has("performer")} then ${d.performer?.kind === "agent" ? d.performer.id : null}::uuid else performer_agent_id end
+    where id = ${c.req.param("id")} returning id`)[0]?.id)));
 });
 
 library.delete("/nodes/:id", async (c) => {
@@ -155,7 +163,8 @@ library.get("/nodes/:id/flow", async (c) => {
       from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id
       where n.id = ${id} and l.position in (3, 4)`;
     if (!n) return null;
-    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, n.flow_x as x, n.flow_y as y, n.flow_look as look, gov_library.readiness(n.id) as readiness
+    const items = await tx`select n.id, n.title, n.flow_kind, n.flow_lane, n.flow_parallel, n.flow_x as x, n.flow_y as y, n.flow_look as look, gov_library.readiness(n.id) as readiness,
+      gov_library.node_people(n.id) as people
       from gov_library.nodes n where n.parent_id = ${id} order by n.sort_key`;
     const deps = await tx`select d.id, d.node_id, d.after_id, a.title, d.look from gov_library.flow_dependencies d
       join gov_library.nodes a on a.id = d.after_id join gov_library.nodes w on w.id = d.node_id
