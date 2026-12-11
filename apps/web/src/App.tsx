@@ -1,7 +1,7 @@
 // App-shell: inloggen, navigatie en routes. Beheeritems alleen bij access.manage (de API dwingt dat ook af).
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ApiError, type Me } from "./api";
+import { ApiError, type Me, type Page } from "./api";
 import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } from "./auth";
 import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
@@ -57,6 +57,8 @@ function Login() {
 function Shell() {
   const route = useRoute();
   const me = useApi<Me>("/v1/me");
+  const libId = route[0] === "library" ? route[1] : undefined;
+  const libPage = useApi<Page>(libId ? `/v1/nodes/${libId}` : null);
   // Teller: voorstellen die op beoordeling wachten (de API geeft alleen wat de gebruiker mag beoordelen).
   const waiting = useApi<unknown[]>("/v1/proposals").data?.length ?? 0;
   const [theme, setTheme] = useState(() => localStorageGet("ns-theme") ?? "light");
@@ -89,6 +91,7 @@ function Shell() {
   }
   const [section, a, b] = route;
   const can = me.data?.can;
+  const crumbs = crumbsFor(section, libId ? libPage.data?.trail : undefined);
   const sub = (href: string, label: string, active: boolean, count = 0) =>
     <a key={href} className="subitem" href={`#/${href}`} aria-current={active ? "page" : undefined}>
       <span>{label}</span>{count > 0 && <span className="count" aria-label={`${count} wachten op beoordeling`}>{count}</span>}</a>;
@@ -144,8 +147,9 @@ function Shell() {
             <svg className="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d={navOpen ? "M3.5 3.5l9 9M12.5 3.5l-9 9" : "M2.5 4.5h11M2.5 8h11M2.5 11.5h11"} /></svg>
           </button>
-          <div className="crumbs">{crumbsFor(section).map((c, i, all) =>
-            <span key={i} className={i === all.length - 1 ? "cur" : undefined}>{c}</span>)}</div>
+          <nav className="crumbs" aria-label="Waar je bent">{crumbs.map((c, i, all) => i === all.length - 1 || !c.href
+            ? <span key={i} className="cur" aria-current="page">{c.label}</span>
+            : <a key={i} href={c.href}>{c.label}</a>)}</nav>
           <div className="tools">
             <Bell />
             <button className="btn btn-sm btn-quiet" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -220,12 +224,24 @@ const RAIL: { id: string; label: string; home: string; icon: string; sections: s
 ];
 const railOf = (section: string | undefined) =>
   section === "admin" || section === "platform" ? section : RAIL.find(r => r.sections.includes(section ?? ""))?.id ?? "home";
-const CRUMBS: Record<string, string[]> = {
-  home: ["Start"], capture: ["Capture"], import: ["Capture", "Kennis vastleggen"], govern: ["Govern"], proposals: ["Govern", "Voorstellen"],
-  library: ["Govern", "Kennisbank"], deliver: ["Deliver"], connect: ["Deliver", "AI koppelen"], deliveries: ["Deliver", "Leveringslog"],
-  admin: ["Instellingen"], platform: ["Platform"],
+type Crumb = { label: string; href?: string };
+const P = (label: string, href: string): Crumb => ({ label, href });
+const CRUMBS: Record<string, Crumb[]> = {
+  home: [P("Start", "#/home")], capture: [P("Capture", "#/capture")],
+  import: [P("Capture", "#/capture"), P("Kennis vastleggen", "#/import")],
+  govern: [P("Govern", "#/govern")], proposals: [P("Govern", "#/govern"), P("Voorstellen", "#/proposals")],
+  library: [P("Govern", "#/govern"), P("Kennisbank", "#/library")],
+  deliver: [P("Deliver", "#/deliver")], connect: [P("Deliver", "#/deliver"), P("AI koppelen", "#/connect")],
+  deliveries: [P("Deliver", "#/deliver"), P("Leveringslog", "#/deliveries")],
+  admin: [P("Instellingen", "#/admin")], platform: [P("Platform", "#/platform")],
 };
-function crumbsFor(section: string | undefined): string[] { return CRUMBS[section ?? ""] ?? []; }
+// Kennisbank-pagina: het pad (Afdeling > Proces > Taak) komt uit de API; elk niveau behalve de huidige pagina is een link.
+function crumbsFor(section: string | undefined, trail?: { id: string; level: string; title: string }[]): Crumb[] {
+  const base = CRUMBS[section ?? ""] ?? [];
+  return section === "library" && trail?.length
+    ? [...base, ...trail.map(t => ({ label: `${t.level}: ${t.title}`, href: `#/library/${t.id}` }))]
+    : base;
+}
 
 function localStorageGet(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function localStorageSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* privémodus */ } }
