@@ -17,6 +17,7 @@ export function FlowEditor({ id }: { id: string }) {
   const [error, setError] = useState<Error | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [del, setDel] = useState<string | null>(null); // rij die op bevestiging van verwijderen wacht
   const drag = useRef<number | null>(null);
   const [schema, setSchema] = useState(false); // standaard dicht, op elke pagina
   const [editing, setEditing] = useState(false); // schema bewerken met slepen (alleen desktop, alleen met bewerkrecht)
@@ -93,12 +94,23 @@ export function FlowEditor({ id }: { id: string }) {
                   <button className="btn btn-quiet btn-sm" aria-label={`Omhoog: ${it.title}`} disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
                   <button className="btn btn-quiet btn-sm" aria-label={`Omlaag: ${it.title}`} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>↓</button>
                   <button className="btn btn-quiet btn-sm" aria-expanded={open === it.id} onClick={() => setOpen(open === it.id ? null : it.id)}>Opties</button>
+                  <button className="btn btn-quiet btn-sm" aria-label={`Verwijderen: ${it.title}`} onClick={() => setDel(del === it.id ? null : it.id)}>Verwijderen</button>
                 </span>)}
             </div>
             {(it.branches.length > 0 || it.depends_on.length > 0) && (
               <div className="flow-sub muted">
                 {it.branches.map((b) => <span key={b.id}><b>{b.label}</b> → {b.kind === "next" ? "doorgaan" : b.kind === "end" ? `einde${b.end_label ? `: ${b.end_label}` : ""}` : title(b.target_id)}</span>)}
                 {it.depends_on.map((d) => <span key={d.id}>Pas na: <a href={`#/library/${d.node_id}`}>{d.title}</a></span>)}
+              </div>)}
+            {edit && del === it.id && (
+              <div className="fe-panel row" role="alertdialog" aria-label={`Verwijderen bevestigen: ${it.title}`}>
+                <span>
+                  {it.readiness === "ready" ? `“${it.title}” heeft gepubliceerde inhoud die verloren gaat. `
+                    : it.readiness === "waiting" ? `“${it.title}” heeft een open voorstel dat vervalt. ` : ""}
+                  Ook alles eronder wordt verwijderd. Verwijderen?
+                </span>
+                <button className="btn btn-primary btn-sm" onClick={() => { setDel(null); void act(() => api(`/v1/library/nodes/${it.id}`, { method: "DELETE" }), { text: `“${it.title}” verwijderd` }); }}>Definitief verwijderen</button>
+                <button className="btn btn-quiet btn-sm" onClick={() => setDel(null)}>Annuleren</button>
               </div>)}
             {edit && open === it.id && <Options it={it} first={i === 0} items={items} act={act} patch={patch} />}
           </li>))}
