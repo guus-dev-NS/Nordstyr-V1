@@ -79,7 +79,8 @@ export async function layout(g: Graph): Promise<Placed> {
   elk ??= engine();
   const e = await elk;
   const lines = new Map(g.nodes.map((n) => [n.id, n.kind === "fork" || n.kind === "join" ? [] : wrap(n.label, chars(n.kind))]));
-  const height = (n: GNode) => SIZE[n.kind][1] + (n.kind === "task" || n.kind === "stub" ? Math.max(0, (lines.get(n.id)!.length - 2) * 16) : 0);
+  const height = (n: GNode) => SIZE[n.kind][1] + (n.kind === "task" || n.kind === "stub" ? Math.max(0, (lines.get(n.id)!.length - 2) * 16) : 0)
+    + (n.kind === "task" && n.who ? 16 : 0);   // regel met uitvoerder of eigenaar onderaan
   const root: ElkNode = {
     id: "root",
     layoutOptions: {

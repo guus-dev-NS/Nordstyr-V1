@@ -234,6 +234,8 @@ td { padding: var(--ns-space-8); border-bottom: var(--ns-hair); vertical-align: 
 .pflow .el { font-family: var(--ns-mono); font-size: 11px; fill: var(--ns-muted); }
 .pflow .t-lane { font-family: var(--ns-mono); font-size: 10px; fill: var(--ns-muted); }
 .pflow .t-ghost { fill: var(--ns-muted); font-style: italic; }
+.pflow .t-who { font-family: var(--ns-mono); font-size: 10px; fill: var(--ns-muted); }
+.pflow .t-who-ai { fill: var(--ns-fjord-600); font-weight: 600; }
 .pflow .t-stub { fill: var(--ns-muted); font-size: 13px; }
 .pflow .edge { fill: none; stroke: var(--ns-slate-3); stroke-width: 1; }
 .pflow .edge-dep { stroke-dasharray: 4 3; }
@@ -319,6 +321,10 @@ a.kpi:hover { border-color: var(--ns-fjord-600); }
 .fe-sel { box-shadow: 0 0 0 2px var(--ns-fjord-600); }
 .fe-decision.fe-sel { box-shadow: none; } .fe-decision.fe-sel .fe-dia polygon { stroke: var(--ns-fjord-600); stroke-width: 2.5; }
 .fe-label { overflow-wrap: anywhere; line-height: 1.25; }
+.fe-task { flex-direction: column; gap: 2px; }
+.fe-who { font-family: var(--ns-mono); font-size: 10px; color: var(--ns-muted); }
+.fe-who-ai { color: var(--ns-fjord-600); font-weight: 600; }
+.fe-who-pick { width: auto; max-width: 220px; padding: 2px 6px; font-size: 12px; }
 .fe-canvas .react-flow__handle:not(.connectable) { opacity: 0; pointer-events: none; }
 .fe-canvas .react-flow__handle { opacity: 0; transition: opacity .12s; }
 .fe-canvas .react-flow__node:hover .react-flow__handle.connectable, .fe-canvas .react-flow__node.selected .react-flow__handle.connectable,

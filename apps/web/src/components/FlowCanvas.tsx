@@ -7,7 +7,8 @@ import { Background, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, getS
   type Connection, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/style.css";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { api, type FlowItem, type FlowLook } from "../api";
+import { api, type Agent, type FlowItem, type FlowLook } from "../api";
+import { useApi } from "../useApi";
 import { buildGraph, type GEdge, type GNode } from "./flowGraph";
 import { addOp, afterAt, connect, draftItems, execOp, impact, prevOf, tmpId, type ArrowMode, type Op } from "./flowEdit";
 import { layout } from "./flowLayout";
@@ -19,7 +20,9 @@ type Kind = "task" | "decision";
 const DND = "application/x-nordstyr-flow";
 
 type Act = { rename: (id: string, title: string) => void; remove: (id: string) => void; busy: boolean; single: boolean;
-  lookable: (g?: GEdge) => boolean; setLook: (g: GEdge, look: FlowLook) => void; toFlow: (x: number, y: number) => { x: number; y: number } };
+  lookable: (g?: GEdge) => boolean; setLook: (g: GEdge, look: FlowLook) => void; toFlow: (x: number, y: number) => { x: number; y: number };
+  /** Uitvoerder kiezen in het blok (collega of AI-agent); direct opgeslagen, los van het concept. Null = niet mogelijk. */
+  who?: { options: { value: string; label: string; group: "user" | "agent" }[]; value: (id: string) => string; set: (id: string, v: string) => void } | null };
 const Actions = createContext<Act>({ rename: () => {}, remove: () => {}, busy: false, single: true, lookable: () => false, setLook: () => {}, toFlow: (x, y) => ({ x, y }) });
 const href = (d: Data) => d.id.startsWith("new:") ? null : d.readiness === "gap" ? `#/library/${d.id}/beschrijf` : `#/library/${d.id}`;
 
@@ -37,9 +40,16 @@ function FlowNode({ id, data, selected }: NodeProps<FNode>) {
             onBlur={(e) => { const t = e.currentTarget.value.trim(); if (t && t !== data.label) act.rename(id, t); }}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = data.label; e.currentTarget.blur(); } }} />
         : <span className="fe-label">{k === "stub" ? `↗ ${data.label}` : data.label}</span>}
+      {k === "task" && data.who && <span className={`fe-who${data.who.ai ? " fe-who-ai" : ""}`} title={data.who.tip}>{data.who.text}</span>}
       {data.editable && (
         <NodeToolbar isVisible={selected && act.single} position={Position.Right} offset={10} className="fe-toolbar">
           <button className="btn btn-quiet btn-sm" disabled={act.busy} onClick={() => act.remove(id)}>Verwijderen</button>
+          {k === "task" && act.who && !id.startsWith("new:") && <select className="input fe-who-pick nodrag" aria-label="Uitvoerder" disabled={act.busy}
+            value={act.who.value(id)} onChange={(e) => act.who!.set(id, e.target.value)}>
+            <option value="">Uitvoerder: erft van boven</option>
+            <optgroup label="Collega's">{act.who.options.filter((o) => o.group === "user").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
+            <optgroup label="AI-agents">{act.who.options.filter((o) => o.group === "agent").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
+          </select>}
           {link && <a className="btn btn-quiet btn-sm" href={link}>{data.readiness === "gap" ? "Beschrijf" : "Open"}{k === "decision" ? " (beslisregel)" : ""}</a>}
         </NodeToolbar>)}
       {SIDES.map(([h, p]) => <Handle key={h} id={h} type="source" position={p} isConnectable={data.editable || k === "start" || k === "end"} />)}
@@ -285,10 +295,27 @@ function Canvas({ id, items: base, noun, onChange, onDirty, draft }: Props) {
     return false;
   };
 
-  const actions = useMemo<Act>(() => ({ busy, single: sel.length <= 1, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
+  // Uitvoerder per blok (besluit Guus 11 dec 2026): alleen bestaande onderdelen, niet in een tekenvoorstel.
+  const dir = useApi<{ users: { id: string; name: string }[] }>(draft ? null : "/v1/directory");
+  const agents = useApi<{ agents: Agent[] }>(draft ? null : "/v1/agents");
+  const whoOptions = useMemo(() => [
+    ...(dir.data?.users ?? []).map((u) => ({ value: `user:${u.id}`, label: u.name, group: "user" as const })),
+    ...(agents.data?.agents ?? []).filter((a) => a.status === "active").map((a) => ({ value: `agent:${a.id}`, label: `${a.name} (AI)`, group: "agent" as const }))],
+  [dir.data, agents.data]);
+  const whoValue = (nid: string) => { const p = base.find((i) => i.id === nid)?.people?.performer; return p && !p.via ? `${p.kind}:${p.id}` : ""; };
+  const setWho = (nid: string, v: string) => {
+    const [kind, pid] = v.split(":");
+    setBusy(true);
+    api(`/v1/library/nodes/${nid}`, { method: "PATCH", body: { performer: v ? { kind, id: pid } : null } })
+      .then(() => { setMsg({ text: "Uitvoerder opgeslagen." }); onChange(); }, (e: Error) => setMsg({ text: e.message, error: true }))
+      .finally(() => setBusy(false));
+  };
+
+  const actions = useMemo<Act>(() => ({ busy, single: sel.length <= 1,
+    who: draft || !dir.data ? null : { options: whoOptions, value: whoValue, set: setWho }, rename: (nid: string, title: string) => push({ t: "rename", id: nid, title }),
     remove: (nid: string) => void rf.deleteElements({ nodes: [{ id: nid }] }), lookable: (g) => !busy && lookable(g),
     setLook: (g, look) => { const o = lookOp(g, look); if (o) push(o); }, toFlow: (x, y) => rf.screenToFlowPosition({ x, y }) }),
-  [busy, base, rf, sel.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  [busy, base, rf, sel.length, whoOptions, draft, dir.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onReconnect = (old: FEdge, c: Connection) => {
     const g = old.data?.g, from = gnode(c.source), to = gnode(c.target);

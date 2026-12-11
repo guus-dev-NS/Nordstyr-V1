@@ -7,7 +7,19 @@
 import type { FlowItem, FlowLook } from "../api";
 
 export type GNode = { id: string; kind: "start" | "end" | "task" | "decision" | "fork" | "join" | "stub"; label: string;
-  readiness?: FlowItem["readiness"]; side?: boolean; ref?: string };
+  readiness?: FlowItem["readiness"]; side?: boolean; ref?: string; who?: Who };
+/** Wie bij een taak hoort (besluit Guus 11 dec 2026): uitvoerder (collega of AI-agent), anders de eigenaar. */
+export type Who = { text: string; ai: boolean; tip: string };
+export function who(it: FlowItem): Who | undefined {
+  const o = it.people?.owner, p = it.people?.performer;
+  if (!o && !p) return undefined;
+  const tip = [o && `Eigenaar: ${o.name ?? "onbekend"}${o.via ? ` (via ${o.via})` : ""}`,
+    `Uitvoerder: ${p ? `${p.name ?? "onbekend"}${p.kind === "agent" ? " (AI-agent)" : ""}${p.via ? ` (via ${p.via})` : ""}` : "niet ingesteld"}`]
+    .filter(Boolean).join(" · ");
+  const short = (t: string | null) => { const v = t ?? "onbekend"; return v.length > 22 ? `${v.slice(0, 21)}…` : v; };
+  return p ? { text: `${p.kind === "agent" ? "AI" : "door"}: ${short(p.name)}`, ai: p.kind === "agent", tip }
+    : { text: `eigenaar: ${short(o!.name)}`, ai: false, tip };
+}
 /** branch/dep: welke rij in de flow-API deze pijl is (voor de editor: verwijderen). Overige pijlen volgen uit de volgorde;
  * owner = het onderdeel waar zo'n volgordepijl uit komt (daar staat zijn uiterlijk). look = opgeslagen uiterlijk. */
 export type GEdge = { id: string; from: string; to: string; label?: string; dashed?: boolean;
@@ -44,7 +56,7 @@ export function buildGraph(items: FlowItem[]): Graph {
   });
 
   for (const it of items) {
-    nodes.push({ id: it.id, kind: it.flow_kind, label: it.title, readiness: it.readiness, side: it.flow_lane === "side", ref: it.id });
+    nodes.push({ id: it.id, kind: it.flow_kind, label: it.title, readiness: it.readiness, side: it.flow_lane === "side", ref: it.id, who: who(it) });
   }
   units.forEach((u) => {
     if (u.members.length < 2) return;
