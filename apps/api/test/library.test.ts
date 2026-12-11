@@ -32,7 +32,7 @@ afterAll(async () => { await teardown(ids); });
 describe("Bibliotheekbeheer", () => {
   it("ladder: vijf vaste lagen, beheerder hernoemt, lezer niet, toevoegen kan niet", async () => {
     const lv = await json("GET", "/v1/library/level-types", "reader") as { name: string }[];
-    expect(lv.map((l) => l.name)).toEqual(["Organisatiebreed", "Afdeling", "Proces", "Taak", "Stap"]);
+    expect(lv.map((l) => l.name)).toEqual(["Kompas", "Afdeling", "Proces", "Taak", "Stap"]);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Werkproces" })).status).toBe(200);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "reader", { name: "Hack" })).status).toBe(404);
     expect((await call("PATCH", `/v1/library/level-types/${boek}`, "admin", { name: "Proces" })).status).toBe(200);

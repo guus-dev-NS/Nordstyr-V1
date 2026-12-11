@@ -56,7 +56,7 @@ export function Structure() {
   );
 }
 
-// Ladder van de kennisbank ligt vast (Organisatiebreed > Afdeling > Proces > Taak > Stap); alleen de namen zijn aan te passen.
+// Ladder van de kennisbank ligt vast (Kompas > Afdeling > Proces > Taak > Stap); alleen de namen zijn aan te passen.
 function LevelTypes() {
   const types = useApi<LevelType[]>("/v1/library/level-types");
   const [error, setError] = useState<Error | null>(null);
