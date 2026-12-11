@@ -68,9 +68,9 @@ describe("App", () => {
   });
 
   it("instellingen tonen beheer als tabbladen", async () => {
-    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/admin/roles";
+    session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/admin/people";
     render(<App />);
-    expect(await screen.findByRole("link", { name: "Rollen en rechten" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Mensen & rechten" })).toBeTruthy();
     window.location.hash = "";
   });
 

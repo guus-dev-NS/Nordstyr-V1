@@ -18,13 +18,15 @@ export function Roles() {
   const create = async () => {
     try { await api("/v1/admin/roles", { method: "POST", body: { name } }); setName(""); roles.reload(); } catch (e) { setError(e as Error); }
   };
+  const [adding, setAdding] = useState(false);
   return (
     <>
-      <div className="head"><h1>Rollen en rechten</h1></div>
       <ErrorNote error={roles.error ?? error} />
-      <Card title="Nieuwe rol">
-        <div className="row"><input className="input" placeholder="Naam, bijv. Teamlead Sales" value={name} onChange={(e) => setName(e.target.value)} aria-label="Naam" />
-          <button className="btn btn-primary" disabled={!name.trim()} onClick={create}>Rol maken</button></div>
+      <Card title={`Rollen${roles.data ? ` (${roles.data.length})` : ""}`} actions={
+        <button className="btn btn-sm" aria-label="Nieuwe rol" onClick={() => setAdding(!adding)}>{adding ? "Annuleren" : "+ Rol"}</button>}>
+        {adding && <div className="row"><input className="input" placeholder="Naam, bijv. Teamlead Sales" value={name} onChange={(e) => setName(e.target.value)} aria-label="Naam" />
+          <button className="btn btn-primary" disabled={!name.trim()} onClick={async () => { await create(); setAdding(false); }}>Rol maken</button></div>}
+        <p className="muted">Klap een rol open om de rechten te zien of te wijzigen.</p>
       </Card>
       {roles.data?.map((r) => <RoleCard key={r.id} role={r} perms={perms.data ?? []} onChange={roles.reload} />)}
     </>
@@ -43,7 +45,9 @@ function RoleCard({ role, perms, onChange }: { role: Role; perms: Perm[]; onChan
   };
   const remove = async () => { try { await api(`/v1/admin/roles/${role.id}`, { method: "DELETE" }); onChange(); } catch (e) { setError(e as Error); } };
   return (
-    <Card title={role.name} actions={<div className="row">
+    <details className="stack">
+    <summary className="head"><h2>{role.name} <span className="muted">· {role.permissions.length} rechten</span></h2></summary>
+    <Card actions={<div className="row">
       {role.is_system && <span className="tag tag-line">startrol</span>}
       <button className="btn btn-sm btn-primary" disabled={!dirty} onClick={save}>Opslaan</button>
       {!role.is_system && <button className="btn btn-sm btn-quiet" onClick={remove}>Verwijderen</button>}</div>}>
@@ -59,5 +63,6 @@ function RoleCard({ role, perms, onChange }: { role: Role; perms: Perm[]; onChan
               {Object.entries(scopes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}</td>
         </tr>))}</tbody></table>
     </Card>
+    </details>
   );
 }

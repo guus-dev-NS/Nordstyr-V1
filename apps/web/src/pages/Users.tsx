@@ -10,21 +10,39 @@ type Opt = { id: string; name: string };
 type Access = { permissions: { code: string; scope: string; department: string | null }[];
   items: { id: string; title: string | null; permission: string }[] };
 
+type Row = { user_id: string; role: string; department: string | null };
+
 export function Users({ id }: { id?: string }) {
   const users = useApi<User[]>("/v1/admin/users");
+  const rows = useApi<Row[]>("/v1/admin/assignments");
+  const depts = useApi<Opt[]>("/v1/admin/departments");
+  const [q, setQ] = useState(""); const [dept, setDept] = useState(""); const [status, setStatus] = useState("");
   const user = users.data?.find((u) => u.id === id);
+  const shown = users.data?.filter((u) => {
+    const text = `${u.display_name ?? ""} ${u.email}`.toLowerCase();
+    const mine = rows.data?.filter((r) => r.user_id === u.id) ?? [];
+    return text.includes(q.trim().toLowerCase()) && (!status || u.status === status)
+      && (!dept || mine.some((r) => r.department === dept));
+  });
   return (
     <>
-      <div className="head"><h1>Gebruikers</h1></div>
       <ErrorNote error={users.error} />
       <div className="grid2">
-        <Card title="Alle gebruikers">
-          <div className="list">{users.data?.map((u) => (
-            <a key={u.id} href={`#/admin/users/${u.id}`} aria-current={u.id === id ? "page" : undefined}>
+        <Card title={`Gebruikers${shown ? ` (${shown.length})` : ""}`}>
+          <div className="row">
+            <input className="input" type="search" placeholder="Zoek op naam of e-mail" aria-label="Zoek gebruiker" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className="input" aria-label="Afdeling" value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">Alle afdelingen</option>{depts.data?.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}</select>
+            <select className="input" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">Alle statussen</option><option value="active">Actief</option><option value="deactivated">Gedeactiveerd</option></select>
+          </div>
+          <div className="list">{shown?.map((u) => (
+            <a key={u.id} href={`#/admin/people/${u.id}`} aria-current={u.id === id ? "page" : undefined}>
               <span>{u.display_name ?? u.email}<div className="muted">{u.email}</div></span>
               <span className="row">{!u.has_logged_in && <span className="tag tag-line">nog niet ingelogd</span>}
                 {u.status !== "active" && <span className="tag tag-revise">gedeactiveerd</span>}</span>
             </a>))}</div>
+          {shown?.length === 0 && <p className="muted">Geen gebruikers gevonden.</p>}
         </Card>
         {user && <UserDetail key={user.id} user={user} onChange={users.reload} />}
       </div>

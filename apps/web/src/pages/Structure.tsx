@@ -24,7 +24,7 @@ export function Structure() {
     ...tree(d.id, depth + 1)]);
   return (
     <>
-      <div className="head"><h1>Organisatie</h1></div>
+      
       <ErrorNote error={error ?? depts.error} />
       <div className="grid2">
         <Card title="Afdelingen">
