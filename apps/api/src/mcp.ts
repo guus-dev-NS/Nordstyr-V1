@@ -31,7 +31,7 @@ function buildServer(id: Identity) {
   }, async ({ id: pageId }) => {
     if (!UUID.test(pageId)) return notFound;
     const page = await run(async (tx) => {
-      // Bibliotheekpagina of onderwerp uit referentiedata (guardrails); beide alleen gepubliceerd.
+      // Bibliotheekpagina of onderwerp uit richtlijnen & bronnen (guardrails); beide alleen gepubliceerd.
       const p = (await (await governanceFor(tx))?.get(tx, pageId)) ?? (await (await referenceFor(tx))?.get(tx, pageId));
       if (!p || p.version === null) return null;   // alleen goedgekeurde inhoud naar AI
       await logDelivery(tx, id, "get_page", null, [{ id: p.id, version: p.version }]);
@@ -41,7 +41,7 @@ function buildServer(id: Identity) {
   });
 
   server.registerTool("get_guardrails", {
-    description: "Geeft de referentiedata die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
+    description: "Geeft de richtlijnen & bronnen die voor elk proces geldt (bijv. HR, legal, compliance, merk): " +
       "goedgekeurde onderwerpen en verwijzingen naar externe bronnen (PIM, DAM, brandbank). Haal dit eerst op als basiscontext; " +
       "het gaat vóór afdelingskennis.",
     inputSchema: {},
@@ -54,7 +54,7 @@ function buildServer(id: Identity) {
   server.registerTool("get_context", {
     description: "Geeft de goedgekeurde context voor een vraag of taak, in één keer: eerst de organisatiebrede " +
       "guardrails (HR, legal, compliance, merk, met verwijzingen naar externe bronnen), daarna de meest relevante " +
-      "pagina's uit de bibliotheek, met eigenaar, versie en pad. Alleen wat de gebruiker mag lezen. Gebruik dit als " +
+      "pagina's uit de kennisbank, met eigenaar, versie en pad. Alleen wat de gebruiker mag lezen. Gebruik dit als " +
       "eerste stap; guardrails gaan vóór afdelingskennis. Noem bij je antwoord de titel en versie als bron.",
     inputSchema: { question: z.string().min(2).max(2000), max_pages: z.number().int().min(1).max(MAX_CONTEXT_PAGES).optional() },
   }, async ({ question, max_pages }) => text(await run(async (tx) => {
@@ -69,7 +69,7 @@ function buildServer(id: Identity) {
   }, async ({ query }) => text(await run(async (tx) => (await governanceFor(tx))?.search(tx, query, MAX_RESULTS) ?? [])));
 
   server.registerTool("list_library", {
-    description: "Toont de structuur van de bibliotheek (kasten, boeken, pagina's): titels en id's, ook van pagina's zonder " +
+    description: "Toont de structuur van de kennisbank (afdelingen, processen, taken, stappen, pagina's): titels en id's, ook van pagina's zonder " +
       "goedgekeurde inhoud. Zonder parent_id de bovenste laag. Gebruik dit om een pagina te vinden voor propose_change.",
     inputSchema: { parent_id: z.string().optional() },
   }, async ({ parent_id }) => {

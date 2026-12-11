@@ -59,7 +59,7 @@ describe("Procesvolgorde en beslispunten", () => {
     expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "owner", { x: null, y: null })).status).toBe(200);
     expect((await call("PATCH", `/v1/library/nodes/${n.D}/flow`, "reader", { x: 1, y: 2 })).status).toBe(404);
   });
-  it("ongeldige invoer: tak op gewone taak, flow op een kast", async () => {
+  it("ongeldige invoer: tak op gewone taak, flow op een afdeling", async () => {
     expect((await call("POST", `/v1/library/nodes/${n.A}/branches`, "owner", { label: "X" })).status).toBe(400);
     expect((await call("GET", `/v1/library/nodes/${ids.open}/flow`, "owner")).status).toBe(404);
     expect((await call("PATCH", `/v1/library/nodes/${ids.open}/flow`, "owner", { flow_kind: "decision" })).status).toBe(400);
@@ -120,7 +120,7 @@ describe("Overzicht Govern", () => {
   const ov = async (who: string) => (await json("GET", "/v1/overview/govern", who)) as {
     tasks: { total: number; ready: number }; gaps: { id: string }[]; cabinets: { id: string; total: number; ready: number }[];
     waiting: { id: string }[]; review_due: unknown[] };
-  it("eigenaar ziet taken zonder gepubliceerde versie per kast; andere tenant en onzichtbare taken tellen niet mee", async () => {
+  it("eigenaar ziet taken zonder gepubliceerde versie per afdeling; andere tenant en onzichtbare taken tellen niet mee", async () => {
     const o = await ov("owner");
     expect(o.tasks.total).toBeGreaterThanOrEqual(4);
     expect(o.gaps.map((g) => g.id)).toContain(n.A);

@@ -37,7 +37,7 @@ export type Me = { id: string; email: string; display_name: string | null; roles
 export type Item = { id: string; title: string; level?: string | null; position?: number };
 /** Kruimelpad: van boven naar beneden, tot zover de gebruiker mag zien. */
 export type Crumb = { id: string; title: string; level: string; position: number };
-/** Vaste ladder: 1 Bibliotheek, 2 Kast, 3 Proces, 4 Taak, 5 Stap (namen per tenant). */
+/** Vaste ladder: 1 Kennisbank, 2 Kast, 3 Proces, 4 Taak, 5 Stap (namen per tenant). */
 export type LevelType = { id: string; name: string; position: number };
 export type Source = { id?: string; system: string; label: string; ref: string };
 export type Page = Item & { version: number | null; content: Record<string, unknown> | null; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };

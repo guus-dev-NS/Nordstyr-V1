@@ -1,10 +1,10 @@
-// Referentiemodule 'ref_data': referentiekasten met onderwerpen (HR, legal, compliance, merk). Iedereen in de
+// Referentiemodule 'ref_data': richtlijnengroepen met onderwerpen (HR, legal, compliance, merk). Iedereen in de
 // tenant leest gepubliceerde inhoud (RLS); AI krijgt dit als guardrails vóór afdelingskennis.
 import type { Tx } from "../db.js";
 import type { Page, ReferenceModule } from "./types.js";
 
 const pages = (tx: Tx, limit: number, id?: string) => tx`
-  select i.id, i.title, 'Referentiedata' as level, v.version, v.content, u.display_name as owner,
+  select i.id, i.title, 'Richtlijnen & bronnen' as level, v.version, v.content, u.display_name as owner,
          array[c.name, i.title] as path, c.category,
          coalesce((select jsonb_agg(jsonb_build_object('system', s.system, 'label', s.label, 'ref', s.ref) order by s.created_at)
                    from ref_data.sources s where s.item_id = i.id), '[]') as sources

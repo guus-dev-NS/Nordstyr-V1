@@ -1,4 +1,4 @@
-// Instellingen > Referentiedata: beheerder ziet "toevoegen", lezer niet; onderwerp toont goedgekeurde inhoud en bronnen.
+// Instellingen > Richtlijnen & bronnen: beheerder ziet "toevoegen", lezer niet; onderwerp toont goedgekeurde inhoud en bronnen.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,20 +13,20 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const { Reference } = await import("../src/pages/Reference");
 const cab = { id: "c1", name: "Personeelsbeleid", category: "hr", description: null, owner_user_id: "u", owner: "Eva", owns: false, items: 1 };
 
-describe("Referentiedata", () => {
-  it("beheerder kan een kast toevoegen; kasten met soort en eigenaar", async () => {
+describe("Richtlijnen & bronnen", () => {
+  it("beheerder kan een afdeling toevoegen; kasten met soort en eigenaar", async () => {
     mockApi({ "/v1/reference/cabinets": { can_manage: true, cabinets: [cab] } });
     render(<Reference />);
     expect(await screen.findByText("Personeelsbeleid")).toBeTruthy();
     expect(screen.getByText(/Eva/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Referentiekast toevoegen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Richtlijnengroep toevoegen" })).toBeTruthy();
   });
 
   it("lezer kan niets toevoegen", async () => {
     mockApi({ "/v1/reference/cabinets": { can_manage: false, cabinets: [cab] } });
     render(<Reference />);
     expect(await screen.findByText("Personeelsbeleid")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Referentiekast toevoegen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Richtlijnengroep toevoegen" })).toBeNull();
   });
 
   it("onderwerp: lezer ziet inhoud en bron, kan voorstellen", async () => {

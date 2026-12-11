@@ -1,4 +1,4 @@
-// Capture: kennis vastleggen. Zelf schrijven in de bibliotheek, of een document importeren als voorstel.
+// Capture: kennis vastleggen. Zelf schrijven in de kennisbank, of een document importeren als voorstel.
 import { useState } from "react";
 import { api, type Item } from "../api";
 import { Card, ErrorNote, Field } from "../components/ui";
@@ -11,7 +11,7 @@ const errors: Record<string, string> = {
   too_large: "Het bestand is te groot.",
   no_model: "Er is geen taalmodel beschikbaar om het document te splitsen. Kies onder Instellingen > AI-model een model, of zet het splitsen uit.",
   model_failed: "Het taalmodel kon dit document niet splitsen. Probeer het opnieuw of importeer zonder splitsen.",
-  level: "Splitsen in proces, taken en stappen kan alleen op een kast of een proces.",
+  level: "Splitsen in proces, taken en stappen kan alleen op een afdeling of een proces.",
 };
 
 export function Capture() {
@@ -25,7 +25,7 @@ export function Capture() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [done, setDone] = useState<{ href: string; title: string; detail?: string } | null>(null);
-  // Splitsen = een heel proces in een kast (alleen kasten). Anders: aanvullen op een bestaande pagina, met pad.
+  // Splitsen = een heel proces in een afdeling (alleen afdelingen). Anders: aanvullen op een bestaande pagina, met pad.
   const tree = !!options.data?.model && split;
   const kasten = targets.data?.filter((t) => t.position === 2) ?? [];
   const pages = (targets.data ?? []).map((t) => ({ ...t, label: [...(t.path ?? []), t.title].join(" › ") }))
@@ -64,7 +64,7 @@ export function Capture() {
         <p className="muted">Upload een bestaand document. NordStyr zet het om naar een voorstel op de gekozen pagina; de eigenaar beoordeelt het voordat het naar je AI-toepassingen gaat.</p>
         <ErrorNote error={targets.error ?? error} />
         {targets.data && targets.data.length === 0
-          ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de bibliotheek.</p>
+          ? <p className="muted">Je hebt nog geen pagina waarop je mag bijdragen. Vraag een eigenaar om bijdragerecht, of maak eerst een pagina in de kennisbank.</p>
           : <form className="stack import-form" onSubmit={submit}>
             {options.data?.model && <div className="row" role="radiogroup" aria-label="Wat wil je importeren?">
               <label className="check"><input type="radio" name="mode" checked={split} onChange={() => pick(true)} />
@@ -72,14 +72,14 @@ export function Capture() {
               <label className="check"><input type="radio" name="mode" checked={!split} onChange={() => pick(false)} />
                 <span>Bestaande pagina aanvullen</span></label>
             </div>}
-            <Field label={tree ? "In welke kast?" : "Welke pagina?"}>
+            <Field label={tree ? "In welke afdeling?" : "Welke pagina?"}>
               <select className="input" value={node} onChange={(e) => setNode(e.target.value)} required>
-                <option value="">{tree ? "Kies een kast" : "Kies een pagina"}</option>
+                <option value="">{tree ? "Kies een afdeling" : "Kies een pagina"}</option>
                 {choices.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </Field>
-            {tree && kasten.length === 0 && targets.data && <p className="muted">Je mag nog in geen enkele kast bijdragen. Vraag de eigenaar van een kast om bijdragerecht.</p>}
-            {tree && <p className="muted">{options.data?.model} splitst het document. De eigenaar van de kast ziet het voorstel en keurt het in één keer goed.</p>}
+            {tree && kasten.length === 0 && targets.data && <p className="muted">Je mag nog in geen enkele afdeling bijdragen. Vraag de eigenaar van een afdeling om bijdragerecht.</p>}
+            {tree && <p className="muted">{options.data?.model} splitst het document. De eigenaar van de afdeling ziet het voorstel en keurt het in één keer goed.</p>}
             <div className="field"><span>Bestand</span>
               <label className="dropzone" data-over={over || undefined} data-filled={file ? "" : undefined}
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -103,12 +103,12 @@ export function Capture() {
           <a href={done.href}>Bekijk het voorstel</a></div>}
       </Card>
       <Card title="Proces tekenen">
-        <p className="muted">Teken een nieuw proces met taken, beslispunten, takken en afhankelijkheden. Het wordt een voorstel dat de eigenaar van de kast goedkeurt. Alleen op desktop.</p>
+        <p className="muted">Teken een nieuw proces met taken, beslispunten, takken en afhankelijkheden. Het wordt een voorstel dat de eigenaar van de afdeling goedkeurt. Alleen op desktop.</p>
         <div className="row desk-only"><a className="btn btn-secondary" href="#/import/teken">Teken een proces</a></div>
       </Card>
       <Card title="Zelf schrijven">
-        <p className="muted">Maak een pagina in de bibliotheek en schrijf de kennis direct uit.</p>
-        <div className="row"><a className="btn btn-secondary" href="#/library">Naar de bibliotheek</a></div>
+        <p className="muted">Maak een pagina in de kennisbank en schrijf de kennis direct uit.</p>
+        <div className="row"><a className="btn btn-secondary" href="#/library">Naar de kennisbank</a></div>
       </Card>
     </div>
   );

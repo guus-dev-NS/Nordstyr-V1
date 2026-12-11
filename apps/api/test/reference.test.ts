@@ -1,4 +1,4 @@
-// Referentiedata (/v1/reference): kasten alleen access.manage, eigenaar publiceert, iedereen leest en stelt voor,
+// Richtlijnen & bronnen (/v1/reference): kasten alleen access.manage, eigenaar publiceert, iedereen leest en stelt voor,
 // andere tenant en uitgeschakelde module = 404.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setModule, setup, teardown, token } from "./fixture.js";
@@ -19,10 +19,10 @@ beforeAll(async () => {
 });
 afterAll(async () => { await teardown(ids); });
 
-describe("Referentiedata", () => {
+describe("Richtlijnen & bronnen", () => {
   let cab = "", item = "";
 
-  it("alleen access.manage maakt een kast; eigenaar uit eigen tenant", async () => {
+  it("alleen access.manage maakt een afdeling; eigenaar uit eigen tenant", async () => {
     expect((await call("POST", "/v1/reference/cabinets", "owner", { name: "HR", category: "hr", owner_user_id: ids.owner })).status).toBe(404);
     expect((await call("POST", "/v1/reference/cabinets", "admin", { name: "HR", owner_user_id: ids.other })).status).toBe(404);
     const r = await call("POST", "/v1/reference/cabinets", "admin", { name: "HR", category: "hr", owner_user_id: ids.owner });

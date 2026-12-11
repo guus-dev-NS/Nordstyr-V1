@@ -67,7 +67,7 @@ describe("MCP", () => {
     expect((await call(c, "search_library", { query: "Directie" })).data).toEqual([]);
   });
 
-  it("get_guardrails: referentiedata met bronnen voor elke lezer, niet voor andere tenant", async () => {
+  it("get_guardrails: richtlijnen & bronnen met bronnen voor elke lezer, niet voor andere tenant", async () => {
     const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
       values (${ids.t}, 'Merk', 'brand', ${ids.admin}) returning id as cab`;
     const [{ ow }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title)

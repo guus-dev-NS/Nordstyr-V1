@@ -1,4 +1,4 @@
-// Audit trail: alleen met audit.read, alleen de eigen tenant, inhoud van de bibliotheek afgeschermd.
+// Audit trail: alleen met audit.read, alleen de eigen tenant, inhoud van de kennisbank afgeschermd.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setup, teardown, token } from "./fixture.js";
 
@@ -25,7 +25,7 @@ describe("Audit trail", () => {
     expect(me.can.audit_read).toBe(false);
   });
 
-  it("beheerder ziet de eigen tenant, inhoud van de bibliotheek afgeschermd", async () => {
+  it("beheerder ziet de eigen tenant, inhoud van de kennisbank afgeschermd", async () => {
     const r = await (await get("/v1/audit?limit=200", "admin")).json() as { items: Item[] };
     expect(r.items.length).toBeGreaterThan(0);
     expect(r.items.some((i) => i.object_id === ids.other)).toBe(false);

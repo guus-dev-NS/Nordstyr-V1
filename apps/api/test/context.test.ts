@@ -39,7 +39,7 @@ beforeAll(async () => {
       values (${ids.t}, ${node}, 1, 'published', ${sql.json({ format: "markdown", text })}, ${ids.owner})`;
     return node as string;
   };
-  // Guardrail uit referentiedata (module ref_data), los van de bibliotheek.
+  // Guardrail uit richtlijnen & bronnen (module ref_data), los van de kennisbank.
   const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
     values (${ids.t}, 'HR', 'hr', ${ids.admin}) returning id as cab`;
   const [{ item }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title) values (${ids.t}, ${cab}, 'Gedragscode') returning id as item`;

@@ -8,7 +8,7 @@ export type Crumb = { id: string; title: string; level: string; position: number
 export type Source = { system: string; label: string; ref: string };
 export type Page = Item & { process?: string; version: number | null; content: unknown; owner?: string | null; path?: string[]; trail?: Crumb[]; sources?: Source[] };
 
-/** Governance-module: hoe een klant processen en kennis vastlegt (bibliotheek nu; ISO, SQEME later). */
+/** Governance-module: hoe een klant processen en kennis vastlegt (kennisbank nu; ISO, SQEME later). */
 export interface GovernanceModule {
   code: string;
   /** Kinderen van een item, of de bovenste laag als parent ontbreekt. Alleen zichtbare items. */
@@ -30,7 +30,7 @@ export interface GovernanceModule {
   /** Van de gegeven pagina's: welke hebben een open voorstel (status proposed) dat de gebruiker mag zien. */
   openProposals?(tx: Tx, ids: string[]): Promise<Map<string, { title: string; version: number }>>;
   /** Govern-overzicht voor de gebruiker (alleen wat RLS toont): wachtende voorstellen, verlopen reviews, taken zonder
-   *  gepubliceerde versie en voortgang per kast. */
+   *  gepubliceerde versie en voortgang per afdeling. */
   overview?(tx: Tx): Promise<GovernOverview>;
   /** Capture-overzicht: eigen bijdragen, recente imports en lege plekken (proces zonder taken, taak zonder stappen). */
   captureOverview?(tx: Tx): Promise<CaptureOverview>;
@@ -39,7 +39,7 @@ export interface GovernanceModule {
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;
 }
 
-/** Referentiedata-module: bedrijfsbrede kennis (HR, legal, compliance, merk) los van de governance-module.
+/** Richtlijnen & bronnen-module: bedrijfsbrede kennis (HR, legal, compliance, merk) los van de governance-module.
  *  Geldt voor elk proces en gaat als guardrails vóór afdelingskennis naar AI. Alleen gepubliceerde inhoud. */
 export interface ReferenceModule {
   code: string;
@@ -47,7 +47,7 @@ export interface ReferenceModule {
   guardrails(tx: Tx, limit: number): Promise<Page[]>;
   /** Eén gepubliceerd onderwerp, of null (wordt 404). */
   get(tx: Tx, id: string): Promise<Page | null>;
-  /** Is de gebruiker eigenaar van een referentiekast of onderwerp (beheert dan onder Instellingen)? */
+  /** Is de gebruiker eigenaar van een richtlijnengroep of onderwerp (beheert dan onder Instellingen)? */
   owns(tx: Tx): Promise<boolean>;
   /** Titels van onderwerpen; onbekende ids ontbreken. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;

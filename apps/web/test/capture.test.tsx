@@ -17,7 +17,7 @@ it("importeert een document als voorstel, met modelkeuze", async () => {
   }));
   render(<Capture />);
   await screen.findByRole("option", { name: "Klantenservice" });
-  expect(screen.queryByRole("option", { name: /Retourbeleid/ })).toBeNull();   // splitsen: alleen kasten
+  expect(screen.queryByRole("option", { name: /Retourbeleid/ })).toBeNull();   // splitsen: alleen afdelingen
   fireEvent.click(screen.getByRole("radio", { name: "Bestaande pagina aanvullen" }));
   await screen.findByRole("option", { name: "Klantenservice › Retourbeleid" });
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "n1" } });
@@ -33,7 +33,7 @@ it("importeert een document als voorstel, met modelkeuze", async () => {
   expect((upload.body as FormData).get("structure")).toBe("1");
 });
 
-it("nieuw proces: kiest een kast en maakt een importvoorstel met boom", async () => {
+it("nieuw proces: kiest een afdeling en maakt een importvoorstel met boom", async () => {
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, body: init?.body });
@@ -43,7 +43,7 @@ it("nieuw proces: kiest een kast en maakt een importvoorstel met boom", async ()
   }));
   render(<Capture />);
   await screen.findByRole("option", { name: "Finance" });
-  expect(screen.getByText("In welke kast?")).toBeTruthy();
+  expect(screen.getByText("In welke afdeling?")).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "k1" } });
   const input = document.querySelector("input[type=file]")!;
   Object.defineProperty(input, "files", { value: [new File(["# a"], "inkoop.md")] });
