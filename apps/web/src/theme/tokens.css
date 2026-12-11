@@ -23,8 +23,8 @@
   --ns-glow-tag: 0 0 14px rgba(37,99,235,.30);
   --ns-halo: rgba(37,99,235,.14);
   --ns-row-hover: #F1F5FA;
-  /* Drie lagen: menu, topbalk, werkvlak */
-  --ns-bg-nav: #DCE5F1; --ns-bg-top: #FFFFFF; --ns-bg-work: #EDF1F7;
+  /* Lagen: iconenbalk, submenu, topbalk, werkvlak */
+  --ns-bg-nav: #DCE5F1; --ns-bg-sub: #F7F9FC; --ns-bg-top: #FFFFFF; --ns-bg-work: #EDF1F7;
   /* Typografie */
   --ns-font: 'Geist', system-ui, sans-serif;
   --ns-mono: 'Geist Mono', ui-monospace, monospace;
@@ -34,7 +34,7 @@
   --ns-space-4: 4px; --ns-space-8: 8px; --ns-space-12: 12px; --ns-space-16: 16px;
   --ns-space-24: 24px; --ns-space-32: 32px; --ns-space-48: 48px;
   --ns-r-tag: 999px; --ns-r-ctl: 12px; --ns-r-card: 20px; --ns-r-panel: 24px; --ns-r-btn: 999px;
-  --ns-nav-width: 256px;
+  --ns-rail-width: 76px; --ns-sub-width: 232px;
   --ns-hair: 1px solid var(--ns-line);
   --ns-fast: 120ms ease-out;
   color-scheme: light;
@@ -55,6 +55,6 @@
   --ns-glow-tag: 0 0 14px rgba(56,189,248,.45);
   --ns-halo: rgba(37,99,235,.30);
   --ns-row-hover: rgba(255,255,255,.06);
-  --ns-bg-nav: #03050B; --ns-bg-top: #111A2E; --ns-bg-work: #0A1020;
+  --ns-bg-nav: #03050B; --ns-bg-sub: #070C18; --ns-bg-top: #111A2E; --ns-bg-work: #0A1020;
   color-scheme: dark;
 }
