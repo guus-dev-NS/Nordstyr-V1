@@ -36,7 +36,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
       <ErrorNote error={children.error} />
       {id ? (items.length > 0 && <ItemList title="Onderdelen" items={items} />) : children.data && meth && (
         <>
-          <ItemList title="Beleid & strategie" items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
+          <ItemList title={levelName(meth, 1) || "Kompas"} items={items.filter((n) => isOrgWide(meth, n.position ?? 0))}
             empty="Nog geen strategie, missie, visie of bestuursbesluiten." />
           <ItemList title="Afdelingen" items={items.filter((n) => !isOrgWide(meth, n.position ?? 0))} empty="Nog geen afdelingen." />
         </>)}
