@@ -51,8 +51,8 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
         </Card>
       )}
       {!id && list}
-      {!id && meth && <NewNode parent={null} position={0} level={meth.levels.find((l) => l.org_wide)?.position} types={types.data} onDone={children.reload} />}
-      {!id && meth && <NewNode parent={null} position={0} level={topLevel(meth)} types={types.data} onDone={children.reload} />}
+      {!id && meth?.levels && <NewNode parent={null} position={0} level={meth.levels?.find((l) => l.org_wide)?.position} types={types.data} onDone={children.reload} />}
+      {!id && meth?.levels && <NewNode parent={null} position={0} level={topLevel(meth)} types={types.data} onDone={children.reload} />}
     </>
   );
 }
