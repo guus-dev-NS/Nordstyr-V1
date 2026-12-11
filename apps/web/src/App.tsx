@@ -6,6 +6,7 @@ import { isPlatformAdmin, onSession, signInWithMicrosoft, signOut, supabase } fr
 import { Bell } from "./components/Bell";
 import { ErrorNote } from "./components/ui";
 import { AiModel } from "./pages/AiModel";
+import { Agents } from "./pages/Agents";
 import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { CaptureOverview } from "./pages/CaptureOverview";
@@ -163,6 +164,7 @@ function Shell() {
                 {tab("admin/structure", "Organisatie", a === "structure")}</>}
               {tab("admin/reference", "Richtlijnen & bronnen", a === "reference")}
               {can?.tenant_settings && tab("admin/ai-model", "AI-model", a === "ai-model")}
+              {can?.tenant_settings && tab("admin/agents", "AI-agents", a === "agents")}
               {can?.audit_read && tab("admin/audit", "Audit trail", a === "audit")}
             </nav>
             {a === "users" && <Users id={b} />}
@@ -170,6 +172,7 @@ function Shell() {
             {a === "structure" && <Structure />}
             {a === "reference" && <Reference cabinet={b} item={route[3]} />}
             {a === "ai-model" && <AiModel />}
+            {a === "agents" && <Agents />}
             {a === "audit" && <Audit />}
           </div>}
         </main>
