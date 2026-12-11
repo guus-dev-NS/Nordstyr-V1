@@ -69,6 +69,8 @@ describe("App", () => {
     const rail = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
     expect(rail.queryByRole("link", { name: "Kennisbank" })).toBeNull();
     expect(rail.getByRole("link", { name: "Govern" }).getAttribute("aria-current")).toBe("page");
+    // Start is geen menu-item: het logo leidt naar de startpagina.
+    expect(rail.getByRole("link", { name: "Start" }).getAttribute("href")).toBe("#/home");
     fireEvent.click(screen.getByRole("button", { name: "Submenu inklappen" }));
     expect(container.querySelector(".nav")!.getAttribute("data-sub")).toBe("closed");
     fireEvent.click(screen.getByRole("button", { name: "Submenu uitklappen" }));
