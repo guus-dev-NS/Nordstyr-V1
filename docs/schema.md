@@ -18,7 +18,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | roles | name, is_system (startsjabloon, niet te verwijderen) | access.manage |
 | role_permissions | role × permission × scope (own_department, department_tree, organization) | access.manage |
 | user_roles | user × role × department (null = org) × org_level | access.manage |
-| gov_library.level_types | vaste ladder, position 1..5: Bibliotheek, Kast, Proces, Taak, Stap; per tenant automatisch (trigger op app.tenants) | alleen naam, access.manage |
+| gov_library.level_types | vaste ladder, position 1..5: Bibliotheek, Kast, Proces, Taak, Stap; gezaaid door `gov_library.on_enable` zodra de module aan gaat (kern roept `<schema>.on_enable(tenant)` aan) | alleen naam, access.manage |
 | gov_library.nodes | boom; owner, department, org_level, inherit, visible_upward, review_interval; `sort_key` (fractionele index, collatie C, volgorde van broers/zussen), `flow_kind` task/decision en `flow_lane` main/side (alleen Taak en Stap) | own op parent (root: node.own in afdeling) |
 | gov_library.flow_branches | takken van een beslispunt: label, kind (next = doorgaan, node = naar broer/zus `target_id`, end + `end_label`), sort_key | own op de ouder van het beslispunt (`can_edit_flow`) |
 | gov_library.node_versions | version, status (draft/proposed/published/superseded/rejected), content, note (voorsteller), review_note (afwijsreden) | contribute (concept), own (publiceren) |

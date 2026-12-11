@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-select plan(20);
+select plan(23);
 
 select app.create_tenant('Acme', 'admin@acme.test', null, 'entra', 'tid-acme') as t \gset
 select app.create_tenant('Globex', 'admin@globex.test') as g \gset
@@ -56,6 +56,14 @@ select app.set_context(:'t', :'admin');
 set local role nordstyr_user;
 select ok(gov_library.can(:'n', 'read'), 'module weer aan: rechten terug');
 reset role;
+
+-- Lagen volgen de module (hook on_enable): uit/aan laat bestaande lagen staan, nieuwe module zaait ze
+select is((select count(*) from gov_library.level_types where tenant_id = :'t'), 5::bigint, 'tenant met module aan heeft vijf lagen');
+select app.platform_set_module(:'t', 'gov_library', false);
+select app.platform_set_module(:'t', 'gov_library', true);
+select is((select count(*) from gov_library.level_types where tenant_id = :'t'), 5::bigint, 'module uit en aan: lagen blijven, geen dubbele');
+insert into app.tenants (name) values ('Zonder module') returning id as z \gset
+select is((select count(*) from gov_library.level_types where tenant_id = :'z'), 0::bigint, 'nieuwe tenant zonder module: geen lagen');
 
 -- SSO-module uit = login via die IdP geweigerd
 select gen_random_uuid() as a1 \gset
