@@ -3,7 +3,7 @@
 // publiceert en legt bronnen vast; iedereen leest gepubliceerde inhoud en kan een voorstel doen. Rechten: de API.
 import { useState } from "react";
 import { api, download } from "../api";
-import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
+import { Card, ErrorNote, Field, PageHead, StatusPill, StatusTag, Tabs } from "../components/ui";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
 import { useApi } from "../useApi";
 
@@ -32,23 +32,27 @@ function Cabinets() {
   const [adding, setAdding] = useState(false);
   return (
     <div className="stack">
-      <Card title="Richtlijnen & bronnen" actions={s.data?.can_manage && !adding &&
-        <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Richtlijnengroep toevoegen</button>}>
-        <p className="muted">Kennis die voor de hele organisatie geldt, zoals HR-beleid, juridische kaders, compliance en huisstijl.
-          Iedereen leest de goedgekeurde inhoud; AI-toepassingen krijgen dit als guardrails vóór afdelingskennis.</p>
-        <ErrorNote error={s.error} />
-        {adding && <CabinetForm onDone={() => { setAdding(false); s.reload(); }} />}
-        {s.data && (s.data.cabinets.length === 0
-          ? <p className="muted">Nog geen richtlijnengroepen.</p>
-          : <div className="list">{s.data.cabinets.map((c) =>
-              <a key={c.id} href={`#/admin/reference/${c.id}`}>
-                <span>{c.name} <span className="tag tag-plain">{CATEGORY[c.category]}</span></span>
-                <span className="muted">{c.items} {c.items === 1 ? "onderwerp" : "onderwerpen"} · {c.owner ?? "geen eigenaar"} ›</span>
-              </a>)}</div>)}
-      </Card>
+      <PageHead title="Richtlijnen & bronnen" count={s.data?.cabinets.length}
+        text="Kennis die voor de hele organisatie geldt, zoals HR-beleid, juridische kaders, compliance en huisstijl. Iedereen leest de goedgekeurde inhoud; AI-toepassingen krijgen dit als guardrails vóór afdelingskennis."
+        actions={s.data?.can_manage && !adding &&
+          <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>Richtlijnengroep toevoegen</button>} />
+      <ErrorNote error={s.error} />
+      {adding && <Card title="Nieuwe richtlijnengroep"><CabinetForm onDone={() => { setAdding(false); s.reload(); }} /></Card>}
+      {s.data && (s.data.cabinets.length === 0
+        ? <p className="muted">Nog geen richtlijnengroepen.</p>
+        : <div className="cabinet-grid">{s.data.cabinets.map((c) =>
+            <a key={c.id} className="card cabinet-card" href={`#/admin/reference/${c.id}`}>
+              <span className="cabinet-top"><span className="tag tag-plain">{CATEGORY[c.category]}</span>{cabinetStatus(c)}</span>
+              <strong>{c.name}</strong>
+              {c.description && <span className="muted">{c.description}</span>}
+              <span className="cabinet-meta muted"><span>{c.items} {c.items === 1 ? "onderwerp" : "onderwerpen"}</span><span>{c.owner ?? "geen eigenaar"}</span></span>
+            </a>)}</div>)}
     </div>
   );
 }
+
+const cabinetStatus = (c: Cabinet) => !c.owner ? <StatusPill tone="warn">Geen eigenaar</StatusPill>
+  : c.items === 0 ? <StatusPill>Leeg</StatusPill> : <StatusPill tone="ok">Actief</StatusPill>;
 
 function CabinetForm({ initial, onDone }: { initial?: Cabinet; onDone: () => void }) {
   const users = useApi<User[]>("/v1/admin/users");
@@ -141,6 +145,7 @@ function ItemView({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [src, setSrc] = useState({ system: "", label: "", ref: "" });
   const [error, setError] = useState<Error | null>(null);
+  const [tab, setTab] = useState<"inhoud" | "documenten" | "bronnen">("inhoud");
   const d = s.data;
   const published = d?.versions.find((v) => v.status === "published");
   const open = d?.versions.filter((v) => v.status === "draft" || v.status === "proposed") ?? [];
@@ -156,6 +161,10 @@ function ItemView({ id }: { id: string }) {
         {d && <a href={`#/admin/reference/${d.cabinet_id}`}>{d.cabinet}</a>}<span className="cur">{d?.title ?? "…"}</span></div>
       <ErrorNote error={s.error ?? error} />
       {d && <>
+        <Tabs label="Onderwerp" active={tab} onSelect={(k) => setTab(k as typeof tab)} tabs={[
+          { key: "inhoud", label: "Inhoud" }, { key: "documenten", label: "Documenten", count: d.documents?.length ?? 0 },
+          { key: "bronnen", label: "Bronnen", count: d.sources.length }]} />
+        {tab === "inhoud" && <>
         <Card title={d.title} actions={text === null &&
           <button className="btn btn-sm btn-secondary" onClick={() => setText(published ? contentText(published.content) : "")}>
             {d.owns ? "Bewerken" : "Wijziging voorstellen"}</button>}>
@@ -188,10 +197,11 @@ function ItemView({ id }: { id: string }) {
               </div>}
             </div>)}</div>
         </Card>}
+        </>}
 
-        <Documents id={id} docs={d.documents ?? []} owns={d.owns} act={act} />
+        {tab === "documenten" && <Documents id={id} docs={d.documents ?? []} owns={d.owns} act={act} />}
 
-        <Card title="Bronnen in andere systemen">
+        {tab === "bronnen" && <Card title="Bronnen in andere systemen">
           <p className="muted">Verwijzing naar de plek waar dit beheerd wordt (bijv. PIM, DAM, HR-systeem). Live ophalen uit die systemen volgt later.</p>
           {d.sources.length === 0 ? <p className="muted">Geen bronnen.</p>
             : <div className="list">{d.sources.map((x) => <div key={x.id} className="row">
@@ -205,7 +215,7 @@ function ItemView({ id }: { id: string }) {
             <input className="input" placeholder="https://…" value={src.ref} onChange={(e) => setSrc({ ...src, ref: e.target.value })} required type="url" />
             <button className="btn btn-secondary">Toevoegen</button>
           </form>}
-        </Card>
+        </Card>}
       </>}
     </div>
   );
