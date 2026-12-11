@@ -44,13 +44,13 @@ function ContextTest() {
       <span className="row">{tag && <span className="tag tag-plain">{tag}</span>}<span className="tag tag-line">v{p.version}</span></span>
     </a>);
   return (
-    <section className="stack">
+    <section className="stack ctx">
       <h2>Test de context voor een taak</h2>
       <p className="muted">Zie welke goedgekeurde context jouw AI krijgt, met jouw rechten.</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-        <input className="input grow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
-          placeholder="Beschrijf een taak, bijvoorbeeld: een klant meldt een beschadigd product" />
-        <button className="btn btn-primary" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
+        <input className="input grow" style={{ height: 36 }} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Beschrijf een taak"
+          placeholder="Bijvoorbeeld: een klant meldt een beschadigd product" />
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || q.trim().length < 2}>{busy ? "Bezig…" : "Test context"}</button>
       </form>
       <div className="row chips"><span className="muted">Probeer:</span>{CHIPS.map((c) => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>)}</div>
       <ErrorNote error={error} />

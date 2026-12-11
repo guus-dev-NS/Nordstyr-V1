@@ -150,7 +150,7 @@ function Shell() {
           {section === "library" && <Library id={a} describe={b === "beschrijf"} />}
           {section === "connect" && <Connect />}
           {section === "deliver" && <DeliverOverview />}
-          {section === "govern" && <GovernOverview />}
+          {section === "govern" && <GovernOverview filter={a} />}
           {section === "deliveries" && <Deliveries />}
           {section === "proposals" && <Proposals node={a} version={b} />}
           {section === "capture" && <CaptureOverview />}
