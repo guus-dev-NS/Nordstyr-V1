@@ -176,17 +176,17 @@ describe("Bibliotheekbeheer", () => {
     type N = { items: { kind: string; node_id: string | null; title: string | null; detail: string | null; unread: boolean }[]; unread: number };
     const r = await call("POST", `/v1/library/nodes/${ids.open}/versions`, "contrib", { content: { text: "melding" }, status: "proposed", note: "n" });
     const { version } = await r.json();
-    const owner = await json("GET", "/v1/library/notifications", "owner") as N;
+    const owner = await json("GET", "/v1/notifications", "owner") as N;
     expect(owner.items.some((i) => i.kind === "proposal_new" && i.node_id === ids.open && i.title === "Handboek" && i.unread)).toBe(true);
     expect(owner.unread).toBeGreaterThan(0);
-    expect(((await json("GET", "/v1/library/notifications", "reader")) as N).items).toEqual([]);
-    expect((await call("POST", "/v1/library/notifications/seen", "owner")).status).toBe(204);
-    expect(((await json("GET", "/v1/library/notifications", "owner")) as N).unread).toBe(0);
+    expect(((await json("GET", "/v1/notifications", "reader")) as N).items).toEqual([]);
+    expect((await call("POST", "/v1/notifications/seen", "owner")).status).toBe(204);
+    expect(((await json("GET", "/v1/notifications", "owner")) as N).unread).toBe(0);
     await call("POST", `/v1/library/nodes/${ids.open}/versions/${version}/reject`, "owner", { reason: "past niet" });
-    const author = await json("GET", "/v1/library/notifications", "contrib") as N;
+    const author = await json("GET", "/v1/notifications", "contrib") as N;
     expect(author.items.find((i) => i.kind === "proposal_rejected")).toMatchObject({ title: "Handboek", detail: "past niet", unread: true });
     // eigenaar krijgt geen melding over zijn eigen besluit, en de andere tenant ziet niets van dit alles
-    expect(((await json("GET", "/v1/library/notifications", "owner")) as N).items.some((i) => i.kind.startsWith("proposal_r"))).toBe(false);
+    expect(((await json("GET", "/v1/notifications", "owner")) as N).items.some((i) => i.kind.startsWith("proposal_r"))).toBe(false);
   });
 
   it("documentimport: bijdrager uploadt, wordt Markdown-voorstel; lezer en andere tenant niet", async () => {

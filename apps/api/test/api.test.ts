@@ -61,6 +61,13 @@ describe("API", () => {
     expect((await get(`/v1/nodes/${ids.open}`, tk)).status).toBe(200);
   });
 
+  it("meldingen: kern-endpoint; zonder governance-module lege lijst", async () => {
+    const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
+    expect((await (await get("/v1/notifications", tk)).json()).items).toBeInstanceOf(Array);
+    await setModule(ids.t, "gov_library", false);
+    try { expect(await (await get("/v1/notifications", tk)).json()).toEqual({ items: [], unread: 0 }); } finally { await setModule(ids.t, "gov_library", true); }
+  });
+
   it("methodiek: lagen met vlaggen; zonder governance-module 404", async () => {
     const tk = await token({ tenant_id: ids.t, app_user_id: ids.reader });
     const m = await (await get("/v1/methodology", tk)).json();

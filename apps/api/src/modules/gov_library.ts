@@ -125,6 +125,34 @@ export const govLibrary: GovernanceModule = {
     return new Map(rows.map((r) => [r.id as string, r.title as string]));
   },
 
+  // Meldingen (bel): afgeleid uit voorstellen, reviewdatum en besluiten, laatste 30 dagen. Alleen wat deze gebruiker
+  // mag zien: voorstel/review voor wie eigenaar is, besluit voor de voorsteller. Titel alleen als de pagina leesbaar is.
+  async notifications(tx) {
+    const items = await tx`
+      with ev as (
+        select 'proposal_new' as kind, n.id as node_id, n.title, v.version, v.created_at as at, null::text as detail, u.display_name as actor
+        from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id
+        left join app.users u on u.id = v.created_by
+        where v.status = 'proposed' and v.created_by is distinct from app.current_user_id() and gov_library.can(n.id, 'own')
+          and v.created_at > now() - interval '30 days'
+        union all
+        select 'review_due', n.id, n.title, v.version, v.reviewed_at + n.review_interval, null, null
+        from gov_library.nodes n join gov_library.node_versions v on v.node_id = n.id and v.status = 'published'
+        where n.review_interval is not null and v.reviewed_at + n.review_interval < now() and gov_library.can(n.id, 'own')
+        union all
+        select case when v.status = 'rejected' then 'proposal_rejected' else 'proposal_approved' end,
+               case when gov_library.can(n.id, 'read') or gov_library.can(n.id, 'contribute') then n.id end,
+               case when gov_library.can(n.id, 'read') or gov_library.can(n.id, 'contribute') then n.title end,
+               v.version, v.decided_at, case when v.status = 'rejected' then v.review_note end, null
+        from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id
+        where v.created_by = app.current_user_id() and v.decided_at > now() - interval '30 days'
+          and v.reviewed_by is distinct from v.created_by)
+      select kind, node_id, title, version, at, detail, actor,
+             at > coalesce((select seen_at from app.notification_state where user_id = app.current_user_id()), '-infinity') as unread
+      from ev order by at desc limit 30`;
+    return items as never;
+  },
+
   async overview(tx) {
     const waiting = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v
       join gov_library.nodes n on n.id = v.node_id where v.status = 'proposed' and gov_library.can(n.id, 'own')

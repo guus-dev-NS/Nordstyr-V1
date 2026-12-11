@@ -36,6 +36,8 @@ export interface GovernanceModule {
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** Van de gegeven pagina's: welke hebben een open voorstel (status proposed) dat de gebruiker mag zien. */
   openProposals?(tx: Tx, ids: string[]): Promise<Map<string, { title: string; version: number }>>;
+  /** Meldingen voor de bel (laatste 30 dagen, max 30), alleen wat de gebruiker mag zien; `unread` t.o.v. app.notification_state. */
+  notifications?(tx: Tx): Promise<Notification[]>;
   /** Govern-overzicht voor de gebruiker (alleen wat RLS toont): wachtende voorstellen, verlopen reviews, taken zonder
    *  gepubliceerde versie en voortgang per afdeling. */
   overview?(tx: Tx): Promise<GovernOverview>;
@@ -74,4 +76,9 @@ export type CaptureOverview = {
   stale_drafts: { id: string; title: string; days: number }[];
   empty_total: number;
   empty: { id: string; title: string; level: "process" | "task"; path: string | null }[];
+};
+
+export type Notification = {
+  kind: "proposal_new" | "review_due" | "proposal_rejected" | "proposal_approved";
+  node_id: string | null; title: string | null; version: number; at: string; detail: string | null; actor: string | null; unread: boolean;
 };

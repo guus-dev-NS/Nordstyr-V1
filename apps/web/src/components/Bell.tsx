@@ -18,7 +18,7 @@ const text = (n: Note) => ({
 const target = (n: Note) => n.node_id ? (n.kind === "proposal_new" ? `#/proposals/${n.node_id}/${n.version}` : `#/library/${n.node_id}`) : undefined;
 
 export function Bell() {
-  const feed = useApi<Feed>("/v1/library/notifications");
+  const feed = useApi<Feed>("/v1/notifications");
   const [open, setOpen] = useState(false);
   const [cleared, setCleared] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -33,7 +33,7 @@ export function Bell() {
   // Hoofdnavigatie ververst de lijst; nieuwe meldingen verschijnen bij de volgende keer openen of laden.
   function toggle() {
     if (!open) { feed.reload(); setCleared(false); }
-    else if (feed.data?.unread) { setCleared(true); api("/v1/library/notifications/seen", { method: "POST" }).catch(() => {}); }
+    else if (feed.data?.unread) { setCleared(true); api("/v1/notifications/seen", { method: "POST" }).catch(() => {}); }
     setOpen(!open);
   }
   // Module governance uit of geen toegang: geen bel.
