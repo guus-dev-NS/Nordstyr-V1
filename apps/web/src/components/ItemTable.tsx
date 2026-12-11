@@ -11,7 +11,7 @@ export function ItemStatus({ item }: { item: Item }) {
   return <span className={`pill tone-${tone}`}>{label}{item.status === "published" && item.version ? ` v${item.version}` : ""}</span>;
 }
 
-const ago = (iso?: string) => {
+export const ago = (iso?: string) => {
   if (!iso) return "";
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   return d <= 0 ? "vandaag" : d === 1 ? "gisteren" : d < 30 ? `${d} dagen geleden` : new Date(iso).toLocaleDateString("nl-NL");

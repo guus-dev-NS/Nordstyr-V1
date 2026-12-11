@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Item, type LevelType, type MyRight, type Page, type Source, type Version } from "../api";
 import { contentText, Editor, Markdown, toContent } from "../components/editor";
-import { Card, ErrorNote, Field, StatusTag } from "../components/ui";
+import { Card, DataTable, ErrorNote, Field, PageHead, StatusTag, Tabs } from "../components/ui";
 import { go } from "../router";
 import { FlowEditor } from "./FlowEditor";
-import { ItemStatus, ItemTable } from "../components/ItemTable";
+import { ago, ItemStatus, ItemTable } from "../components/ItemTable";
 import { PeopleTags } from "../components/People";
 import { Visibility } from "./Visibility";
 import { useApi } from "../useApi";
@@ -25,7 +25,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const list = (
     <>
       <ErrorNote error={children.error} />
-      {id ? (items.length > 0 && <Card title="Onderdelen"><ItemTable items={items} /></Card>) : children.data && <ItemTable items={items} empty="Nog niets in de kennisbank." />}
+      {id ? (items.length > 0 && <Parts items={items} />) : children.data && <ItemTable items={items} empty="Nog niets in de kennisbank." />}
     </>);
   return (
     <>
@@ -44,41 +44,67 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
 }
 
 type Tab = "inhoud" | "versies" | "bronnen" | "zichtbaarheid" | "instellingen";
+const TABS: { key: Tab; label: string }[] = [{ key: "inhoud", label: "Inhoud" }, { key: "versies", label: "Versies" }, { key: "bronnen", label: "Bronnen" },
+  { key: "zichtbaarheid", label: "Zichtbaarheid" }, { key: "instellingen", label: "Instellingen" }];
+
+// Onderdelen van een pagina als tabel (zelfde DataTable als overal).
+function Parts({ items }: { items: Item[] }) {
+  return (
+    <section className="stack">
+      <h2>Onderdelen <span className="count">{items.length}</span></h2>
+      <DataTable label="Onderdelen" rows={items} rowKey={(i) => i.id} searchText={(i) => i.title}
+        columns={[
+          { key: "t", header: "Titel", render: (i) => <a href={`#/library/${i.id}`}><strong>{i.title}</strong></a> },
+          { key: "l", header: "Niveau", render: (i) => i.level ? <span className="tag tag-plain">{i.level}</span> : "–" },
+          { key: "s", header: "Status", render: (i) => <ItemStatus item={i} /> },
+          { key: "o", header: "Eigenaar", render: (i) => i.owner ?? <span className="muted">–</span> },
+          { key: "u", header: "Bijgewerkt", render: (i) => <span className="muted">{ago(i.updated_at)}</span> },
+        ]} />
+    </section>);
+}
+
 function PageView({ id, describe, onChange, list }: { id: string; describe?: boolean; onChange: () => void; list: ReactNode }) {
   const page = useApi<Page>(`/v1/nodes/${id}`);
   const me = useApi<MyRight>(`/v1/library/nodes/${id}/me`);
+  const types = useApi<LevelType[]>("/v1/library/level-types");
   const meth = useMethodology().data;
   const [tick, setTick] = useState(0);
   const [tab, setTab] = useState<Tab>("inhoud");
+  const [writing, setWriting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const p = page.data;
   const own = !!me.data?.own;
+  const canWrite = !!me.data && (me.data.own || me.data.contribute);
+  const pos = p?.position ?? 0;
+  const nextPos = own && p && meth && !isOrgWide(meth, pos) ? childOf(meth, pos) : undefined;
   const reload = () => { page.reload(); setTick((t) => t + 1); };
-  const tabs: [Tab, string][] = [["inhoud", "Inhoud"], ["versies", "Versies"], ["bronnen", "Bronnen"], ["zichtbaarheid", "Zichtbaarheid"], ["instellingen", "Instellingen"]];
+  const toInhoud = (fn: () => void) => () => { setTab("inhoud"); fn(); };
   return (
     <>
       <ErrorNote error={page.error} />
       {p && (
         <>
-          <div className="head">
-            <h1>{p.title}</h1>
-            <div className="row">
-              <ItemStatus item={{ id: p.id, title: p.title, status: p.version ? "published" : "draft", version: p.version }} />
-              {p.people ? <PeopleTags people={p.people} /> : p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
-            </div>
+          <PageHead title={p.title} actions={<>
+            {canWrite && <button className="btn btn-secondary" onClick={toInhoud(() => setWriting(true))}>{own ? "Bewerken" : "Voorstel doen"}</button>}
+            {nextPos !== undefined && <button className="btn btn-primary" onClick={toInhoud(() => setAdding(true))}>+ {nameAt(types.data, nextPos)}</button>}
+          </>} />
+          <div className="row">
+            <ItemStatus item={{ id: p.id, title: p.title, status: p.version ? "published" : "draft", version: p.version }} />
+            {p.level && <span className="tag tag-plain">{p.level}</span>}
+            {p.people ? <PeopleTags people={p.people} /> : p.owner && <span className="tag tag-plain">eigenaar: {p.owner}</span>}
           </div>
           {/* Eigenaren beheren in tabbladen; wie alleen leest of bijdraagt ziet alleen de inhoud. */}
-          {own && <nav className="tabs" aria-label="Pagina">{tabs.map(([k, label]) =>
-            <button key={k} className="tab" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{label}</button>)}</nav>}
+          {own && <Tabs label="Pagina" tabs={TABS} active={tab} onSelect={(k) => setTab(k as Tab)} />}
         </>
       )}
       {(!own || tab === "inhoud") && (
         <>
-          {p && flowChild(meth, p.position ?? 0) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
+          {p && flowChild(meth, pos) ? <FlowEditor key={`f${tick}`} id={id} /> : list}
           {p && (p.version ? <div className="card"><Markdown text={contentText(p.content)} /></div> : <p className="muted">Er is nog geen goedgekeurde versie.</p>)}
-          {p && me.data && (me.data.own || me.data.contribute) && <Write key={tick} id={id} own={me.data.own} published={contentText(p.content)} onSaved={reload}
-            describe={describe && !p.version && tick === 0 ? levelName(meth, p.position ?? 0).toLowerCase() : undefined} />}
+          {p && canWrite && <Write key={tick} id={id} own={own} published={contentText(p.content)} onSaved={reload} open={writing} setOpen={setWriting}
+            describe={describe && !p.version && tick === 0 ? levelName(meth, pos).toLowerCase() : undefined} />}
           {p && !own && <Sources id={id} sources={p.sources ?? []} own={false} onChange={reload} />}
-          {own && p && <NewNode parent={id} position={p.position ?? 0} onDone={onChange} />}
+          {own && p && <NewNode parent={id} position={pos} onDone={onChange} open={adding} setOpen={setAdding} />}
         </>
       )}
       {own && p && tab === "versies" && <Versions key={`v${tick}`} id={id} onPublished={reload} />}
@@ -91,22 +117,18 @@ function PageView({ id, describe, onChange, list }: { id: string; describe?: boo
 
 // Schrijven: eigenaar bewaart een concept of publiceert direct; bijdrager dient een voorstel in.
 // describe: vanuit een gat in het processchema meteen open als "Beschrijf deze taak/stap".
-function Write({ id, own, published, onSaved, describe }: { id: string; own: boolean; published: string; onSaved: () => void; describe?: string }) {
+function Write({ id, own, published, onSaved, describe, open, setOpen }: { id: string; own: boolean; published: string; onSaved: () => void; describe?: string; open: boolean; setOpen: (v: boolean) => void }) {
   const versions = useApi<Version[]>(own ? `/v1/library/nodes/${id}/versions` : null);
-  const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const draft = versions.data?.find((v) => v.status === "draft" || v.status === "proposed");
   const start = () => { setValue(draft ? contentText(draft.content) : published); setMsg(null); setOpen(true); };
+  useEffect(() => { if (open && !value) setValue(draft ? contentText(draft.content) : published); }, [open, draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !own || !!versions.data;
   useEffect(() => { if (describe && ready) { start(); setTimeout(() => card.current?.scrollIntoView({ block: "center" }), 50); } }, [describe, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!open) return (
-    <div className="row">
-      <button className="btn btn-secondary" onClick={start}>{own ? (draft ? `Verder met concept v${draft.version}` : "Bewerken") : "Wijziging voorstellen"}</button>
-      {msg && <span className="notice">{msg}</span>}
-    </div>);
+  if (!open) return msg ? <div className="row"><span className="notice" role="status">{msg}</span></div> : null;
   const save = async (publish: boolean) => {
     setError(null);
     try {
@@ -118,7 +140,7 @@ function Write({ id, own, published, onSaved, describe }: { id: string; own: boo
     } catch (e) { setError(e as Error); }
   };
   return (
-    <div ref={card}><Card title={describe ? `Beschrijf deze ${describe}` : own ? "Bewerken" : "Wijziging voorstellen"}>
+    <div ref={card}><Card title={describe ? `Beschrijf deze ${describe}` : own ? (draft ? `Verder met concept v${draft.version}` : "Bewerken") : "Voorstel doen"}>
       <ErrorNote error={error} />
       <Editor value={value} onChange={setValue} />
       <div className="row">
@@ -217,7 +239,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 
 // Toevoegen volgt de ladder. Bovenaan: een stuk van de hele organisatie (strategie, missie, visie, bestuursbesluit) of een afdeling
 // (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
-function NewNode({ parent, position, level, types: given, onDone }: { parent: string | null; position: number; level?: number; types?: LevelType[] | null; onDone: () => void }) {
+function NewNode({ parent, position, level, types: given, onDone, open: openProp, setOpen: setOpenProp }: { parent: string | null; position: number; level?: number; types?: LevelType[] | null; onDone: () => void; open?: boolean; setOpen?: (v: boolean) => void }) {
   const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
   const types = given ?? fetched.data;
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
@@ -231,7 +253,9 @@ function NewNode({ parent, position, level, types: given, onDone }: { parent: st
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const open = openProp ?? openOwn;
+  const setOpen = setOpenProp ?? setOpenOwn;
   if (!types?.length) return null;
   const next = parent ? childOf(meth, position) : top;
   if (!meth || next === undefined) return null;
@@ -251,7 +275,7 @@ function NewNode({ parent, position, level, types: given, onDone }: { parent: st
     } catch (e) { setError(e as Error); }
     finally { setBusy(false); }
   };
-  if (!open && !added) return <div className="row"><button className="btn btn-secondary" onClick={() => setOpen(true)}>+ {label}</button></div>;
+  if (!open && !added) return setOpenProp ? null : <div className="row"><button className="btn btn-secondary" onClick={() => setOpen(true)}>+ {label}</button></div>;
   return (
     <Card title={`${label} toevoegen`} actions={<button className="btn btn-sm btn-quiet" onClick={() => { setOpen(false); setAdded(null); }}>Sluiten</button>}>
       <ErrorNote error={error} />
