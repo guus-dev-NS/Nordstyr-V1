@@ -79,7 +79,7 @@ function Tile({ pillar, title, count, link, linkLabel, children }:
 
 function CaptureTile() {
   const t = useApi<Item[]>("/v1/library/contributable-nodes");
-  return <Tile pillar="Capture" title="plekken waar jij kennis kunt toevoegen" count={t.data?.length ?? "–"}
+  return <Tile pillar="Capture" title="onderdelen waar jij kennis mag toevoegen" count={t.data?.length ?? "–"}
     link="#/capture" linkLabel="Kennis vastleggen"><ErrorNote error={t.error} />
     <span className="muted">Importeer een document of schrijf zelf; de eigenaar beoordeelt het.</span></Tile>;
 }

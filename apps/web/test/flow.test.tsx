@@ -26,7 +26,7 @@ describe("Procesvolgorde", () => {
     render(<FlowEditor id="p" />);
     expect(await screen.findByText("Behoefte melden")).toBeTruthy();
     expect(screen.getByText("Nee")).toBeTruthy();
-    expect(screen.getByText("klaar")).toBeTruthy(); expect(screen.getByText("wacht")).toBeTruthy(); expect(screen.getByText("gat")).toBeTruthy();
+    expect(screen.getByText("klaar")).toBeTruthy(); expect(screen.getByText("wacht")).toBeTruthy(); expect(screen.getByText("nog te beschrijven")).toBeTruthy();
     expect(screen.getByText("tegelijk")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Screening" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Omlaag/ })).toBeNull();
