@@ -46,7 +46,8 @@ export const TREE_PROMPT = [
   "goto = 'next' (gewoon doorgaan met de volgende hoofdtaak), 'end' (proces stopt; end_label = hoe het eindigt) of de key van een taak in deze lijst die na het beslispunt komt. end_label is leeg tenzij goto = 'end'.",
   "side = true voor een taak die alleen via een tak van een beslispunt wordt bereikt (zijtak); zet zo'n taak direct na het beslispunt. Gewone taken hebben side = false en kind = task en geen branches.",
   "parallel_with_previous = true alleen als het document zegt dat deze taak tegelijk met de vorige loopt.",
-  "depends_on: bijna altijd leeg. De volgorde zegt al dat een taak na alle eerdere taken komt. Vul het alleen bij een taak met parallel_with_previous = true die toch moet wachten op een andere taak uit dezelfde tegelijk-groep.",
+  "Maak nooit twee taken voor hetzelfde: een kopje of titel met daaronder de handelingen of controles is één taak met stappen, geen lege taak gevolgd door een tweede. Een taak zonder beschrijving en zonder stappen mag alleen bestaan als het document er echt niets over zegt.",
+  "depends_on: leeg, behalve bij een taak met parallel_with_previous = true die moet wachten op een andere taak uit dezelfde tegelijk-groep. De volgorde zegt al dat een taak na alle eerdere taken komt: noem nooit de vorige taak.",
 ].join("\n");
 
 const MAX_TASKS = 40, MAX_STEPS = 20;
@@ -88,13 +89,33 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const list = (h: string, xs: string[]) => { const ys = xs.map(clean).filter(Boolean); return ys.length ? `## ${h}\n\n` + ys.map((y) => `- ${y}`).join("\n") : ""; };
 const join = (...parts: string[]) => parts.filter(Boolean).join("\n\n");
 
+type Task = ProcessExtraction["tasks"][number] & { aliases?: string[] };
+const empty = (t: Task) => t.kind === "task" && !clean(t.description) && !t.steps.length && !t.rules.some(clean) && !t.branches.length;
+
+/**
+ * Het model maakt soms een lege kop-taak ("Retour aanmelden") direct gevolgd door de taak met de inhoud
+ * ("Retouraanmelding controleren"). Dat is één taak: de kop houdt zijn titel en neemt inhoud, stappen en
+ * verwijzingen van de volgende over.
+ */
+function mergeHeadings(tasks: Task[]): Task[] {
+  const out: Task[] = [];
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i], n = tasks[i + 1];
+    if (n && empty(t) && n.kind === "task" && !n.parallel_with_previous && t.side === n.side && !t.depends_on.length) {
+      out.push({ ...n, key: t.key, title: t.title, parallel_with_previous: t.parallel_with_previous, side: t.side, aliases: [n.key] });
+      i++;
+    } else out.push(t);
+  }
+  return out;
+}
+
 /**
  * Modeluitvoer -> opgeslagen boom. targetLevel = laag van de doelpagina: 2 (Kast: het proces wordt aangemaakt)
  * of 3 (Proces: de taken komen eronder). Ongeldige verwijzingen worden gerepareerd in plaats van geweigerd:
  * onbekend doel = doorgaan, "pas na" alleen naar eerdere taken (geen kring), dubbele sleutels en labels uniek gemaakt.
  */
 export function toImportTree(x: ProcessExtraction, targetLevel: 2 | 3): ImportTree {
-  const tasks = x.tasks.filter((t) => clean(t.title)).slice(0, MAX_TASKS);
+  const tasks = mergeHeadings(x.tasks.filter((t) => clean(t.title))).slice(0, MAX_TASKS);
   const keys = new Map<string, string>();   // modelsleutel -> unieke sleutel (eerste wint)
   const used = new Set<string>(), order: string[] = [];
   tasks.forEach((t, i) => {
@@ -102,6 +123,7 @@ export function toImportTree(x: ProcessExtraction, targetLevel: 2 | 3): ImportTr
     while (used.has(k)) k = `${k}_${i + 1}`;
     used.add(k); order.push(k);
     if (!keys.has(t.key)) keys.set(t.key, k);
+    for (const a of t.aliases ?? []) if (!keys.has(a)) keys.set(a, k);
   });
   const nodes: TreeNode[] = tasks.map((t, i) => {
     const key = order[i];
