@@ -51,7 +51,8 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
         </Card>
       )}
       {!id && list}
-      {!id && <NewNode parent={null} position={0} types={types.data} onDone={children.reload} />}
+      {!id && meth && <NewNode parent={null} position={0} level={meth.levels.find((l) => l.org_wide)?.position} types={types.data} onDone={children.reload} />}
+      {!id && meth && <NewNode parent={null} position={0} level={topLevel(meth)} types={types.data} onDone={children.reload} />}
     </>
   );
 }
@@ -243,7 +244,7 @@ function Versions({ id, onPublished }: { id: string; onPublished: () => void }) 
 
 // Toevoegen volgt de ladder. Bovenaan: een stuk van de hele organisatie (strategie, missie, visie, bestuursbesluit) of een afdeling
 // (afdeling). Daaronder altijd precies de volgende laag, zonder keuze: de API kiest die zelf.
-function NewNode({ parent, position, types: given, onDone }: { parent: string | null; position: number; types?: LevelType[] | null; onDone: () => void }) {
+function NewNode({ parent, position, level, types: given, onDone }: { parent: string | null; position: number; level?: number; types?: LevelType[] | null; onDone: () => void }) {
   const fetched = useApi<LevelType[]>(given ? null : "/v1/library/level-types");
   const types = given ?? fetched.data;
   const depts = useApi<{ id: string; name: string }[]>(parent ? null : "/v1/library/owned-departments");
@@ -252,7 +253,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
   const [topSel, setTop] = useState<number | null>(null);
   const noDepts = !parent && !!depts.data && !depts.data.length;
   const orgFirst = meth?.levels?.find((l) => l.org_wide)?.position;
-  const top = topSel ?? (noDepts ? orgFirst : topLevel(meth));
+  const top = level ?? topSel ?? (noDepts ? orgFirst : topLevel(meth));
   const [dept, setDept] = useState("");
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -280,7 +281,7 @@ function NewNode({ parent, position, types: given, onDone }: { parent: string | 
     <Card title={`${label} toevoegen`}>
       <ErrorNote error={error} />
       <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        {!parent && <Field label="Soort"><select className="input" value={next} onChange={(e) => setTop(Number(e.target.value))}>
+        {!parent && level === undefined && <Field label="Soort"><select className="input" value={next} onChange={(e) => setTop(Number(e.target.value))}>
           {meth.levels.filter((l) => l.org_wide || l.position === topLevel(meth)).sort((a, b) => b.position - a.position).map((l) =>
             <option key={l.position} value={l.position}>{l.name} {l.org_wide ? "(strategie, missie, visie, besluit)" : "(afdeling)"}</option>)}</select></Field>}
         {!parent && !orgNext && noDepts && <p className="muted">Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.</p>}
