@@ -18,7 +18,7 @@ function Bars({ rows }: { rows: { key: string; label: string; n: number; href?: 
       {rows.map((r) => (
         <div className="bar" key={r.key}>
           {r.href ? <a href={r.href}>{r.label}</a> : <span>{r.label}</span>}
-          <span className="bar-track tone-info" aria-hidden="true"><span className="bar-fill" style={{ width: `${(r.n / max) * 100}%` }} /></span>
+          <span className="bar-track tone-neutral" aria-hidden="true"><span className="bar-fill" style={{ width: `${(r.n / max) * 100}%` }} /></span>
           <span className="bar-n">{r.n}</span>
         </div>))}
     </div>);
@@ -38,8 +38,8 @@ export function DeliverOverview() {
       <ErrorNote error={o.error} />
       {d && <>
         <div className="kpis">
-          <Kpi label="Leveringen" value={d.total} pill={`${d.days} dagen`} sub="aan AI geleverd" tone={d.total ? "info" : "warn"} href="#/deliveries" />
-          <Kpi label="AI-toepassingen" value={d.clients.length} sub="die context ophaalden" tone={d.clients.length ? "info" : "warn"} href="#/connect" />
+          <Kpi label="Leveringen" value={d.total} pill={`${d.days} dagen`} sub="aan AI geleverd" tone={d.total ? "neutral" : "warn"} href="#/deliveries" />
+          <Kpi label="AI-toepassingen" value={d.clients.length} sub="die context ophaalden" tone={d.clients.length ? "neutral" : "warn"} href="#/connect" />
           <Kpi label="Zonder context" value={d.no_context.total} pill={d.total ? `${Math.round((d.no_context.total / d.total) * 100)}% van leveringen` : undefined}
             sub="vragen met leeg resultaat" tone={toneCount(d.no_context.total, d.total > 0 && d.no_context.total / d.total >= 0.2)} href="#/deliveries" />
           <Kpi label="Open voorstel geraakt" value={d.open_proposals.length} sub="geleverde pagina's met wijziging op komst" tone={toneCount(d.open_proposals.length)} href="#/proposals" />
@@ -60,12 +60,12 @@ export function DeliverOverview() {
             {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
               <div className="list att">
                 {d.no_context.items.map((q) => (
-                  <div className="ci tone-bad" key={q.query + q.client}>
+                  <div className="ci tone-bad" data-flag="Geen antwoord" key={q.query + q.client}>
                     <span>“{q.query}” gaf niets<span className="muted"> · {q.client} · {q.n}×</span></span>
                     <a className="btn btn-sm btn-primary" href="#/import">Beschrijf</a>
                   </div>))}
                 {d.open_proposals.map((p) => (
-                  <div className="ci tone-warn" key={p.id}>
+                  <div className="ci tone-warn" data-flag="Voorstel" key={p.id}>
                     <span>Open voorstel raakt {p.deliveries} {p.deliveries === 1 ? "levering" : "leveringen"}<span className="muted"> · {p.title}</span></span>
                     <a className="btn btn-sm btn-secondary" href={`#/proposals/${p.id}/${p.version}`}>Beoordeel</a>
                   </div>))}
