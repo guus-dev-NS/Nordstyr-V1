@@ -2,6 +2,7 @@
 // Alles komt uit één lees-endpoint dat al op rechten gefilterd is (gewone gebruikers zien alleen eigen leveringen).
 import { Card, ErrorNote, Kpi, PageHead, toneCount } from "../components/ui";
 import { useApi } from "../useApi";
+import { useT } from "../i18n";
 
 type Ov = {
   days: number; scope: "own" | "organization"; total: number;
@@ -25,46 +26,47 @@ function Bars({ rows, total }: { rows: { key: string; label: string; n: number; 
 }
 
 export function DeliverOverview() {
+  const t = useT();
   const o = useApi<Ov>("/v1/overview/deliver");
   const d = o.data;
   const attention = d ? d.no_context.items.length + d.open_proposals.length : 0;
   return (
     <div className="stack">
-      <PageHead title="Deliver" text={`Wat gaat er naar AI en waar faalt het? Laatste ${d?.days ?? 7} dagen${d?.scope === "own" ? ", alleen jouw leveringen" : ""}, geteld per AI-toepassing.`}
-        actions={<><a className="btn btn-secondary" href="#/deliveries">Leveringslog</a><a className="btn btn-primary" href="#/connect">AI koppelen</a></>} />
+      <PageHead title={t("Deliver")} text={t("Wat gaat er naar AI en waar faalt het? Laatste {days} dagen{own}, geteld per AI-toepassing.", { days: d?.days ?? 7, own: d?.scope === "own" ? t(", alleen jouw leveringen") : "" })}
+        actions={<><a className="btn btn-secondary" href="#/deliveries">{t("Leveringslog")}</a><a className="btn btn-primary" href="#/connect">{t("AI koppelen")}</a></>} />
       <ErrorNote error={o.error} />
       {d && <>
         <div className="kpis">
-          <Kpi label="Leveringen" value={d.total} pill={`${d.days} dagen`} sub="aan AI geleverd" tone={d.total ? "neutral" : "warn"} href="#/deliveries" />
-          <Kpi label="AI-toepassingen" value={d.clients.length} sub="die context ophaalden" tone={d.clients.length ? "neutral" : "warn"} href="#/connect" />
-          <Kpi label="Zonder context" value={d.no_context.total} pill={d.total ? `${Math.round((d.no_context.total / d.total) * 100)}% van leveringen` : undefined}
-            sub="vragen met leeg resultaat" tone={toneCount(d.no_context.total, d.total > 0 && d.no_context.total / d.total >= 0.2)} href="#/deliveries" />
-          <Kpi label="Open voorstel geraakt" value={d.open_proposals.length} sub="geleverde pagina's met wijziging op komst" tone={toneCount(d.open_proposals.length)} href="#/proposals" />
+          <Kpi label={t("Leveringen")} value={d.total} pill={t("{n} dagen", { n: d.days })} sub={t("aan AI geleverd")} tone={d.total ? "neutral" : "warn"} href="#/deliveries" />
+          <Kpi label={t("AI-toepassingen")} value={d.clients.length} sub={t("die context ophaalden")} tone={d.clients.length ? "neutral" : "warn"} href="#/connect" />
+          <Kpi label={t("Zonder context")} value={d.no_context.total} pill={d.total ? t("{n}% van leveringen", { n: Math.round((d.no_context.total / d.total) * 100) }) : undefined}
+            sub={t("vragen met leeg resultaat")} tone={toneCount(d.no_context.total, d.total > 0 && d.no_context.total / d.total >= 0.2)} href="#/deliveries" />
+          <Kpi label={t("Open voorstel geraakt")} value={d.open_proposals.length} sub={t("geleverde pagina's met wijziging op komst")} tone={toneCount(d.open_proposals.length)} href="#/proposals" />
         </div>
         <div className="grid2">
           <div className="stack">
-            <Card title="Per AI-toepassing">
+            <Card title={t("Per AI-toepassing")}>
               {d.clients.length === 0
-                ? <p className="muted">Nog niets geleverd. <a href="#/connect">Koppel een AI</a>.</p>
+                ? <p className="muted">{t("Nog niets geleverd.")} <a href="#/connect">{t("Koppel een AI")}</a>.</p>
                 : <Bars total={d.total} rows={d.clients.map((c) => ({ key: c.client, label: c.client, n: c.n }))} />}
             </Card>
-            <Card title="Meest geleverde pagina's">
-              {d.top_pages.length === 0 ? <p className="muted">Nog geen pagina's geleverd.</p>
+            <Card title={t("Meest geleverde pagina's")}>
+              {d.top_pages.length === 0 ? <p className="muted">{t("Nog geen pagina's geleverd.")}</p>
                 : <Bars total={d.total} rows={d.top_pages.map((p) => ({ key: p.id, label: p.title, n: p.deliveries, href: `#/library/${p.id}` }))} />}
             </Card>
           </div>
-          <Card title="Heeft aandacht nodig">
-            {attention === 0 ? <p className="muted">Niets dat aandacht nodig heeft.</p> : (
+          <Card title={t("Heeft aandacht nodig")}>
+            {attention === 0 ? <p className="muted">{t("Niets dat aandacht nodig heeft.")}</p> : (
               <div className="list att">
                 {d.no_context.items.map((q) => (
-                  <div className="ci tone-bad" data-flag="Geen antwoord" key={q.query + q.client}>
-                    <span>“{q.query}” gaf niets<span className="muted"> · {q.client} · {q.n}×</span></span>
-                    <a className="btn btn-sm btn-primary" href="#/import">Leg vast</a>
+                  <div className="ci tone-bad" data-flag={t("Geen antwoord")} key={q.query + q.client}>
+                    <span>{t("“{query}” gaf niets", { query: q.query })}<span className="muted"> · {q.client} · {q.n}×</span></span>
+                    <a className="btn btn-sm btn-primary" href="#/import">{t("Leg vast")}</a>
                   </div>))}
                 {d.open_proposals.map((p) => (
-                  <div className="ci tone-warn" data-flag="Voorstel" key={p.id}>
-                    <span>Open voorstel raakt {p.deliveries} {p.deliveries === 1 ? "levering" : "leveringen"}<span className="muted"> · {p.title}</span></span>
-                    <a className="btn btn-sm btn-secondary" href={`#/proposals/${p.id}/${p.version}`}>Beoordeel</a>
+                  <div className="ci tone-warn" data-flag={t("Voorstel")} key={p.id}>
+                    <span>{t("Open voorstel raakt {n} {unit}", { n: p.deliveries, unit: p.deliveries === 1 ? t("levering") : t("leveringen") })}<span className="muted"> · {p.title}</span></span>
+                    <a className="btn btn-sm btn-secondary" href={`#/proposals/${p.id}/${p.version}`}>{t("Beoordeel")}</a>
                   </div>))}
               </div>)}
           </Card>
