@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { N, useT } from "../i18n";
 
 export const Card = ({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) => (
   <section className="card stack">
@@ -11,13 +12,16 @@ export const Field = ({ label, children }: { label: string; children: ReactNode 
   <label className="field"><span>{label}</span>{children}</label>
 );
 
-export const ErrorNote = ({ error }: { error: Error | null }) =>
-  error ? <div className="notice notice-error" role="alert">{error.message === "not_found" ? "Niet gevonden of geen toegang." : error.message}</div> : null;
+export function ErrorNote({ error }: { error: Error | null }) {
+  const t = useT();
+  return error ? <div className="notice notice-error" role="alert">{error.message === "not_found" ? t("Niet gevonden of geen toegang.") : t(error.message)}</div> : null;
+}
 
-const statusLabel = { draft: "Concept", proposed: "Voorstel", published: "Goedgekeurd", superseded: "Vervangen", rejected: "Afgewezen" } as const;
-export const StatusTag = ({ status }: { status: keyof typeof statusLabel }) => (
-  <span className={`tag ${status === "published" ? "tag-ok" : status === "proposed" ? "tag-revise" : "tag-line"}`}>{statusLabel[status]}</span>
-);
+const statusLabel = { draft: N("Concept"), proposed: N("Voorstel"), published: N("Goedgekeurd"), superseded: N("Vervangen"), rejected: N("Afgewezen") } as const;
+export function StatusTag({ status }: { status: keyof typeof statusLabel }) {
+  const t = useT();
+  return <span className={`tag ${status === "published" ? "tag-ok" : status === "proposed" ? "tag-revise" : "tag-line"}`}>{t(statusLabel[status])}</span>;
+}
 
 // Stoplicht (besluit Guus 11 dec 2026): groen >= 80%, oranje 50-79%, rood < 50%. Kleuren staan in tokens.css.
 export type Tone = "ok" | "warn" | "bad" | "neutral";
@@ -46,13 +50,14 @@ export function Kpi({ label, value, sub, tone = "neutral", pill, href, icon, chi
 
 /** Voortgangsbalk met percentage en stoplichtkleur. */
 export function Progress({ label, done, total, href, note, norm }: { label: string; done: number; total: number; href?: string; note?: ReactNode; norm?: boolean }) {
+  const t = useT();
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <div className={`progress tone-${toneOf(pct)}`}>
       <span className="progress-head">{href ? <a href={href}>{label}</a> : <span>{label}</span>}<b>{pct}%</b></span>
       <span className="bar-track" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <span className="bar-fill" style={{ width: `${pct}%` }} />{norm && <span className="bar-norm" title="Norm 80%" />}</span>
-      <small>{done} van {total}{note ? <> · {note}</> : null}</small>
+        <span className="bar-fill" style={{ width: `${pct}%` }} />{norm && <span className="bar-norm" title={t("Norm 80%")} />}</span>
+      <small>{t("{done} van {total}", { done, total })}{note ? <> · {note}</> : null}</small>
     </div>);
 }
 
@@ -77,14 +82,15 @@ export type TabItem = { key: string; label: ReactNode; href?: string; count?: nu
 /** Tabs: met href zijn het links (route), zonder href knoppen (onSelect). */
 export function Tabs({ tabs, active, onSelect, label = "Pagina" }:
   { tabs: TabItem[]; active: string; onSelect?: (key: string) => void; label?: string }) {
+  const t = useT();
   return (
-    <nav className="tabs" aria-label={label}>
-      {tabs.map((t) => {
-        const cur = t.key === active ? "page" : undefined;
-        const body = <>{t.label}{t.count !== undefined && <span className="ct">{t.count}</span>}</>;
-        return t.href
-          ? <a key={t.key} className="tab" href={t.href} aria-current={cur}>{body}</a>
-          : <button key={t.key} type="button" className="tab" aria-current={cur} onClick={() => onSelect?.(t.key)}>{body}</button>;
+    <nav className="tabs" aria-label={t(label)}>
+      {tabs.map((x) => {
+        const cur = x.key === active ? "page" : undefined;
+        const body = <>{x.label}{x.count !== undefined && <span className="ct">{x.count}</span>}</>;
+        return x.href
+          ? <a key={x.key} className="tab" href={x.href} aria-current={cur}>{body}</a>
+          : <button key={x.key} type="button" className="tab" aria-current={cur} onClick={() => onSelect?.(x.key)}>{body}</button>;
       })}
     </nav>);
 }
@@ -94,11 +100,12 @@ export type Column<T> = { key: string; header: string; render: (row: T) => React
 export type TableFilter<T> = { key: string; label: string; test: (row: T) => boolean };
 
 /** Tabel met zoeken, filterchips, ⋯-rijmenu en resultaatteller. Zoeken en filteren gebeuren lokaal. */
-export function DataTable<T>({ rows, columns, rowKey, searchText, filters = [], rowActions, empty = "Niets gevonden.", label = "Tabel" }: {
+export function DataTable<T>({ rows, columns, rowKey, searchText, filters = [], rowActions, empty, label = "Tabel" }: {
   rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string;
   searchText?: (row: T) => string; filters?: TableFilter<T>[];
   rowActions?: (row: T) => RowAction[]; empty?: ReactNode; label?: string;
 }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [on, setOn] = useState<string | null>(null);
   const f = filters.find((x) => x.key === on);
@@ -107,21 +114,21 @@ export function DataTable<T>({ rows, columns, rowKey, searchText, filters = [], 
   return (
     <div className="data-table stack">
       {(searchText || filters.length > 0) && <div className="dt-bar">
-        {searchText && <input type="search" className="input dt-search" placeholder="Zoeken" aria-label={`Zoek in ${label}`} value={q} onChange={(e) => setQ(e.target.value)} />}
-        {filters.length > 0 && <div className="chips" role="group" aria-label="Filter">
+        {searchText && <input type="search" className="input dt-search" placeholder={t("Zoeken")} aria-label={t("Zoek in {label}", { label: t(label) })} value={q} onChange={(e) => setQ(e.target.value)} />}
+        {filters.length > 0 && <div className="chips" role="group" aria-label={t("Filter")}>
           {filters.map((x) => <button key={x.key} type="button" className="chip" aria-pressed={on === x.key} onClick={() => setOn(on === x.key ? null : x.key)}>{x.label}</button>)}
         </div>}
-        <span className="muted dt-count" role="status">{shown.length === rows.length ? `${rows.length} resultaten` : `${shown.length} van ${rows.length}`}</span>
+        <span className="muted dt-count" role="status">{shown.length === rows.length ? t("{n} resultaten", { n: rows.length }) : t("{done} van {total}", { done: shown.length, total: rows.length })}</span>
       </div>}
-      {shown.length === 0 ? <p className="muted">{empty}</p> :
-        <table aria-label={label}>
-          <thead><tr>{columns.map((c) => <th key={c.key} scope="col">{c.header}</th>)}{rowActions && <th scope="col"><span className="sr-only">Acties</span></th>}</tr></thead>
+      {shown.length === 0 ? <p className="muted">{empty ?? t("Niets gevonden.")}</p> :
+        <table aria-label={t(label)}>
+          <thead><tr>{columns.map((c) => <th key={c.key} scope="col">{c.header}</th>)}{rowActions && <th scope="col"><span className="sr-only">{t("Acties")}</span></th>}</tr></thead>
           <tbody>{shown.map((r) => {
             const acts = rowActions?.(r) ?? [];
             return <tr key={rowKey(r)}>
               {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
               {rowActions && <td className="dt-act">{acts.length > 0 && <details className="menu flow-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) e.currentTarget.removeAttribute("open"); }}>
-                <summary className="btn btn-quiet btn-sm" aria-label={`Meer acties: ${rowKey(r)}`}>⋯</summary>
+                <summary className="btn btn-quiet btn-sm" aria-label={t("Meer acties: {name}", { name: rowKey(r) })}>⋯</summary>
                 <div className="flow-menu-pop" role="menu">{acts.map((a) => a.href
                   ? <a key={a.label} role="menuitem" className={`flow-mi${a.danger ? " flow-mi-bad" : ""}`} href={a.href}>{a.label}</a>
                   : <button key={a.label} type="button" role="menuitem" className={`flow-mi${a.danger ? " flow-mi-bad" : ""}`} onClick={a.onClick}>{a.label}</button>)}</div>
