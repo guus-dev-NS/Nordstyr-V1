@@ -6,6 +6,7 @@ import { Card, DataTable, ErrorNote, Field, PageHead, StatusPill, Tabs } from ".
 import { go } from "../router";
 import { N, fmtDate, useT } from "../i18n";
 import { useApi } from "../useApi";
+import { PlatformDemo } from "./PlatformDemo";
 
 type Tenant = { id: string; name: string; status: "active" | "suspended"; plan: string; limits: { max_users?: number };
   active_users: number; modules: string[]; identity_providers: string[]; created_at: string };
@@ -22,6 +23,7 @@ export function Platform({ id }: { id?: string }) {
   const t = useT();
   const tenants = useApi<Tenant[]>("/platform/tenants");
   const [adding, setAdding] = useState(false);
+  const [view, setView] = useState<"klanten" | "demo">("klanten");
   const tenant = tenants.data?.find((tn) => tn.id === id);
   if (id) return (
     <div className="stack">
@@ -34,6 +36,9 @@ export function Platform({ id }: { id?: string }) {
       <PageHead title={t("Platform")} count={tenants.data?.length} pill={<span className="tag tag-plain">{t("alleen team Nordstyr")}</span>}
         text={t("Klanten aansluiten en beheren: modules, inloggen, plan en limieten.")}
         actions={!adding && <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>{t("Pilotklant aansluiten")}</button>} />
+      <Tabs label="Platform" active={view} onSelect={(k) => setView(k as typeof view)} tabs={[{ key: "klanten", label: t("Klanten") }, { key: "demo", label: t("Demo-omgevingen") }]} />
+      {view === "demo" && <PlatformDemo />}
+      {view === "klanten" && <>
       <ErrorNote error={tenants.error} />
       {adding && <NewTenant onCancel={() => setAdding(false)} onDone={(nid) => { setAdding(false); tenants.reload(); go(`platform/${nid}`); }} />}
       {tenants.data && <DataTable label="Klanten" rows={tenants.data} rowKey={(tn) => tn.id} searchText={(tn) => `${tn.name} ${tn.plan}`}
@@ -50,6 +55,7 @@ export function Platform({ id }: { id?: string }) {
               : <small>{t("{n} (geen limiet)", { n: tn.active_users })}</small>}</span>; } },
           { key: "status", header: t("Status"), render: statusPill },
         ]} />}
+      </>}
     </div>
   );
 }
