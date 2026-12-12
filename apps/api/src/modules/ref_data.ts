@@ -73,6 +73,11 @@ export const refData: ReferenceModule = {
       or exists (select 1 from ref_data.items where owner_user_id = app.current_user_id()) as ok`;
     return ok as boolean;
   },
+  async graph(tx) {
+    const rows = await tx`select i.id, i.title, c.id as gid, c.name as gname from ref_data.items i
+      join ref_data.cabinets c on c.id = i.cabinet_id order by c.name, i.title limit 5000`;
+    return rows.map((r) => ({ id: r.id, parent_id: null, title: r.title, type: "reference", group: { id: r.gid, name: r.gname } }));
+  },
   async titles(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select id, title from ref_data.items where id = any(${ids}::uuid[])
