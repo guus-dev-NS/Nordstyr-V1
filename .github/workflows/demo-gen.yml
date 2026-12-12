@@ -1,0 +1,17 @@
+name: demo-gen
+on:
+  pull_request:
+    paths: ['tools/demo-gen/**', 'apps/web/src/connections/catalog.ts', '.github/workflows/demo-gen.yml']
+  push:
+    branches: [main]
+    paths: ['tools/demo-gen/**', 'apps/web/src/connections/catalog.ts']
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Geen dependencies: Node 22 draait TypeScript direct. Tests + elke set genereren en valideren (blokkeert bij fouten).
+      - run: node --test "tools/demo-gen/test/*.test.ts"
+      - run: for s in tools/demo-gen/sets/*/; do node tools/demo-gen/src/cli.ts generate "$(basename "$s")" /tmp/pack.json; done
