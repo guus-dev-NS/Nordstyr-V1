@@ -1,6 +1,8 @@
 import { rng, rel, slug, type Rng } from "./util.ts";
 import { FORMAT, KIND_EXCHANGE, KIND_MAINTAINS, KIND_USES, type Branch, type Link, type Node, type Pack, type User, type Landscape } from "./types.ts";
-import type { DeptSpec, ProcessType, Spec } from "./spec.ts";
+import type { DeptSpec, KeyTask, ProcessType, Spec, TaskT } from "./spec.ts";
+
+type TaskX = (TaskT | KeyTask) & { steps?: string; text?: string };
 
 /** Deterministisch: zelfde spec (incl. seed) geeft byte-voor-byte hetzelfde pakket. */
 export function generate(spec: Spec): Pack {
@@ -22,53 +24,58 @@ export function generate(spec: Spec): Pack {
     nodes.push({ key: `afd.${d.key}`, parent: null, level: "afdeling", title: d.name, text: `${d.name}: werkwijzen en afspraken van de afdeling.`, department: d.key });
     const mgrs = users.filter((u) => u.department === d.key && u.role === "manager");
     const staff = users.filter((u) => u.department === d.key);
-    const plan = planProcesses(d, spec, types, r);
-    for (const [name, type] of plan) {
+    const keys = (spec.keyProcesses ?? []).filter((k) => k.dept === d.key);
+    const emit = (name: string, tasks: TaskX[], text: string, owner: string, isGap = false) => {
       const pkey = unique(`${d.key}.${slug(name)}`, taken);
       procKeys.push(pkey);
       (procKeysByDept.get(d.key) ?? procKeysByDept.set(d.key, []).get(d.key)!).push(pkey);
-      const isGap = spec.gap?.dept === d.key && spec.gap.name === name;
       nodes.push({
-        key: pkey, parent: `afd.${d.key}`, level: "proces", title: name, department: d.key,
-        text: isGap ? "" : `${name}: hoe ${d.name.toLowerCase()} dit werk uitvoert, wie waarover beslist en welke afspraken gelden.`,
-        owner: r.pick(mgrs).key, visibility: d.confidential ? "restricted" : "tenant",
+        key: pkey, parent: `afd.${d.key}`, level: "proces", title: name, department: d.key, text,
+        owner, visibility: d.confidential ? "restricted" : "tenant",
         ...(isGap ? {} : reviewDates(d, spec, r)),
       });
-      if (isGap) continue; // bewust leeg: rood, geen taken
+      if (isGap) return; // bewust leeg: rood, geen taken
       const tkeys: string[] = [];
-      type.tasks.forEach((tt, i) => {
+      tasks.forEach((tt, i) => {
         const tkey = `${pkey}.t${i + 1}`;
         tkeys.push(tkey);
         nodes.push({
           key: tkey, parent: pkey, level: "taak", title: tt.t, department: d.key,
-          text: `${tt.t} (${name}).`, flow_kind: tt.decision ? "decision" : "task", lane: tt.side ? "side" : "main",
+          text: tt.text ?? (tt.steps ? `${tt.t}: ${tt.steps.split("|").map((x) => x.trim()).join("; ")}.` : `${tt.t} (${name}).`), flow_kind: tt.decision ? "decision" : "task", lane: tt.side ? "side" : "main",
           performer: r.chance(0.06) && agents.length ? r.pick(agents).key : r.pick(staff).key,
         });
         if (tt.uses && d.systems?.length && spec.landscape && r.chance(spec.landscape.usePerDept)) systemUse.push({ task: tkey, system: r.pick(d.systems) });
-        const n = 2 + r.int(4);
+        const own = tt.steps?.split("|").map((x) => x.trim()).filter(Boolean);
+        const n = own?.length ?? 2 + r.int(4);
         for (let s = 0; s < n; s++) {
           nodes.push({
             key: `${tkey}.s${s + 1}`, parent: tkey, level: "stap", department: d.key,
-            title: r.pick(spec.stepPhrases).replace("{t}", tt.t.toLowerCase()), text: "",
+            title: own ? own[s] : r.pick(spec.stepPhrases).replace("{t}", tt.t.toLowerCase()), text: "",
           });
         }
       });
-      type.tasks.forEach((tt, i) => {
+      tasks.forEach((tt, i) => {
         if (tt.parallel && i > 0) parallel.push({ node: tkeys[i], with: tkeys[i - 1] });
         for (const a of tt.after ?? []) dependencies.push({ node: tkeys[i], after: tkeys[a] });
         if (tt.decision) {
-          const nextSide = type.tasks[i + 1]?.side ? tkeys[i + 1] : null;
+          const nextSide = tasks[i + 1]?.side ? tkeys[i + 1] : null;
           branches.push({ node: tkeys[i], label: "Ja", kind: "next" });
           branches.push(nextSide
             ? { node: tkeys[i], label: "Nee", kind: "node", target: nextSide }
             : { node: tkeys[i], label: "Nee", kind: "end", end_label: "Afgewezen" });
         }
       });
-      for (const [object, action] of d.objects ?? []) if (r.chance(0.5)) dataUse.push({ process: pkey, object, action });
+      for (const [object, action] of d.objects ?? []) if (r.chance(0.5)) dataUse.push({ process: procKeys[procKeys.length - 1], object, action });
+    };
+    for (const k of keys) emit(k.name, k.tasks, k.text, k.owner ?? mgrs[0].key);
+    const plan = planProcesses(d, spec, types, r, new Set(keys.map((k) => k.name)));
+    for (const [name, type] of plan) {
+      const isGap = spec.gap?.dept === d.key && spec.gap.name === name;
+      emit(name, type.tasks, isGap ? "" : `${name}: hoe ${d.name.toLowerCase()} dit werk uitvoert, wie waarover beslist en welke afspraken gelden.`, isGap ? mgrs[0].key : r.pick(mgrs).key, isGap);
     }
   }
 
-  const refItems = spec.reference.items.map((i) => ({ key: i.key, cabinet: i.cabinet, name: i.name, owner: r.pick(users.filter((u) => u.department === i.ownerDept && u.role === "manager")).key }));
+  const refItems = spec.reference.items.map((i) => ({ key: i.key, cabinet: i.cabinet, name: i.name, owner: r.pick(users.filter((u) => u.department === i.ownerDept && u.role === "manager")).key, ...(i.text ? { text: i.text } : {}) }));
   const links = makeLinks(spec, r, procKeysByDept);
   if (spec.landscape) links.push(...landscapeLinks(spec, systemUse, dataUse));
 
@@ -83,15 +90,15 @@ export function generate(spec: Spec): Pack {
     reference: { cabinets: [...spec.reference.cabinets.map((c) => ({ key: c.key, name: c.name, confidential: !!c.confidential })), ...(spec.landscape ? [{ key: spec.landscape.cabinet.key, name: spec.landscape.cabinet.name, confidential: false, category: "architecture" }] : [])], items: refItems },
     links,
     ...(landscape ? { landscape } : {}),
-    activity: {}, demo_hooks: spec.hooks ?? {},
+    activity: spec.activity ?? {}, demo_hooks: spec.hooks ?? {},
   };
 }
 
 const unique = (k: string, taken: Set<string>) => { let x = k, n = 2; while (taken.has(x)) x = `${k}-${n++}`; taken.add(x); return x; };
 
-function planProcesses(d: DeptSpec, spec: Spec, types: Map<string, ProcessType>, r: Rng): [string, ProcessType][] {
+function planProcesses(d: DeptSpec, spec: Spec, types: Map<string, ProcessType>, r: Rng, reserved: Set<string>): [string, ProcessType][] {
   const out: [string, ProcessType][] = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>(reserved);
   const get = (id: string) => { const t = types.get(id); if (!t) throw new Error(`onbekend proces-type ${id}`); return t; };
   for (const [name, id] of d.processes) { out.push([name, get(id)]); seen.add(name); }
   const all = spec.processTypes;

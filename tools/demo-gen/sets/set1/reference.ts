@@ -1,0 +1,17 @@
+// Richtlijnen & bronnen: organisatiebrede kennis die voor alle processen geldt (guardrails voor AI).
+export const cabinets = [
+  { key: "k.wet", name: "Wet- en regelgeving" }, { key: "k.merk", name: "Merk en communicatie" },
+  { key: "k.fin", name: "Financiële afspraken" }, { key: "k.hr", name: "HR-beleid", confidential: true },
+];
+export const items = [
+  { key: "r.avg", cabinet: "k.wet", name: "AVG en privacy", ownerDept: "kam", text: "Persoonsgegevens van klanten en medewerkers gebruiken we alleen voor het doel waarvoor ze zijn verzameld. Deel nooit persoonsgegevens met externe AI-diensten zonder verwerkersovereenkomst. Datalekken meld je binnen 24 uur bij KAM." },
+  { key: "r.veilig", cabinet: "k.wet", name: "Veiligheidsvoorschriften werken op hoogte en elektra", ownerDept: "kam", text: "Werken op hoogte vanaf 2,5 meter alleen met valbeveiliging en een tweede persoon. Aan elektrische installaties werk je spanningsloos, met afgesloten en gelabelde schakelaar. Zonder geldig VCA-certificaat voer je geen werk uit." },
+  { key: "r.garantie", cabinet: "k.wet", name: "Garantie- en leveringsvoorwaarden", ownerDept: "mgmt", text: "Op installaties geven wij twee jaar garantie op onderdelen en arbeid. Op slijtage, onjuist gebruik en werk van derden geldt geen garantie. Voor consumenten gelden de wettelijke rechten, ook als de voorwaarden korter zijn." },
+  { key: "r.goedkeur", cabinet: "k.fin", name: "Goedkeuringsgrenzen en tekenbevoegdheid", ownerDept: "fin", text: "Hoofd Service keurt retouren, creditnota's en coulance goed tot € 2.500 per geval. Tot € 10.000 beslist de financieel controller. Daarboven beslist de directie. Een bedrag mag niet worden gesplitst om onder een grens te blijven." },
+  { key: "r.inkoopgrens", cabinet: "k.fin", name: "Inkoopgrenzen", ownerDept: "fin", text: "Inkopen tot € 1.000 mag de afdeling zelf doen via een raamcontract. Tot € 15.000 is akkoord van de inkoopmanager nodig, daarboven ook van de financieel controller. Nieuwe leveranciers lopen altijd langs inkoop." },
+  { key: "r.betaling", cabinet: "k.fin", name: "Betaal- en incassobeleid", ownerDept: "fin", text: "Standaard betaaltermijn is 30 dagen. Na 7 dagen volgt een herinnering, na 21 dagen een aanmaning. Betalingsregelingen worden altijd schriftelijk vastgelegd door Finance." },
+  { key: "r.merk", cabinet: "k.merk", name: "Huisstijl en tone of voice", ownerDept: "it", text: "We schrijven helder, persoonlijk en zonder jargon. Spreek klanten aan met u, collega's met je. Gebruik de huisstijl uit de merkgids en voeg nooit zelf logo's of kleuren toe." },
+  { key: "r.klantcomm", cabinet: "k.merk", name: "Communicatie bij storingen en klachten", ownerDept: "svc", text: "Bevestig elke melding binnen een uur. Beloof alleen wat we kunnen waarmaken. Bij een storing met veiligheidsrisico informeren we de klant altijd telefonisch, niet alleen per e-mail." },
+  { key: "r.verzuim", cabinet: "k.hr", name: "Verzuimprotocol", ownerDept: "hr", text: "Een ziekmelding gaat naar de leidinggevende vóór 09.00 uur. HR en leidinggevende bellen binnen drie dagen. De inhoud van verzuimgesprekken is vertrouwelijk en wordt niet gedeeld buiten HR en de leidinggevende." },
+  { key: "r.salaris", cabinet: "k.hr", name: "Salaris- en functiegebouw", ownerDept: "hr", text: "Functies zijn ingedeeld in schalen A tot en met H. Salarissen en individuele afspraken zijn vertrouwelijk en worden niet in AI-toepassingen gebruikt." },
+];
