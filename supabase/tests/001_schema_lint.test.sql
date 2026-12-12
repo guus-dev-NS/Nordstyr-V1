@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-select plan(7);
+select plan(8);
 
 select is(
   array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -38,6 +38,13 @@ select is(
   array(select m.schema_name::text from app.modules m where m.schema_name is not null
         and to_regprocedure(format('%I.on_access_change(uuid)', m.schema_name)) is null order by 1),
   '{}'::text[], 'elke module met een schema levert on_access_change');
+
+select is(
+  array(select m.schema_name::text from app.modules m where m.schema_name is not null
+        and (to_regprocedure(format('%I.link_visible(uuid[])', m.schema_name)) is null
+             or to_regprocedure(format('%I.link_owns(uuid)', m.schema_name)) is null
+             or to_regprocedure(format('%I.link_hidden()', m.schema_name)) is null) order by 1),
+  '{}'::text[], 'elke module met een schema levert de verband-hooks (link_visible, link_owns, link_hidden)');
 
 select is(
   array(select table_name::text from information_schema.role_table_grants
