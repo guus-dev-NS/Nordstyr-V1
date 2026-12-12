@@ -271,6 +271,22 @@ export const govLibrary: GovernanceModule = {
     };
   },
 
+  async myHealth(tx) {
+    const rows = await tx`select n.id, n.title,
+        exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'published') as written,
+        exists (select 1 from gov_library.node_versions v where v.node_id = n.id and v.status = 'published'
+          and n.review_interval is not null and v.reviewed_at + n.review_interval < now()) as overdue
+      from gov_library.nodes n join gov_library.level_types l on l.id = n.level_type_id and l.position = 4
+      where gov_library.can(n.id, 'own') order by n.title`;
+    return {
+      total: rows.length,
+      ok: rows.filter((r) => r.written && !r.overdue).length,
+      unwritten: rows.filter((r) => !r.written).length,
+      overdue: rows.filter((r) => r.overdue).length,
+      gaps: rows.filter((r) => !r.written || r.overdue).slice(0, 10).map((r) => ({ id: r.id as string, title: r.title as string })),
+    };
+  },
+
   async captureOverview(tx) {
     const [imp] = await tx`select count(*)::int as n from gov_library.version_sources where created_at > now() - interval '30 days'`;
     const mine = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id

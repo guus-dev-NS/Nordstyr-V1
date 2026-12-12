@@ -168,3 +168,18 @@ describe("Overzicht Capture", () => {
     expect(r.empty.some((e) => e.id === n.D)).toBe(false);
   });
 });
+
+describe("Persoonlijke cijfers startpagina", () => {
+  type Me = { waiting: { proposals: number; reviews: number }; health: { total: number; ok: number; unwritten: number; gaps: { id: string }[] }; delivered: { now: number; before: number } };
+  it("eigenaar ziet eigen taken als gaten; lezer en andere tenant tellen niets mee", async () => {
+    const o = (await json("GET", "/v1/overview/me", "owner")) as Me;
+    expect(o.health.total).toBeGreaterThanOrEqual(1);
+    expect(o.health.unwritten).toBeGreaterThanOrEqual(1);
+    expect(o.health.gaps.map((g) => g.id)).toContain(n.A);
+    const r = (await json("GET", "/v1/overview/me", "reader")) as Me;
+    expect(r.health.gaps.some((g) => g.id === n.D)).toBe(false);
+    const other = (await json("GET", "/v1/overview/me", "other")) as Me;
+    expect(other.health.gaps.some((g) => g.id === n.A)).toBe(false);
+    expect(typeof o.delivered.now).toBe("number");
+  });
+});

@@ -6,7 +6,10 @@ import { useT } from "../i18n";
 
 const LEGEND = [["policy", "Beleid & strategie"], ["department", "Afdeling"], ["process", "Proces"], ["task", "Taak"], ["step", "Stap"], ["guideline", "Richtlijnen & bronnen"]] as const;
 
-export function SecondBrain() {
+export const SecondBrain = () => <SphereStage />;
+
+/** Bol + vraagbalk + antwoordkaart. `compact` = lagere scène (startpagina). */
+export function SphereStage({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const [data, setData] = useState<GraphData | null>(null);
   const [q, setQ] = useState("");
@@ -35,7 +38,7 @@ export function SecondBrain() {
   const hovered = hover ? byId.get(hover.id) : null;
 
   return (
-    <div className="sphere" data-asked={answer ? "yes" : "no"}>
+    <div className={compact ? "sphere sphere-compact" : "sphere"} data-asked={answer ? "yes" : "no"}>
       <div className="sphere-top">
         <form className="sphere-bar" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Stel een vraag aan je bedrijf…")} aria-label={t("Vraag")} autoComplete="off" />

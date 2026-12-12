@@ -84,4 +84,5 @@ export const shell: Record<string, string> = {
   "Geen training op klantdata": "No training on customer data", "[invullen: bevestiging per modelaanbieder]": "[fill in: confirmation per model provider]",
   "Bewaartermijnen en verwijderen": "Retention and deletion", "Een klant kan al zijn data laten exporteren en verwijderen. [invullen: termijnen]": "A customer can have all their data exported and deleted. [fill in: periods]",
   "EU AI Act": "EU AI Act",
+  "Kennis op orde": "Knowledge in order", "Gebruikt door AI": "Used by AI", "{p} voorstellen en {r} reviews": "{p} proposals and {r} reviews", "Je bent nog geen eigenaar van taken.": "You do not own any tasks yet.", "Gepubliceerd en actueel": "Published and up to date", "{n} taken nog te beschrijven": "{n} tasks still to describe", "{n} reviews verlopen": "{n} reviews overdue", "gelijk aan vorige week": "same as last week", "{n} t.o.v. vorige week": "{n} vs last week", "+{n} t.o.v. vorige week": "+{n} vs last week", "leveringen aan jouw AI, laatste {n} dagen": "deliveries to your AI, last {n} days",
 };
