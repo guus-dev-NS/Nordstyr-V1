@@ -4,6 +4,8 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "db:test": "scripts/db-test.sh",
+    "demo:test": "node --test \"tools/demo-gen/test/*.test.ts\"",
+    "demo:gen": "node tools/demo-gen/src/cli.ts generate",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   }
