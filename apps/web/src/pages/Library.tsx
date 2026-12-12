@@ -29,7 +29,7 @@ export function Library({ id, describe }: { id?: string; describe?: boolean }) {
   const list = (
     <>
       <ErrorNote error={children.error} />
-      {id ? (items.length > 0 && <Parts items={items} />) : children.data && <RootView items={items} />}
+      {id ? (items.length > 0 && <Parts items={items} />) : children.data && <RootView items={items} meth={meth} />}
     </>);
   return (
     <>
@@ -50,32 +50,33 @@ const TABS: { key: Tab; label: string }[] = [{ key: "inhoud", label: "Inhoud" },
   { key: "zichtbaarheid", label: "Zichtbaarheid" }, { key: "instellingen", label: "Instellingen" }];
 
 // Kennisbank-start: uitklapbare boom (standaard) of platte lijst met zoeken en filters.
-function TreeRows({ items, depth }: { items: Item[]; depth: number }) {
-  return <>{items.map((i) => <TreeRow key={i.id} item={i} depth={depth} />)}</>;
+function TreeRows({ items, depth, meth }: { items: Item[]; depth: number; meth?: Methodology | null }) {
+  return <>{items.map((i) => <TreeRow key={i.id} item={i} depth={depth} meth={meth} />)}</>;
 }
-function TreeRow({ item, depth }: { item: Item; depth: number }) {
+function TreeRow({ item, depth, meth }: { item: Item; depth: number; meth?: Methodology | null }) {
   const [open, setOpen] = useState(false);
+  const leaf = !!meth?.levels && item.position !== undefined && childOf(meth, item.position) === undefined;
   const kids = useApi<Item[]>(open ? `/v1/nodes?parent=${item.id}` : null);
   return (
     <>
       <div className="tree-row" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", paddingLeft: 8 + depth * 22 }}>
-        <button type="button" className="btn btn-sm btn-secondary" aria-expanded={open} aria-label={`${open ? "Klap in" : "Klap uit"}: ${item.title}`} onClick={() => setOpen(!open)}>{open ? "−" : "+"}</button>
+        {leaf ? <span className="tree-gap" /> : <button type="button" className="tree-toggle" aria-expanded={open} aria-label={`${open ? "Klap in" : "Klap uit"}: ${item.title}`} onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>}
         <a href={`#/library/${item.id}`}><strong>{item.title}</strong></a>
         {item.level && <span className="tag tag-plain">{item.level}</span>}
         <span style={{ marginLeft: "auto" }}><ItemStatus item={item} /></span>
       </div>
       {open && (kids.data
-        ? kids.data.length ? <TreeRows items={kids.data} depth={depth + 1} /> : <p className="muted" style={{ paddingLeft: 8 + (depth + 1) * 22 }}>Nog geen onderdelen.</p>
+        ? kids.data.length ? <TreeRows items={kids.data} depth={depth + 1} meth={meth} /> : <p className="muted" style={{ paddingLeft: 8 + (depth + 1) * 22 }}>Nog geen onderdelen.</p>
         : <p className="muted" style={{ paddingLeft: 8 + (depth + 1) * 22 }}>Laden…</p>)}
     </>);
 }
-function RootView({ items }: { items: Item[] }) {
+function RootView({ items, meth }: { items: Item[]; meth?: Methodology | null }) {
   const [view, setView] = useState<"boom" | "lijst">("boom");
   if (!items.length) return <ItemTable items={items} empty="Nog niets in de kennisbank." />;
   return (
     <section className="stack">
       <Tabs label="Weergave" tabs={[{ key: "boom", label: "Boom" }, { key: "lijst", label: "Lijst" }]} active={view} onSelect={(k) => setView(k as "boom" | "lijst")} />
-      {view === "lijst" ? <ItemTable items={items} /> : <div className="card"><TreeRows items={items} depth={0} /></div>}
+      {view === "lijst" ? <ItemTable items={items} /> : <div className="card"><TreeRows items={items} depth={0} meth={meth} /></div>}
     </section>);
 }
 

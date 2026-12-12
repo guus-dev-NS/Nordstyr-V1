@@ -502,7 +502,11 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .dt-search:focus-visible { outline: 2px solid var(--ns-fjord-600); outline-offset: 1px; }
 
 /* Toevoegen-dialoog (Kennisbank) en ronde plusknop */
-.add-btn { width: 40px; padding: 0; justify-content: center; border-radius: 50%; font-size: 24px; font-weight: 400; line-height: 1; }
+.add-btn { white-space: nowrap; cursor: pointer; list-style: none; }
+.add-btn::-webkit-details-marker { display: none; }
+.tree-toggle { width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--ns-muted, inherit); opacity: .7; cursor: pointer; font-size: 14px; line-height: 1; }
+.tree-toggle:hover { opacity: 1; }
+.tree-gap { display: inline-block; width: 22px; }
 .modal-back { position: fixed; inset: 0; background: var(--ns-scrim); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--ns-space-16) var(--ns-space-16); overflow-y: auto; }
 .modal { background: var(--ns-surface-solid); border: var(--ns-hair); border-radius: var(--ns-r-card, 12px); padding: var(--ns-space-24); width: min(520px, 100%); box-shadow: var(--ns-glow-1); }
 .modal h2 { margin: 0 0 var(--ns-space-16); }
