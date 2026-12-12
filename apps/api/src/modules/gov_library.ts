@@ -293,6 +293,11 @@ export const govLibrary: GovernanceModule = {
     };
   },
 
+  async deliveredCounts(tx) {
+    const [r] = await tx`select now_n, before_n from gov_library.my_delivery_counts()`;
+    return { now: (r?.now_n as number) ?? 0, before: (r?.before_n as number) ?? 0 };
+  },
+
   async captureOverview(tx) {
     const [imp] = await tx`select count(*)::int as n from gov_library.version_sources where created_at > now() - interval '30 days'`;
     const mine = await tx`select n.id, n.title, v.version, v.created_at from gov_library.node_versions v join gov_library.nodes n on n.id = v.node_id

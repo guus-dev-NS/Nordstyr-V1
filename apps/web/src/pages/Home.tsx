@@ -52,6 +52,6 @@ function Tiles() {
       </Kpi>
       <Kpi label={t("Gebruikt door AI")} icon={<I d={IC.ai} />} value={d ? d.delivered.now : "–"} tone={d && d.delivered.now === 0 ? "warn" : "neutral"}
         pill={d ? (diff === 0 ? t("gelijk aan vorige week") : diff > 0 ? t("+{n} t.o.v. vorige week", { n: diff }) : t("{n} t.o.v. vorige week", { n: diff })) : undefined}
-        sub={d ? t("leveringen aan jouw AI, laatste {n} dagen", { n: d.delivered.days }) : undefined} href="#/deliveries" />
+        sub={d ? t("keer jouw kennis geleverd, laatste {n} dagen", { n: d.delivered.days }) : undefined} href="#/deliveries" />
     </div>);
 }
