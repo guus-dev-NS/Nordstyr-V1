@@ -74,9 +74,10 @@ export const refData: ReferenceModule = {
     return ok as boolean;
   },
   async graph(tx) {
-    const rows = await tx`select i.id, i.title, c.id as gid, c.name as gname from ref_data.items i
+    const rows = await tx`select i.id, i.title, i.kind, c.id as gid, c.name as gname from ref_data.items i
       join ref_data.cabinets c on c.id = i.cabinet_id order by c.name, i.title limit 5000`;
-    return rows.map((r) => ({ id: r.id, parent_id: null, title: r.title, type: "reference", group: { id: r.gid, name: r.gname } }));
+    return rows.map((r) => ({ id: r.id, parent_id: null, title: r.title,
+      type: r.kind === "topic" ? "reference" : r.kind, group: { id: r.gid, name: r.gname } }));
   },
   async titles(tx, ids) {
     if (!ids.length) return new Map();

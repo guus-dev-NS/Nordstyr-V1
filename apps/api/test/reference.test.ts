@@ -121,6 +121,28 @@ describe("Richtlijnen & bronnen", () => {
       .toMatchObject({ id: x.id, text_status: "ok", truncated: false });
   });
 
+  it("architectuur: systeem en dataobject als soort, velden gecontroleerd, soort vast, NordStyr één keer", async () => {
+    const r = await call("POST", "/v1/reference/cabinets", "admin", { name: "Systemen", category: "architecture", owner_user_id: ids.owner });
+    expect(r.status).toBe(201);
+    const ac = (await r.json()).id;
+    const s = await call("POST", `/v1/reference/cabinets/${ac}/items`, "owner", { title: "Salesforce", kind: "system" });
+    expect(s.status).toBe(201);
+    const sys = await s.json();
+    expect(sys).toMatchObject({ kind: "system", is_nordstyr: false });
+    const ok = { text: "", system: { catalog_name: "Salesforce", layer: "front_office", status: "in_use", eu: true } };
+    expect((await call("POST", `/v1/reference/items/${sys.id}/versions`, "owner", { content: ok })).status).toBe(201);
+    const bad = await call("POST", `/v1/reference/items/${sys.id}/versions`, "owner",
+      { content: { text: "", system: { layer: "cloud", status: "in_use" } } });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).message).toMatch(/laag/);
+    expect((await call("PATCH", `/v1/reference/items/${sys.id}`, "owner", { kind: "topic" })).status).toBe(400);
+    expect((await json("GET", `/v1/reference/items/${sys.id}`, "reader")).kind).toBe("system");
+    expect((await call("POST", `/v1/reference/cabinets/${ac}/items`, "owner", { title: "NordStyr", kind: "system", is_nordstyr: true })).status).toBe(201);
+    expect((await call("POST", `/v1/reference/cabinets/${ac}/items`, "owner", { title: "NordStyr 2", kind: "system", is_nordstyr: true })).status).toBe(409);
+    const list = await json("GET", `/v1/reference/cabinets/${ac}/items`, "reader");
+    expect(list.items.map((i: { kind: string }) => i.kind).sort()).toEqual(["system", "system"]);
+  });
+
   it("andere tenant en uitgeschakelde module: 404", async () => {
     expect((await call("GET", `/v1/reference/items/${item}`, "other")).status).toBe(404);
     expect((await json("GET", "/v1/reference/cabinets", "other")).cabinets).toEqual([]);

@@ -17,12 +17,16 @@ const json = async (c: Context<Env>) => { try { return await c.req.json(); } cat
 
 /** Vaste soorten van NordStyr (besluit Guus 12 dec 2026; nieuwe soort = migratie + deze lijst). `part_of` = ladder,
  *  afgeleid, nooit opgeslagen. */
-export const LINK_KINDS = ["depends_on", "feeds_into", "complies_with", "conflicts_with", "see_also"] as const;
+export const LINK_KINDS = ["depends_on", "feeds_into", "complies_with", "conflicts_with", "see_also",
+  // Architectuurplaat: koppeling systeem-systeem, taak/proces gebruikt systeem, proces maakt/wijzigt dataobject.
+  "exchanges_data_with", "uses_system", "maintains_data"] as const;
 const LIVE = ["proposed", "active", "objected"];
 
 const NewLink = z.object({
   from_id: z.uuid(), to_id: z.uuid(), kind: z.enum(LINK_KINDS),
   note: z.string().trim().max(1000).nullable().optional(),
+  // Per soort gecontroleerd door de database (app.link_attributes_error); andere soorten: {}.
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 const Decide = z.object({
   status: z.enum(["active", "rejected", "objected", "retired"]),
@@ -43,7 +47,7 @@ async function titlesOf(tx: Tx, ids: string[]) {
     ...((await (await referenceFor(tx))?.titles(tx, ids)) ?? [])]);
 }
 
-const linkCols = (tx: Tx) => tx`id, from_module, from_id, to_module, to_id, kind, note, origin, status,
+const linkCols = (tx: Tx) => tx`id, from_module, from_id, to_module, to_id, kind, note, attributes, origin, status,
   proposed_by, proposed_at, decided_by, decided_at, review_note`;
 
 export const links = new Hono<Env>();
@@ -75,8 +79,9 @@ links.post("/", async (c) => {
     const dup = await tx`select 1 from app.links where from_id = ${d.from_id} and to_id = ${d.to_id}
       and kind = ${d.kind} and status = any(${LIVE})`;
     if (dup.length) return 409;
-    return (await tx`insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind, note)
-      values (app.current_tenant(), ${fm}, ${d.from_id}, ${tm}, ${d.to_id}, ${d.kind}, ${d.note ?? null})
+    return (await tx`insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind, note, attributes)
+      values (app.current_tenant(), ${fm}, ${d.from_id}, ${tm}, ${d.to_id}, ${d.kind}, ${d.note ?? null},
+              ${tx.json((d.attributes ?? {}) as never)})
       returning ${linkCols(tx)}`)[0];
   });
   if (r === 404) return c.json(notFound, 404);
@@ -104,7 +109,8 @@ links.delete("/:id", async (c) => {
   return n ? c.body(null, 204) : c.json(notFound, 404);
 });
 
-export type GraphEdge = { id: string; from: string; to: string; kind: string; status: string; origin: string; derived: boolean };
+export type GraphEdge = { id: string; from: string; to: string; kind: string; status: string; origin: string; derived: boolean;
+  attributes?: Record<string, unknown> };
 
 /** Neutrale graaf voor elke voorkant: zichtbare knopen van alle actieve modules, verbanden (ladder als `part_of`,
  *  afgeleid) en per module alleen het aantal verborgen items (anonieme punten: geen id, titel of groep).
@@ -134,9 +140,10 @@ graph.get("/", async (c) => {
       id: `part_of:${n.id}`, from: n.id, to: n.parent_id!, kind: "part_of", status: "active", origin: "ladder", derived: true,
     }));
     const statuses = onlyActive ? ["active"] : LIVE;
-    for (const l of await tx`select id, from_id, to_id, kind, status, origin from app.links where status = any(${statuses})`) {
+    for (const l of await tx`select id, from_id, to_id, kind, status, origin, attributes from app.links where status = any(${statuses})`) {
       if (byId.has(l.from_id) && byId.has(l.to_id))
-        edges.push({ id: l.id, from: l.from_id, to: l.to_id, kind: l.kind, status: l.status, origin: l.origin, derived: false });
+        edges.push({ id: l.id, from: l.from_id, to: l.to_id, kind: l.kind, status: l.status, origin: l.origin, derived: false,
+          attributes: l.attributes });
     }
     const hidden = (await tx`select module, hidden from app.link_hidden()`).map((h) => ({ module: h.module, count: Number(h.hidden) }));
     return { kinds: ["part_of", ...LINK_KINDS], nodes, edges, hidden };

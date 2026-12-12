@@ -104,3 +104,37 @@ describe("graaf", () => {
     expect(g.edges).toHaveLength(0);
   });
 });
+
+describe("architectuurplaat", () => {
+  let crm = "", erp = "", klant = "";
+  beforeAll(async () => {
+    const [{ cab }] = await sql`insert into ref_data.cabinets (tenant_id, name, category, owner_user_id)
+      values (${ids.t}, 'Systemen', 'architecture', ${ids.admin}) returning id as cab`;
+    [{ crm }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title, kind) values (${ids.t}, ${cab}, 'CRM', 'system') returning id as crm`;
+    [{ erp }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title, kind) values (${ids.t}, ${cab}, 'ERP', 'system') returning id as erp`;
+    [{ klant }] = await sql`insert into ref_data.items (tenant_id, cabinet_id, title, kind) values (${ids.t}, ${cab}, 'Klant', 'data_object') returning id as klant`;
+  });
+
+  it("koppeling tussen systemen met attributen; foute attributen of punten = 400", async () => {
+    const attributes = { direction: "two_way", data_objects: [klant], frequency: "daily", technique: "api" };
+    const r = await call("POST", "/v1/links", "reader", { from_id: crm, to_id: erp, kind: "exchanges_data_with", attributes });
+    expect(r.status).toBe(201);
+    expect(await r.json()).toMatchObject({ kind: "exchanges_data_with", attributes, status: "proposed" });
+    expect((await call("POST", "/v1/links", "reader", { from_id: erp, to_id: crm, kind: "exchanges_data_with",
+      attributes: { direction: "sometimes" } })).status).toBe(400);
+    expect((await call("POST", "/v1/links", "reader", { from_id: erp, to_id: klant, kind: "exchanges_data_with",
+      attributes: { direction: "one_way" } })).status).toBe(400);
+    expect((await call("POST", "/v1/links", "reader", { from_id: proc, to_id: klant, kind: "maintains_data",
+      attributes: { action: "create" } })).status).toBe(201);
+    expect((await call("POST", "/v1/links", "reader", { from_id: proc, to_id: crm, kind: "uses_system" })).status).toBe(201);
+  });
+
+  it("graaf geeft systemen en dataobjecten als eigen type en de attributen van de koppeling", async () => {
+    const g = await (await call("GET", "/v1/graph", "reader")).json();
+    expect(g.kinds).toEqual(expect.arrayContaining(["exchanges_data_with", "uses_system", "maintains_data"]));
+    expect(g.nodes.find((n: { id: string }) => n.id === crm).type).toBe("system");
+    expect(g.nodes.find((n: { id: string }) => n.id === klant).type).toBe("data_object");
+    expect(g.edges.find((e: { from: string; to: string }) => e.from === crm && e.to === erp))
+      .toMatchObject({ attributes: { direction: "two_way", data_objects: [klant] } });
+  });
+});
