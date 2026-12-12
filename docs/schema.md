@@ -91,12 +91,12 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - Vervangt organisatiebrede kasten (`org_wide`, verwijderd uit `gov_library.nodes`). Bedrijfsbrede kennis los van de governance-module; AI krijgt gepubliceerde onderwerpen als guardrails (`get_guardrails`, `get_context`).
 - `ref_data.owns_item(item)`, `ref_data.owns_cabinet(cab)`, `ref_data.next_version(item)`; `on_access_change` doet niets (rechten hangen niet af van rollen).
 
-## Architectuurplaat (ref_data, 12 dec 2026, stap 1)
+## Architectuurplaat (ref_data + app.links, 12 dec 2026)
 - `ref_data.items.kind` = `topic` | `system` | `data_object` (vast na aanmaken); kastcategorie `architecture`. `items.is_nordstyr` = NordStyr zelf als systeem (max. 1 per tenant).
 - Velden in `item_versions.content` (dus versies, voorstel, eigenaar publiceert), gecontroleerd door `ref_data.profile_error`; geen andere sleutels:
   - system: `{"text", "system": {"catalog_name" (naam uit connections/catalog.ts of leeg), "vendor", "layer" (front_office|back_office|data|ai), "role", "hosting", "eu" (bool), "status" (in_use|phasing_out)}}`
   - data_object: `{"text", "data_object": {"description", "source_system" (id systeem = bron van waarheid)}}`
-- Volgt (na links-PR, besluit Guus 12 dec): verbandsoorten `exchanges_data_with` (systeem-systeem; `links.attributes` = `{direction: one_way|two_way, data_objects: [id], frequency: realtime|hourly|daily|weekly|monthly|on_demand, technique: api|file|middleware|other, middleware?: tekst}`), `uses_system` (taak-systeem), `maintains_data` (proces-dataobject; `{action: create|update}`).
+- Verbandsoorten (besluit Guus 12 dec), punten bewaakt door `ref_data.links_check_architecture`: `exchanges_data_with` (systeem-systeem; `links.attributes` = `{direction: one_way|two_way, data_objects: [id], frequency: realtime|hourly|daily|weekly|monthly|on_demand, technique: api|file|middleware|other, middleware?: tekst}`), `uses_system` (taak-systeem), `maintains_data` (proces-dataobject; `{action: create|update}`).
 
 ## Procesvolgorde (10 dec 2026, stap 1 van 5)
 - Volgorde is de bron, het schema wordt afgeleid (geen x/y). Lijsten sorteren op `sort_key`. Nieuwe of verhuisde knoop komt achteraan.
@@ -128,7 +128,7 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - `app.deliveries.withheld`: aantal achtergehouden items per levering (geen ids).
 
 ## Kennisverbanden (12 dec 2026, second brain stap 1)
-- `app.links`: getypeerd verband tussen twee items uit elke module (`from_module`/`from_id` → `to_module`/`to_id`, geen FK; kern kent geen module). Soort (vaste lijst): `depends_on` (hangt af van), `feeds_into` (levert aan), `complies_with` (moet voldoen aan), `conflicts_with` (botst met), `see_also` (zie ook). `origin` user/ai/import, `status` proposed/active/objected/rejected/retired, voorsteller, beslisser, `review_note`. Eén levend verband per bron × doel × soort. Ladder (`parent_id`) wordt niet opgeslagen: de graaf-API leidt die af als `part_of`.
+- `app.links`: getypeerd verband tussen twee items uit elke module (`from_module`/`from_id` → `to_module`/`to_id`, geen FK; kern kent geen module). Soort (vaste lijst): `depends_on` (hangt af van), `feeds_into` (levert aan), `complies_with` (moet voldoen aan), `conflicts_with` (botst met), `see_also` (zie ook), plus architectuur: `exchanges_data_with`, `uses_system`, `maintains_data` (zie Architectuurplaat). `attributes` jsonb per soort (`app.link_attributes_error`), alleen te wijzigen door de voorsteller zolang het een voorstel is. `origin` user/ai/import, `status` proposed/active/objected/rejected/retired, voorsteller, beslisser, `review_note`. Eén levend verband per bron × doel × soort. Ladder (`parent_id`) wordt niet opgeslagen: de graaf-API leidt die af als `part_of`.
 - Regels (trigger `app.links_fill`): nieuw = altijd voorstel van jezelf; bron-eigenaar keurt goed/wijst af/trekt in; doel-eigenaar maakt bezwaar op een actief verband (objected → bron-eigenaar beslist opnieuw). Soort, bron en doel vast. Voorsteller wijzigt toelichting of verwijdert zolang voorstel.
 - Zien = beide punten zichtbaar (RLS via `app.link_item_visible`). Modulehooks (verplicht, schema-lint): `<schema>.link_visible(uuid[])`, `link_owns(uuid)`, `link_hidden()`; kern roept ze dynamisch aan. `app.link_hidden()` = aantal onzichtbare items per module (anonieme punten, alleen een getal).
 - Item verwijderd = verbanden weg (trigger `forget_links` op `gov_library.nodes` en `ref_data.items`). Flow-afhankelijkheden en richtlijnkoppelingen staan nog in hun eigen tabellen (latere migratie naar `depends_on`/`complies_with`).
