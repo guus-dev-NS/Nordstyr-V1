@@ -9,16 +9,16 @@ export type DeptSpec = {
   fill: number;                                  // aantal extra processen uit type x onderwerp
   subjects: string[];
   systems?: string[];                            // systemen die taken in deze afdeling gebruiken
-  objects?: [objectKey: string, access: "creates" | "changes" | "reads"][];
+  objects?: [objectKey: string, action: "create" | "update"][];
   confidential?: boolean; weak?: boolean;        // zwakke afdeling: meer oranje/rood
 };
 export type LinkRule = {
   kind: string; count: number;
   from: { dept: string }; to: { dept: string } | { cabinet: string };
 };
-export type SystemRow = [key: string, name: string, catalog: string | "", vendor: string, layer: string, status: string, hosting: string, owner: string];
-export type ObjectRow = [key: string, name: string, owner: string, masterSystem: string];
-export type InterfaceRow = [from: string, to: string, dir: "one_way" | "two_way", objects: string[], frequency: string, technique: string];
+export type SystemRow = [key: string, name: string, catalogName: string, vendor: string, layer: string, status: string, hosting: string, owner: string, role: string, eu: boolean];
+export type ObjectRow = [key: string, name: string, owner: string, sourceSystem: string, description: string];
+export type InterfaceRow = [from: string, to: string, direction: "one_way" | "two_way", objects: string[], frequency: string, technique: string, middleware?: string];
 
 export type Spec = {
   pack: string; version: number; seed: string;
@@ -36,8 +36,7 @@ export type Spec = {
   gap?: { dept: string; name: string };
   hooks?: Record<string, unknown>;
   landscape?: {
-    layers: string[]; statuses: string[]; hostings: string[]; frequencies: string[]; techniques: string[];
-    interfaceKind: string; // bijv. "exchanges_with"
+    cabinet: { key: string; name: string };
     systems: SystemRow[]; objects: ObjectRow[]; interfaces: InterfaceRow[];
     usePerDept: number;  // kans (0-1) dat een taak met uses=true een systeem koppelt
   };

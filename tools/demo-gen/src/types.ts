@@ -16,24 +16,23 @@ export type Node = {
   review_due?: string; published_at?: string; // relatief
 };
 export type Branch = { node: string; label: string; kind: "next" | "node" | "end"; target?: string; end_label?: string };
-export type Link = { from: string; to: string; kind: string; note?: string };
+export type Link = { from: string; to: string; kind: string; attributes?: Record<string, unknown> };
 
-// Systeemlandschap (architectuurplaat). Alle sleutels en lijsten (laag, status, hosting, frequentie, techniek) komen uit de spec.
+// Systeemlandschap (architectuurplaat), afgestemd op docs/schema.md (ref_data kind system/data_object, kastcategorie architecture).
+// Waarden van laag, status, frequentie en techniek zijn vast (de database weigert andere); de verbandsoorten staan in link_kinds.
+export const LAYERS = ["front_office", "back_office", "data", "ai"];
+export const SYSTEM_STATUSES = ["in_use", "phasing_out"];
+export const FREQUENCIES = ["realtime", "hourly", "daily", "weekly", "monthly", "on_demand"];
+export const TECHNIQUES = ["api", "file", "middleware", "other"];
+export const KIND_EXCHANGE = "exchanges_data_with", KIND_USES = "uses_system", KIND_MAINTAINS = "maintains_data";
 export type System = {
-  key: string; name: string; catalog?: string;   // catalog = naam in apps/web/src/connections/catalog.ts
-  owner: string; vendor: string; layer: string; status: string; hosting: string; self?: boolean; department?: string;
+  key: string; name: string; catalog_name: string; // naam uit apps/web/src/connections/catalog.ts, of leeg
+  vendor: string; layer: string; role: string; hosting: string; eu: boolean; status: string;
+  owner: string; is_nordstyr?: boolean;
 };
-export type DataObject = { key: string; name: string; owner: string; master_system: string };
-export type Interface = {
-  key: string; from: string; to: string; direction: "one_way" | "two_way"; objects: string[]; frequency: string; technique: string;
-  kind: string; // verbandsoort, standaard "exchanges_with"
-};
-export type Landscape = {
-  layers: string[]; statuses: string[]; hostings: string[]; frequencies: string[]; techniques: string[];
-  systems: System[]; data_objects: DataObject[]; interfaces: Interface[];
-  system_use: { task: string; system: string }[];                                  // taak gebruikt systeem
-  data_use: { process: string; object: string; access: "creates" | "changes" | "reads" }[]; // proces maakt/wijzigt/leest dataobject
-};
+export type DataObject = { key: string; name: string; description: string; source_system: string; owner: string };
+export type Landscape = { cabinet: { key: string; name: string; category: "architecture" }; systems: System[]; data_objects: DataObject[] };
+// De koppelingen zelf staan in Pack.links: exchanges_data_with (systeem-systeem), uses_system (taak-systeem), maintains_data (proces-dataobject).
 
 export type Targets = { green: number; orange: number; red: number; tolerance: number; min_processes: number };
 
@@ -49,7 +48,7 @@ export type Pack = {
     parallel: { node: string; with: string }[];
     dependencies: { node: string; after: string }[];
   };
-  reference: { cabinets: { key: string; name: string; confidential: boolean }[]; items: { key: string; cabinet: string; name: string; owner: string }[] };
+  reference: { cabinets: { key: string; name: string; confidential: boolean; category?: string }[]; items: { key: string; cabinet: string; name: string; owner: string }[] };
   links: Link[];
   landscape?: Landscape;
   activity: Record<string, unknown>; // voorstellen, leveringslog, audit: komt met de inhoud van set 1
