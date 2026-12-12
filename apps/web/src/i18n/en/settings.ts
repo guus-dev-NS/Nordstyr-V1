@@ -70,7 +70,7 @@ export const settings: Record<string, string> = {
   "Nog geen documenten.": "No documents yet.", "Bezig met uploaden…": "Uploading…", "Sleep bestanden hierheen of klik om te kiezen": "Drag files here or click to choose",
   "PDF, Word, Excel, PowerPoint, Markdown, tekst of afbeelding · max. 25 MB per bestand": "PDF, Word, Excel, PowerPoint, Markdown, text or image · max. 25 MB per file",
   // Platform demo
-  "Demo-omgevingen": "Demo environments", "Demotenant aanmaken": "Create demo tenant", "Nog geen demotenant. Maak er een aan om een set te laden.": "No demo tenant yet. Create one to load a set.",
+  "Demo-omgevingen": "Demo environments", "Demo-log": "Demo log", "Demotenant aanmaken": "Create demo tenant", "Nog geen demotenant. Maak er een aan om een set te laden.": "No demo tenant yet. Create one to load a set.",
   "Een demotenant is een aparte, volledig te resetten omgeving met een gevulde fictieve organisatie. Alleen team NordStyr ziet dit. Kies een set om te laden; resetten wist alles in deze tenant.": "A demo tenant is a separate, fully resettable environment with a filled fictional organisation. Only the Nordstyr team sees this. Choose a set to load; resetting wipes everything in this tenant.",
   "Omgeving": "Environment", "Geladen set": "Loaded set", "Geladen op": "Loaded on", "Log van demo-acties": "Demo action log", "Nog geen demo-acties.": "No demo actions yet.",
   "Wanneer": "When", "Actie": "Action", "Reset": "Reset", "Aangemaakt": "Created", "Set": "Set", "Rijen gewist": "Rows deleted", "Naam demo-organisatie": "Demo organisation name", "E-mail beheerder (@demo.invalid)": "Administrator email (@demo.invalid)", "Aanmaken": "Create",
