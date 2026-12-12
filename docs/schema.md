@@ -119,3 +119,8 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - Besluit Guus: standaard open, per koppeling dicht te zetten. `app.ai_exposure_rules`: item_id (id uit elke module, geen FK) × client_id (null = alle AI-koppelingen) × role_id (null = iedereen) × effect block/allow. `app.ai_client_policies`: per OAuth-client `mode` open/allowlist (geen rij = open). Lezen en beheren: access.manage.
 - `app.ai_exposure(p_client)` (security definer): modus + geblokkeerde en toegestane ids voor de huidige gebruiker (via zijn rollen). De API filtert: item of iets in zijn kruimelpad geblokkeerd = achtergehouden; allowlist = item of voorouder moet toegestaan zijn. Blokkeren wint.
 - `app.deliveries.withheld`: aantal achtergehouden items per levering (geen ids).
+
+## Demotenant (12 dec 2026)
+- `tenants.is_demo`: alleen waar via `app.platform_demo_create(actor, name, admin_email, admin_name)`; daarna onveranderlijk (trigger `demo_guard`).
+- `app.platform_demo_reset(actor, tenant, confirm_name, set_code)`: weigert als de tenant geen demo is, de naam niet klopt of `actor` geen platformbeheerder is; execute alleen `nordstyr_platform`. Cascade-wist de tenant en bouwt hem op met hetzelfde id: tenantrij (instellingen leeg), modules, IdP's en de oudste Tenantbeheerder blijven; vangnetlus wist elke tabel met `tenant_id` (app + moduleschema's, ook nieuwe) en weigert als er iets achterblijft. Basisinrichting via `app.seed_tenant_baseline` (ook gebruikt door `create_tenant`).
+- `app.platform_demo_events`: platformlog (create/reset, actor, set, gewiste rijen), append-only, geen FK (blijft na wissen), alleen via `app.platform_demo_events(limit)`.
