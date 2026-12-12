@@ -96,7 +96,7 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 - Velden in `item_versions.content` (dus versies, voorstel, eigenaar publiceert), gecontroleerd door `ref_data.profile_error`; geen andere sleutels:
   - system: `{"text", "system": {"catalog_name" (naam uit connections/catalog.ts of leeg), "vendor", "layer" (front_office|back_office|data|ai), "role", "hosting", "eu" (bool), "status" (in_use|phasing_out)}}`
   - data_object: `{"text", "data_object": {"description", "source_system" (id systeem = bron van waarheid)}}`
-- Volgt (na links-PR): verbandsoorten `exchanges_data_with` (systeem-systeem, attributen richting/dataobjecten/frequentie/techniek), `uses_system` (taak-systeem), `maintains_data` (proces-dataobject), besluit Guus 12 dec.
+- Volgt (na links-PR, besluit Guus 12 dec): verbandsoorten `exchanges_data_with` (systeem-systeem; `links.attributes` = `{direction: one_way|two_way, data_objects: [id], frequency: realtime|hourly|daily|weekly|monthly|on_demand, technique: api|file|middleware|other, middleware?: tekst}`), `uses_system` (taak-systeem), `maintains_data` (proces-dataobject; `{action: create|update}`).
 
 ## Procesvolgorde (10 dec 2026, stap 1 van 5)
 - Volgorde is de bron, het schema wordt afgeleid (geen x/y). Lijsten sorteren op `sort_key`. Nieuwe of verhuisde knoop komt achteraan.
