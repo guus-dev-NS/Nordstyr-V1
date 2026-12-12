@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { api, type FlowItem, type Item } from "../api";
 import { Card, ErrorNote, Field, PageHead } from "../components/ui";
 import { go } from "../router";
+import { useT } from "../i18n";
 import { useApi } from "../useApi";
 import { childOf, levelName, topLevel, useMethodology } from "../methodology";
 
@@ -11,9 +12,10 @@ const FlowCanvas = lazy(() => import("../components/FlowCanvas"));
 const none: FlowItem[] = [];
 
 export function DrawProcess() {
+  const t = useT();
   const kasten = useApi<Item[]>("/v1/library/contributable-nodes");
   const meth = useMethodology().data;
-  const list = (kasten.data ?? []).filter((t) => t.position === topLevel(meth));
+  const list = (kasten.data ?? []).filter((k) => k.position === topLevel(meth));
   const [kast, setKast] = useState("");
   const [title, setTitle] = useState("");
   const [started, setStarted] = useState(false);
@@ -30,34 +32,34 @@ export function DrawProcess() {
 
   return (
     <div className="stack">
-      <PageHead title="Proces tekenen" text={started ? title : "Teken een nieuw proces en dien het in als voorstel."}
-        actions={<button type="button" className="btn btn-quiet btn-sm" onClick={() => started && dirty && !window.confirm("Je tekening gaat verloren. Annuleren?") ? undefined : go("import")}>Annuleren</button>} />
-      <ol className="steps" aria-label="Stappen">
-        <li className={started ? "done" : "cur"} aria-current={started ? undefined : "step"}>1 Waar</li>
-        <li className={started ? "cur" : undefined} aria-current={started ? "step" : undefined}>2 Tekenen</li>
-        <li>3 Indienen</li>
+      <PageHead title={t("Proces tekenen")} text={started ? title : t("Teken een nieuw proces en dien het in als voorstel.")}
+        actions={<button type="button" className="btn btn-quiet btn-sm" onClick={() => started && dirty && !window.confirm(t("Je tekening gaat verloren. Annuleren?")) ? undefined : go("import")}>{t("Annuleren")}</button>} />
+      <ol className="steps" aria-label={t("Stappen")}>
+        <li className={started ? "done" : "cur"} aria-current={started ? undefined : "step"}>1 {t("Waar")}</li>
+        <li className={started ? "cur" : undefined} aria-current={started ? "step" : undefined}>2 {t("Tekenen")}</li>
+        <li>3 {t("Indienen")}</li>
       </ol>
       <ErrorNote error={kasten.error} />
       {!started
-        ? <Card title="Waar komt het proces?">
+        ? <Card title={t("Waar komt het proces?")}>
           <form className="stack" onSubmit={(e) => { e.preventDefault(); setStarted(true); }}>
-            <Field label="In welke afdeling?">
+            <Field label={t("In welke afdeling?")}>
               <select className="input" value={kast} onChange={(e) => setKast(e.target.value)} required>
-                <option value="">Kies een afdeling</option>
-                {list.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                <option value="">{t("Kies een afdeling")}</option>
+                {list.map((k) => <option key={k.id} value={k.id}>{k.title}</option>)}
               </select>
             </Field>
-            {kasten.data && list.length === 0 && <p className="muted">Je mag nog in geen enkele afdeling bijdragen. Vraag de eigenaar van een afdeling om bijdragerecht.</p>}
-            <Field label="Naam van het proces"><input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} required /></Field>
-            <div className="row"><button className="btn btn-primary" disabled={!kast || !title.trim()}>Begin met tekenen</button></div>
+            {kasten.data && list.length === 0 && <p className="muted">{t("Je mag nog in geen enkele afdeling bijdragen. Vraag de eigenaar van een afdeling om bijdragerecht.")}</p>}
+            <Field label={t("Naam van het proces")}><input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} required /></Field>
+            <div className="row"><button className="btn btn-primary" disabled={!kast || !title.trim()}>{t("Begin met tekenen")}</button></div>
           </form>
         </Card>
         : <Card title={title}>
-          <p className="muted">Sleep taken en beslispunten naar het schema en trek pijlen ertussen. De volgorde van boven naar beneden is de volgorde van het proces. Inhoud van de taken schrijf je nadat het voorstel is goedgekeurd.</p>
-          <Suspense fallback={<p className="muted" role="status">Editor laden…</p>}>
+          <p className="muted">{t("Sleep taken en beslispunten naar het schema en trek pijlen ertussen. De volgorde van boven naar beneden is de volgorde van het proces. Inhoud van de taken schrijf je nadat het voorstel is goedgekeurd.")}</p>
+          <Suspense fallback={<p className="muted" role="status">{t("Editor laden…")}</p>}>
             <FlowCanvas id="new" items={none} noun={levelName(meth, childOf(meth, childOf(meth, topLevel(meth) ?? 0) ?? 0) ?? 0).toLowerCase()} onChange={() => {}} onDirty={setDirty} draft={{ onSubmit: submit }} />
           </Suspense>
-          {!dirty && <div className="row"><button className="btn btn-quiet btn-sm" onClick={() => setStarted(false)}>Andere kast of naam</button></div>}
+          {!dirty && <div className="row"><button className="btn btn-quiet btn-sm" onClick={() => setStarted(false)}>{t("Andere afdeling of naam")}</button></div>}
         </Card>}
     </div>
   );
