@@ -67,6 +67,8 @@ export interface GovernanceModule {
   overview?(tx: Tx): Promise<GovernOverview>;
   /** Persoonlijke kennisgezondheid: taken (positie 4) waarvan de gebruiker eigenaar is. `ok` = gepubliceerd en review niet verlopen. */
   myHealth?(tx: Tx): Promise<{ total: number; ok: number; unwritten: number; overdue: number; gaps: { id: string; title: string }[] }>;
+  /** Hoe vaak kennis van deze eigenaar (van wie dan ook) is geleverd: laatste 7 dagen en de 7 daarvoor. Alleen tellers. */
+  deliveredCounts?(tx: Tx): Promise<{ now: number; before: number }>;
   /** Capture-overzicht: eigen bijdragen, recente imports en lege plekken (proces zonder taken, taak zonder stappen). */
   captureOverview?(tx: Tx): Promise<CaptureOverview>;
   /** Import: of en hoe de doelpagina een documentimport kan ontvangen. Null = niet mogelijk (wordt 400). */
