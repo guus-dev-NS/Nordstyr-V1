@@ -7,3 +7,4 @@ dist/
 .turbo/
 *.log
 supabase/functions/api/bundle.js
+tools/demo-gen/out/
