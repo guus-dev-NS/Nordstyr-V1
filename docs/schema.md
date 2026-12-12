@@ -26,7 +26,7 @@ Alle tabellen: RLS enable+force, audit-trigger, `tenant_id` (behalve `tenants`, 
 | gov_library.grants | node × subject (user/group/role/department[+min_level_rank]) × read/contribute/own | own op knoop of access.manage |
 | gov_library.effective_access | user × node × permission, vooraf berekend; RLS op content leest alleen dit | alleen `gov_library.recompute_access` |
 | ref_data.cabinets | referentiekast: name, category (hr/legal/compliance/brand/other), owner | access.manage |
-| ref_data.items | onderwerp in kast; owner leeg = kasteigenaar | kasteigenaar of access.manage |
+| ref_data.items | onderwerp in kast (kind topic/system/data_object); owner leeg = kasteigenaar | kasteigenaar of access.manage |
 | ref_data.item_versions | zoals node_versions; gepubliceerd leest iedereen, concept/voorstel alleen maker + eigenaar | iedereen draft/proposed; eigenaar publiceert/wijst af |
 | ref_data.sources | bron in ander systeem (adapter, system, label, ref) | eigenaar onderwerp |
 | ref_data.documents | bestand bij onderwerp (pdf, docx, xlsx, md, ...), privé bucket `reference` onder `<tenant_id>/`; geen update | eigenaar onderwerp; iedereen leest |
@@ -90,6 +90,13 @@ BEFORE DELETE-triggers (kern `app.*_before_delete`, module `gov_library.*_before
 ## Referentiedata (module ref_data, 10 dec 2026)
 - Vervangt organisatiebrede kasten (`org_wide`, verwijderd uit `gov_library.nodes`). Bedrijfsbrede kennis los van de governance-module; AI krijgt gepubliceerde onderwerpen als guardrails (`get_guardrails`, `get_context`).
 - `ref_data.owns_item(item)`, `ref_data.owns_cabinet(cab)`, `ref_data.next_version(item)`; `on_access_change` doet niets (rechten hangen niet af van rollen).
+
+## Architectuurplaat (ref_data, 12 dec 2026, stap 1)
+- `ref_data.items.kind` = `topic` | `system` | `data_object` (vast na aanmaken); kastcategorie `architecture`. `items.is_nordstyr` = NordStyr zelf als systeem (max. 1 per tenant).
+- Velden in `item_versions.content` (dus versies, voorstel, eigenaar publiceert), gecontroleerd door `ref_data.profile_error`; geen andere sleutels:
+  - system: `{"text", "system": {"catalog_name" (naam uit connections/catalog.ts of leeg), "vendor", "layer" (front_office|back_office|data|ai), "role", "hosting", "eu" (bool), "status" (in_use|phasing_out)}}`
+  - data_object: `{"text", "data_object": {"description", "source_system" (id systeem = bron van waarheid)}}`
+- Volgt (na links-PR, besluit Guus 12 dec): verbandsoorten `exchanges_data_with` (systeem-systeem; `links.attributes` = `{direction: one_way|two_way, data_objects: [id], frequency: realtime|hourly|daily|weekly|monthly|on_demand, technique: api|file|middleware|other, middleware?: tekst}`), `uses_system` (taak-systeem), `maintains_data` (proces-dataobject; `{action: create|update}`).
 
 ## Procesvolgorde (10 dec 2026, stap 1 van 5)
 - Volgorde is de bron, het schema wordt afgeleid (geen x/y). Lijsten sorteren op `sort_key`. Nieuwe of verhuisde knoop komt achteraan.
