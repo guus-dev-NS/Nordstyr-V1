@@ -6,6 +6,9 @@ export type Item = { id: string; title: string; level?: string | null; position?
   // alleen in lijsten (/v1/nodes): voor de tabelweergave
   status?: "draft" | "proposed" | "published" | "review_due"; version?: number | null; owner?: string | null; department?: string | null; updated_at?: string };
 /** Eén stap in het pad naar een item (kruimelpad), van boven naar beneden. */
+/** Knoop voor de graaf (/v1/graph): neutraal, geen vorm-specifieke data. `group` = kleurhint (bijv. afdeling);
+ *  ontbreekt hij, dan leidt de API hem af van de bovenste zichtbare voorouder via `parent_id`. */
+export type GraphNode = { id: string; parent_id: string | null; type: string; title: string; group?: { id: string; name: string } | null };
 export type Crumb = { id: string; title: string; level: string; position: number };
 export type Source = { system: string; label: string; ref: string };
 // Eigenaar (mens) en uitvoerder (mens of AI-agent) zoals getoond; via = niveau waarvan geërfd (null = eigen).
@@ -76,6 +79,8 @@ export interface GovernanceModule {
   applyImport?(tx: Tx, proposalId: string, tree: unknown | null): Promise<string[] | null>;
   /** "Wie ziet wat": items met het hoogste recht van een gebruiker (access.manage). Titel null als de
    *  beheerder het item zelf niet mag zien. */
+  /** Alle items die de gebruiker mag zien, als graafknopen (ladder via parent_id). */
+  graph?(tx: Tx): Promise<GraphNode[]>;
   accessOf(tx: Tx, userId: string): Promise<{ id: string; title: string | null; permission: "read" | "contribute" | "own" }[]>;
 }
 
@@ -89,6 +94,8 @@ export interface ReferenceModule {
   get(tx: Tx, id: string): Promise<Page | null>;
   /** Is de gebruiker eigenaar van een richtlijnengroep of onderwerp (beheert dan onder Instellingen)? */
   owns(tx: Tx): Promise<boolean>;
+  /** Onderwerpen als graafknopen, groep = richtlijnengroep. */
+  graph?(tx: Tx): Promise<GraphNode[]>;
   /** Titels van onderwerpen en documenten; onbekende ids ontbreken. */
   titles(tx: Tx, ids: string[]): Promise<Map<string, string>>;
   /** Meest relevante passages uit geüploade documenten (gelezen tekst) voor de zoektermen, hoogstens `limit`.

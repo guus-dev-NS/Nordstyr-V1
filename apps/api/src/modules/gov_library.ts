@@ -155,6 +155,12 @@ export const govLibrary: GovernanceModule = {
     return out;
   },
 
+  async graph(tx) {
+    const rows = await tx`select n.id, n.parent_id, n.title, lt.name as type from gov_library.nodes n
+      join gov_library.level_types lt on lt.id = n.level_type_id order by lt.position, n.sort_key limit 5000`;
+    return rows.map((r) => ({ id: r.id, parent_id: r.parent_id, title: r.title, type: r.type }));
+  },
+
   async titles(tx, ids) {
     if (!ids.length) return new Map();
     const rows = await tx`select id, title from gov_library.nodes where id = any(${ids}::uuid[])`;
