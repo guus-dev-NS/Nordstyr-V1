@@ -96,3 +96,22 @@ test("verbandsoorten zijn configureerbaar", () => {
   assert.equal(p.links.filter((l) => l.kind === "refers_to").length, 3);
   assert.deepEqual(ok(p).errors, []);
 });
+
+test("set 1: schaal, haakjes en validator groen", async () => {
+  const set1 = (await import("../sets/set1/spec.ts")).default;
+  const p = generate(set1), r = ok(p);
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.stats.processen >= 480 && r.stats.processen <= 530, `processen ${r.stats.processen}`);
+  assert.ok(r.stats.taken >= 3800 && r.stats.stappen >= 13000);
+  assert.equal(r.stats.voorstellen, 5);
+  assert.equal(JSON.stringify(generate(set1)), JSON.stringify(p), "deterministisch");
+  const gap = p.library.nodes.find((n) => n.key === "svc.retourafhandeling")!;
+  assert.equal(gap.text, ""); assert.ok(!p.library.nodes.some((n) => n.parent === gap.key));
+  assert.ok(p.library.nodes.filter((n) => n.level === "proces" && n.text.length > 60 && n.owner).length >= 25);
+  assert.ok(p.library.nodes.filter((n) => n.department === "hr" && n.level === "proces").every((n) => n.visibility === "restricted"));
+  assert.ok(p.landscape!.systems.length >= 20 && p.landscape!.systems.some((s) => s.is_nordstyr));
+});
+test("validator: voorstel met onbekend doel faalt", async () => {
+  const set1 = (await import("../sets/set1/spec.ts")).default, p = generate(set1);
+  p.activity.proposals![0].target = "bestaat.niet"; bad(p, /doel .* bestaat niet/);
+});

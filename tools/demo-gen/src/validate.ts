@@ -144,11 +144,31 @@ export function validate(pack: Pack, opts: { catalog?: CatalogEntry[]; forbidden
   const refs = (pack.demo_hooks as { refs?: string[] }).refs ?? [];
   for (const k of refs) if (!linkEnds.has(k) && !users.has(k)) err(`demo_hooks verwijst naar onbekende sleutel ${k}`);
 
+  // 11. Activiteit: voorstellen, leveringen en AI-regels verwijzen naar bestaande sleutels
+  const act = pack.activity ?? {};
+  const pkeys = new Set((act.proposals ?? []).map((p) => p.key));
+  for (const p of act.proposals ?? []) {
+    if (!nodes.has(p.target)) err(`voorstel ${p.key}: doel ${p.target} bestaat niet`);
+    if (p.proposer !== "ai" && !users.has(p.proposer)) err(`voorstel ${p.key}: indiener ${p.proposer} onbekend`);
+    if (p.visible_to && !users.has(p.visible_to)) err(`voorstel ${p.key}: beoordelaar ${p.visible_to} onbekend`);
+    if (p.conflicts_with && !pkeys.has(p.conflicts_with)) err(`voorstel ${p.key}: conflict met onbekend voorstel ${p.conflicts_with}`);
+    if (p.kind === "order") { for (const k of [p.change.move, p.change.after]) if (!k || nodes.get(k)?.parent !== p.target) err(`voorstel ${p.key}: volgorde-wijziging ${k} is geen kind van ${p.target}`); }
+    else if (!p.change.text && !p.change.title) err(`voorstel ${p.key}: wijziging zonder tekst`);
+  }
+  for (const d of act.deliveries ?? []) {
+    if (!users.has(d.user)) err(`levering '${d.question}': gebruiker ${d.user} onbekend`);
+    for (const k of d.items) if (!linkEnds.has(k)) err(`levering '${d.question}': onbekend item ${k}`);
+    if (!(relDays(d.at) <= 0)) err(`levering '${d.question}': tijd ${d.at} ongeldig`);
+  }
+  for (const r of act.ai_rules ?? []) if (!linkEnds.has(r.item)) err(`AI-regel: onbekend item ${r.item}`);
+  const up = (pack.demo_hooks as { upload_document?: { target: string; text: string } }).upload_document;
+  if (up && (!nodes.has(up.target) || !up.text.trim())) err("uploaddocument: doel onbekend of tekst leeg");
+
   const count = (l: number) => pack.library.nodes.filter((n) => n.level === (["afdeling", "proces", "taak", "stap"] as const)[l]).length;
   return { errors, warnings, stats: {
     afdelingen: count(0), processen: count(1), taken: count(2), stappen: count(3), gebruikers: users.size, verbanden: pack.links.length,
     systemen: pack.landscape?.systems.length ?? 0, koppelingen: pack.links.filter((l) => l.kind === KIND_EXCHANGE).length,
-    groen: col.green, oranje: col.orange, rood: col.red,
+    voorstellen: (act.proposals ?? []).length, leveringen: (act.deliveries ?? []).length, groen: col.green, oranje: col.orange, rood: col.red,
   } };
 }
 

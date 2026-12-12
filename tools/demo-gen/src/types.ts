@@ -34,6 +34,21 @@ export type DataObject = { key: string; name: string; description: string; sourc
 export type Landscape = { cabinet: { key: string; name: string; category: "architecture" }; systems: System[]; data_objects: DataObject[] };
 // De koppelingen zelf staan in Pack.links: exchanges_data_with (systeem-systeem), uses_system (taak-systeem), maintains_data (proces-dataobject).
 
+// Activiteit (voorstellen, leveringen, AI-regels): verwijst met sleutels naar knopen, gebruikers en richtlijnen. De loader maakt er rijen van.
+export type ProposalSeed = {
+  key: string; origin: "colleague" | "ai"; kind: "edit" | "order";
+  target: string;             // knoop-sleutel (taak of proces)
+  proposer: string;           // user-sleutel, of "ai" (kenmerk "AI (Govern)")
+  title: string; summary: string;
+  change: { text?: string; title?: string; move?: string; after?: string };
+  conflicts_with?: string;    // sleutel van een ander voorstel op hetzelfde doel
+  created: string;            // relatief
+  visible_to?: string;        // user-sleutel die het voorstel moet beoordelen
+};
+export type DeliverySeed = { client: string; user: string; question: string; items: string[]; at: string };
+export type AiRuleSeed = { item: string; effect: "block"; client: string | null; note: string };
+export type Activity = { proposals: ProposalSeed[]; deliveries: DeliverySeed[]; ai_rules: AiRuleSeed[] };
+
 export type Targets = { green: number; orange: number; red: number; tolerance: number; min_processes: number };
 
 export type Pack = {
@@ -48,9 +63,9 @@ export type Pack = {
     parallel: { node: string; with: string }[];
     dependencies: { node: string; after: string }[];
   };
-  reference: { cabinets: { key: string; name: string; confidential: boolean; category?: string }[]; items: { key: string; cabinet: string; name: string; owner: string }[] };
+  reference: { cabinets: { key: string; name: string; confidential: boolean; category?: string }[]; items: { key: string; cabinet: string; name: string; owner: string; text?: string }[] };
   links: Link[];
   landscape?: Landscape;
-  activity: Record<string, unknown>; // voorstellen, leveringslog, audit: komt met de inhoud van set 1
+  activity: Partial<Activity>; // leeg bij kleine sets
   demo_hooks: Record<string, unknown>;
 };

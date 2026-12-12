@@ -1,7 +1,10 @@
-import type { Landscape, Targets } from "./types.ts";
+import type { Activity, Landscape, Targets } from "./types.ts";
 
 // Compacte invoer per set (TypeScript i.p.v. YAML: geen dependency, wel typecontrole).
 export type TaskT = { t: string; decision?: boolean; side?: boolean; parallel?: boolean; after?: number[]; uses?: boolean };
+// Uitgeschreven sleutelproces: eigen tekst per proces en stap. Taak: "Naam", steps = stappen gescheiden door " | ".
+export type KeyTask = { t: string; steps: string; text?: string; decision?: boolean; side?: boolean; parallel?: boolean; after?: number[]; uses?: boolean };
+export type KeyProcess = { dept: string; name: string; text: string; owner?: string; tasks: KeyTask[] };
 export type ProcessType = { id: string; label: string; tasks: TaskT[] };
 export type DeptSpec = {
   key: string; name: string; people: number;
@@ -31,8 +34,10 @@ export type Spec = {
   departments: DeptSpec[];
   processTypes: ProcessType[];
   stepPhrases: string[]; // gebruikt {t} voor de taaknaam
-  reference: { cabinets: { key: string; name: string; confidential?: boolean }[]; items: { key: string; cabinet: string; name: string; ownerDept: string }[] };
+  reference: { cabinets: { key: string; name: string; confidential?: boolean }[]; items: { key: string; cabinet: string; name: string; ownerDept: string; text?: string }[] };
   linkRules: LinkRule[];
+  keyProcesses?: KeyProcess[];
+  activity?: Activity;
   gap?: { dept: string; name: string };
   hooks?: Record<string, unknown>;
   landscape?: {
