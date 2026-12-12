@@ -11,6 +11,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
   return statSync(p).isDirectory() ? (f === "i18n" ? [] : walk(p)) : /\.tsx?$/.test(f) ? [p] : [];
 });
 const files = walk(join(__dirname, "../src"));
+const unesc = (k: string) => { try { return JSON.parse(`"${k}"`) as string; } catch { return k; } };
 const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 
 describe("i18n", () => {
@@ -19,9 +20,22 @@ describe("i18n", () => {
     for (const f of files) {
       const src = readFileSync(f, "utf8");
       for (const m of src.matchAll(/(?<![\w.])(?:t|tr|N)\(\s*"((?:[^"\\\n]|\\.)*)"/g)) {
-        const key = m[1].replace(/\\"/g, '"');
+        const key = unesc(m[1]);
         if (!(key in EN)) missing.push(`${f.split("/src/")[1]}: ${key}`);
       }
+      // t(voorwaarde ? "a" : "b") en t(x ?? "a"): de letterlijke teksten in de vertaalaanroep.
+      for (const m of src.matchAll(/(?<![\w.])t\(([^()\n]*?(?:\?|\?\?)\s*"[^"\n]*"(?:\s*:\s*"[^"\n]*")?)/g)) {
+        for (const l of m[1].matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) if (!(unesc(l[1]) in EN)) missing.push(`${f.split("/src/")[1]}: ${l[1]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("letterlijke tekstattributen in vertaalde bestanden hebben een vertaling", () => {
+    const missing: string[] = [];
+    for (const f of files.filter((x) => DONE.some((d) => x.endsWith("/src/" + d)))) {
+      for (const m of readFileSync(f, "utf8").matchAll(/\b(?:label|title|text|empty|placeholder|aria-label)="([^"{]*[A-Za-zÀ-ÿ]{3}[^"{]*)"/g))
+        if (!(m[1] in EN) && !ALLOWED.has(m[1]) && !/^[a-z-]+$/.test(m[1])) missing.push(`${f.split("/src/")[1]}: ${m[1]}`);
     }
     expect(missing).toEqual([]);
   });
@@ -36,7 +50,7 @@ describe("i18n", () => {
   it("vult variabelen in beide talen", () => {
     expect(translate("{n} resultaten", "nl", { n: 3 })).toBe("3 resultaten");
     expect(translate("{n} resultaten", "en", { n: 3 })).toBe("3 results");
-    expect(translate("onbekend", "en")).toBe("onbekend");
+    expect(translate("zzz onbekende sleutel", "en")).toBe("zzz onbekende sleutel");
   });
 
   it("geen losse tekst in JSX (alles via t())", () => {
@@ -46,7 +60,7 @@ describe("i18n", () => {
         if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
         for (const m of line.matchAll(/>([^<>{}=]*[A-Za-zÀ-ÿ]{3}[^<>{}=]*)</g)) {
           const text = m[1].trim();
-          if (text && !/&&|;|\?:/.test(text) && !/^[A-Za-z]{1,4}$/.test(text) && !ALLOWED.has(text)) found.push(`${f.split("/src/")[1]}:${i + 1}: ${text}`);
+          if (text && !/&&|;|\?:|\?\?|\|\||=>|\[0\]|\w\.\w+ \?$/.test(text) && !line.includes("Promise<") && !/^[A-Za-z]{1,4}$/.test(text) && !ALLOWED.has(text)) found.push(`${f.split("/src/")[1]}:${i + 1}: ${text}`);
         }
       });
     }
@@ -55,6 +69,6 @@ describe("i18n", () => {
 });
 
 // Bestanden die volledig vertaald zijn (de JSX-controle geldt alleen hier); elke vertaal-PR vult dit aan.
-const DONE = ["App.tsx", "components/ui.tsx", "components/Bell.tsx", "pages/System.tsx", "pages/Trust.tsx", "pages/Consent.tsx", "pages/Home.tsx"];
+const DONE = ["pages/PeopleRights.tsx", "components/People.tsx", "pages/Agents.tsx", "pages/Users.tsx", "pages/Roles.tsx", "pages/Structure.tsx", "pages/Visibility.tsx", "pages/Audit.tsx", "pages/AiModel.tsx", "pages/Reference.tsx", "pages/Platform.tsx", "App.tsx", "components/ui.tsx", "components/Bell.tsx", "pages/System.tsx", "pages/Trust.tsx", "pages/Consent.tsx", "pages/Home.tsx"];
 // Merknamen en technische termen die in beide talen gelijk zijn.
-const ALLOWED = new Set(["nordstyr", "NordStyr", "MCP", "API", "Microsoft", "Claude", "Copilot", "Mistral"]);
+const ALLOWED = new Set(["nordstyr", "NordStyr", "MCP", "API", "Microsoft", "Claude", "Copilot", "Mistral", "https://…"]);
