@@ -20,4 +20,5 @@ export const locale = (lang: Prefs["lang"] = getPrefs().lang) => (lang === "en" 
 export const fmtDateTime = (d: string | Date) =>
   new Date(d).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const fmtDate = (d: string | Date) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+export const fmtDateNum = (d: string | Date) => new Date(d).toLocaleDateString(locale());
 export const fmtDateLong = (d: string | Date) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });

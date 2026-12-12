@@ -3,6 +3,7 @@
 // flow-API-aanroepen in volgorde wordt uitgevoerd (execOp). impact() vat samen wat opslaan verandert. Puur en los te testen.
 import { api, type FlowItem, type FlowLook } from "../api";
 import type { GNode } from "./flowGraph";
+import { tr } from "../i18n";
 
 export type Op =
   | { t: "move"; id: string; after: string | null; parallel?: boolean }
@@ -130,34 +131,34 @@ export async function execOp(o: Op, parent: string, ids: Map<string, string>) {
 
 /** Wat opslaan verandert, voor de impactmelding. `severe` = iets met inhoud of een verwijzing buiten dit proces. */
 export function impact(base: FlowItem[], ops: Op[]): { lines: string[]; severe: boolean } {
-  const title = (id: string) => base.find((i) => i.id === id)?.title ?? ops.flatMap((o) => (o.t === "add" && o.id === id ? [o.title] : []))[0] ?? "onderdeel";
+  const title = (id: string) => base.find((i) => i.id === id)?.title ?? ops.flatMap((o) => (o.t === "add" && o.id === id ? [o.title] : []))[0] ?? tr("onderdeel");
   const inProc = (id: string) => base.some((i) => i.id === id) || ops.some((o) => o.t === "add" && o.id === id);
   const lines: string[] = []; let severe = false;
   const adds = ops.filter((o) => o.t === "add") as Extract<Op, { t: "add" }>[];
-  if (adds.length) lines.push(`Nieuw: ${adds.map((a) => `${a.kind === "decision" ? "beslispunt" : "onderdeel"} "${a.title}"`).join(", ")}`);
+  if (adds.length) lines.push(tr("Nieuw: {items}", { items: adds.map((a) => `${a.kind === "decision" ? tr("beslispunt") : tr("onderdeel")} "${a.title}"`).join(", ") }));
   for (const o of ops) if (o.t === "remove") {
     const it = base.find((i) => i.id === o.id);
-    const note = it?.readiness === "ready" ? " (heeft gepubliceerde inhoud)" : it?.readiness === "waiting" ? " (heeft een voorstel in behandeling)" : "";
+    const note = it?.readiness === "ready" ? ` ${tr("(heeft gepubliceerde inhoud)")}` : it?.readiness === "waiting" ? ` ${tr("(heeft een voorstel in behandeling)")}` : "";
     if (note) severe = true;
-    lines.push(`Verwijderd, met alles wat eronder staat: "${it?.title ?? "onderdeel"}"${note}`);
+    lines.push(`${tr("Verwijderd, met alles wat eronder staat:")} "${it?.title ?? tr("onderdeel")}"${note}`);
     for (const i of base) for (const d of i.depends_on) if (d.node_id === o.id && !ops.some((x) => x.t === "remove" && x.id === i.id))
-      lines.push(`"${i.title}" gaat niet meer "pas na" "${it?.title}"`);
+      lines.push(tr("\"{a}\" gaat niet meer \"pas na\" \"{b}\"", { a: i.title, b: it?.title ?? "" }));
   }
-  for (const o of ops) if (o.t === "rename") lines.push(`Hernoemd: "${title(o.id)}" wordt "${o.title}"`);
+  for (const o of ops) if (o.t === "rename") lines.push(tr("Hernoemd: \"{a}\" wordt \"{b}\"", { a: title(o.id), b: o.title }));
   const placed = ops.filter((o) => o.t === "pos" && !ops.some((x) => x.t === "remove" && x.id === o.id)).length;
-  if (placed) lines.push(`Plek in het schema gewijzigd: ${placed} ${placed === 1 ? "onderdeel" : "onderdelen"} (de volgorde blijft bepalend voor AI)`);
+  if (placed) lines.push(tr(placed === 1 ? "Plek in het schema gewijzigd: {n} onderdeel (de volgorde blijft bepalend voor AI)" : "Plek in het schema gewijzigd: {n} onderdelen (de volgorde blijft bepalend voor AI)", { n: placed }));
   const looks = ops.filter((o) => o.t === "look" || o.t === "branchlook" || o.t === "deplook").length;
-  if (looks) lines.push(`Uiterlijk van ${looks} ${looks === 1 ? "pijl" : "pijlen"} gewijzigd (label of knik; alleen weergave)`);
+  if (looks) lines.push(tr(looks === 1 ? "Uiterlijk van {n} pijl gewijzigd (label of knik; alleen weergave)" : "Uiterlijk van {n} pijlen gewijzigd (label of knik; alleen weergave)", { n: looks }));
   const moves = ops.filter((o) => o.t === "move");
-  if (moves.length) lines.push(`Volgorde gewijzigd: ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
+  if (moves.length) lines.push(`${tr("Volgorde gewijzigd:")} ${moves.map((m) => `"${title(m.id)}"`).join(", ")}`);
   for (const o of ops) {
-    if (o.t === "branch") lines.push(`Tak "${o.label}" toegevoegd aan "${title(o.decision)}"`);
-    if (o.t === "rebranch") lines.push(`Tak van "${title(o.decision)}" gewijzigd${o.label ? `: "${o.label}"` : ""}${o.kind ? " (ander doel)" : ""}`);
-    if (o.t === "unbranch") lines.push(`Tak "${base.find((i) => i.id === o.decision)?.branches.find((b) => b.id === o.bid)?.label ?? ""}" verwijderd van "${title(o.decision)}"`);
+    if (o.t === "branch") lines.push(tr("Tak \"{a}\" toegevoegd aan \"{b}\"", { a: o.label, b: title(o.decision) }));
+    if (o.t === "rebranch") lines.push(`${tr("Tak van \"{a}\" gewijzigd", { a: title(o.decision) })}${o.label ? `: "${o.label}"` : ""}${o.kind ? ` ${tr("(ander doel)")}` : ""}`);
+    if (o.t === "unbranch") lines.push(tr("Tak \"{a}\" verwijderd van \"{b}\"", { a: base.find((i) => i.id === o.decision)?.branches.find((b) => b.id === o.bid)?.label ?? "", b: title(o.decision) }));
     if (o.t === "dep") { const out = !inProc(o.after_id); if (out) severe = true;
-      lines.push(`"${title(o.node)}" pas na "${o.title}"${out ? " (ander proces: raakt dat proces)" : ""}`); }
+      lines.push(`${tr("\"{a}\" pas na \"{b}\"", { a: title(o.node), b: o.title })}${out ? ` ${tr("(ander proces: raakt dat proces)")}` : ""}`); }
     if (o.t === "undep") { const d = base.find((i) => i.id === o.node)?.depends_on.find((x) => x.id === o.did); const out = !!d && !inProc(d.node_id); if (out) severe = true;
-      lines.push(`"${title(o.node)}" niet meer pas na "${d?.title ?? ""}"${out ? " (ander proces)" : ""}`); }
+      lines.push(`${tr("\"{a}\" niet meer pas na \"{b}\"", { a: title(o.node), b: d?.title ?? "" })}${out ? ` ${tr("(ander proces)")}` : ""}`); }
   }
   return { lines, severe };
 }
@@ -172,45 +173,45 @@ type Conn = (Op & { text: string }) | { error: string };
  * mode "dep" of vanaf een verwijzing: "pas na".
  */
 export function connect(from: GNode | undefined, to: GNode | undefined, items: FlowItem[], mode: ArrowMode = "seq", insert = false): Conn {
-  if (!from || !to || from.id === to.id) return { error: "Die pijl kan niet." };
-  if (to.kind === "start") return { error: "Er gaat geen pijl naar Start." };
+  if (!from || !to || from.id === to.id) return { error: tr("Die pijl kan niet.") };
+  if (to.kind === "start") return { error: tr("Er gaat geen pijl naar Start.") };
   if (from.kind === "decision") {
     const d = items.find((i) => i.id === from.id);
     const n = d?.branches.length ?? 0;
-    const label = n === 0 ? "Ja" : n === 1 ? "Nee" : `Optie ${n + 1}`;
+    const label = n === 0 ? tr("Ja") : n === 1 ? tr("Nee") : tr("Optie {n}", { n: n + 1 });
     const bid = tmpId();
-    if (to.kind === "end") return { t: "branch", decision: from.id, bid, label, kind: "end", end_label: to.label, text: `Tak "${label}" naar ${to.label}` };
-    if (to.kind === "task" || to.kind === "decision") return { t: "branch", decision: from.id, bid, label, kind: "node", target_id: to.id, text: `Tak "${label}" naar ${to.label}` };
-    return { error: "Een tak gaat naar een taak, beslispunt of einde." };
+    if (to.kind === "end") return { t: "branch", decision: from.id, bid, label, kind: "end", end_label: to.label, text: tr("Tak \"{a}\" naar {b}", { a: label, b: to.label }) };
+    if (to.kind === "task" || to.kind === "decision") return { t: "branch", decision: from.id, bid, label, kind: "node", target_id: to.id, text: tr("Tak \"{a}\" naar {b}", { a: label, b: to.label }) };
+    return { error: tr("Een tak gaat naar een taak, beslispunt of einde.") };
   }
   if (mode === "dep" || from.kind === "stub") {
     const src = from.kind === "stub" ? from.ref : from.kind === "task" ? from.id : undefined;
-    if (!src) return { error: "Trek een \"pas na\"-pijl vanaf een taak." };
-    if (to.kind !== "task" && to.kind !== "decision") return { error: "Een \"pas na\"-pijl gaat naar een taak of beslispunt." };
-    if (items.find((i) => i.id === to.id)?.depends_on.some((d) => d.node_id === src)) return { error: "Die afhankelijkheid bestaat al." };
-    return { t: "dep", node: to.id, did: tmpId(), after_id: src, title: from.label, text: `${to.label} pas na ${from.label}` };
+    if (!src) return { error: tr("Trek een \"pas na\"-pijl vanaf een taak.") };
+    if (to.kind !== "task" && to.kind !== "decision") return { error: tr("Een \"pas na\"-pijl gaat naar een taak of beslispunt.") };
+    if (items.find((i) => i.id === to.id)?.depends_on.some((d) => d.node_id === src)) return { error: tr("Die afhankelijkheid bestaat al.") };
+    return { t: "dep", node: to.id, did: tmpId(), after_id: src, title: from.label, text: tr("{a} pas na {b}", { a: to.label, b: from.label }) };
   }
-  if (from.kind !== "start" && from.kind !== "task") return { error: "Trek een pijl vanaf een onderdeel of Start." };
+  if (from.kind !== "start" && from.kind !== "task") return { error: tr("Trek een pijl vanaf een onderdeel of Start.") };
   const last = items[items.length - 1]?.id ?? null;
   if (to.kind === "end") {
-    if (from.kind === "start") return { error: "Van Start direct naar Einde kan niet." };
-    if (from.id === last) return { error: "Dit onderdeel is al het laatste." };
-    return { t: "move", id: from.id, after: last, parallel: false, text: `${from.label} is nu het laatste onderdeel` };
+    if (from.kind === "start") return { error: tr("Van Start direct naar Einde kan niet.") };
+    if (from.id === last) return { error: tr("Dit onderdeel is al het laatste.") };
+    return { t: "move", id: from.id, after: last, parallel: false, text: tr("{a} is nu het laatste onderdeel", { a: from.label }) };
   }
-  if (to.kind !== "task" && to.kind !== "decision") return { error: "Een pijl gaat naar een onderdeel of Einde." };
+  if (to.kind !== "task" && to.kind !== "decision") return { error: tr("Een pijl gaat naar een onderdeel of Einde.") };
   const after = from.kind === "start" ? null : from.id;
   const at = after ? items.findIndex((i) => i.id === after) : -1;
   // De volgende op de hoofdlijn na `from` (met de rest van zijn groep): daar komt een tweede pijl naast.
   let k = at + 1;
   while (items[k] && items[k].flow_lane === "side") k++;
   const next = items[k];
-  if (next?.id === to.id && !next.flow_parallel) return { error: "Die pijl bestaat al." };
+  if (next?.id === to.id && !next.flow_parallel) return { error: tr("Die pijl bestaat al.") };
   if (!insert && next && next.id !== to.id) {
     let g = k; while (items[g + 1]?.flow_parallel) g++;
-    if (items.slice(k, g + 1).some((i) => i.id === to.id)) return { error: "Die pijl bestaat al." };
-    return { t: "move", id: to.id, after: items[g].id, parallel: true, text: `${to.label} start nu tegelijk met ${next.title}` };
+    if (items.slice(k, g + 1).some((i) => i.id === to.id)) return { error: tr("Die pijl bestaat al.") };
+    return { t: "move", id: to.id, after: items[g].id, parallel: true, text: tr("{a} start nu tegelijk met {b}", { a: to.label, b: next.title }) };
   }
-  return { t: "move", id: to.id, after, parallel: false, text: from.kind === "start" ? `${to.label} is nu het eerste onderdeel` : `${to.label} komt nu direct na ${from.label}` };
+  return { t: "move", id: to.id, after, parallel: false, text: from.kind === "start" ? tr("{a} is nu het eerste onderdeel", { a: to.label }) : tr("{a} komt nu direct na {b}", { a: to.label, b: from.label }) };
 }
 
 /**
