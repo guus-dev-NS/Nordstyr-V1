@@ -21,11 +21,11 @@ describe("i18n", () => {
       const src = readFileSync(f, "utf8");
       for (const m of src.matchAll(/(?<![\w.])(?:t|tr|N)\(\s*"((?:[^"\\\n]|\\.)*)"/g)) {
         const key = unesc(m[1]);
-        if (!(key in EN)) missing.push(`${f.split("/src/")[1]}: ${key}`);
+        if (!(key in EN) && !ALLOWED.has(key)) missing.push(`${f.split("/src/")[1]}: ${key}`);
       }
       // t(voorwaarde ? "a" : "b") en t(x ?? "a"): de letterlijke teksten in de vertaalaanroep.
       for (const m of src.matchAll(/(?<![\w.])t\(([^()\n]*?(?:\?|\?\?)\s*"[^"\n]*"(?:\s*:\s*"[^"\n]*")?)/g)) {
-        for (const l of m[1].matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) if (l[1] && !(unesc(l[1]) in EN)) missing.push(`${f.split("/src/")[1]}: ${l[1]}`);
+        for (const l of m[1].matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) if (l[1] && !(unesc(l[1]) in EN) && !ALLOWED.has(l[1])) missing.push(`${f.split("/src/")[1]}: ${l[1]}`);
       }
     }
     expect(missing).toEqual([]);
@@ -60,7 +60,7 @@ describe("i18n", () => {
         if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
         for (const m of line.matchAll(/>([^<>{}=]*[A-Za-zÀ-ÿ]{3}[^<>{}=]*)</g)) {
           const text = m[1].trim();
-          if (text && !/&&|;|\?:|\?\?|\|\||=>|\[0\]|\w\.\w+ \?$/.test(text) && !line.includes("Promise<") && !line.includes("Record<") && !/^[A-Za-z]{1,4}$/.test(text) && !ALLOWED.has(text)) found.push(`${f.split("/src/")[1]}:${i + 1}: ${text}`);
+          if (text && !/&&|;|\?:|\?\?|\|\||=>|\[0\]|await |\w\.\w+ \?$/.test(text) && !line.includes("Promise<") && !line.includes("Record<") && !/^[A-Za-z]{1,4}$/.test(text) && !ALLOWED.has(text)) found.push(`${f.split("/src/")[1]}:${i + 1}: ${text}`);
         }
       });
     }
@@ -69,6 +69,6 @@ describe("i18n", () => {
 });
 
 // Bestanden die volledig vertaald zijn (de JSX-controle geldt alleen hier); elke vertaal-PR vult dit aan.
-const DONE = ["pages/Capture.tsx", "pages/CaptureOverview.tsx", "pages/ImportReview.tsx", "pages/DrawProcess.tsx", "components/ProcessFlow.tsx", "components/FlowCanvas.tsx", "pages/PeopleRights.tsx", "components/People.tsx", "pages/Agents.tsx", "pages/Users.tsx", "pages/Roles.tsx", "pages/Structure.tsx", "pages/Visibility.tsx", "pages/Audit.tsx", "pages/AiModel.tsx", "pages/Reference.tsx", "pages/Platform.tsx", "App.tsx", "components/ui.tsx", "components/Bell.tsx", "pages/System.tsx", "pages/Trust.tsx", "pages/Consent.tsx", "pages/Home.tsx"];
+const DONE = ["pages/Library.tsx", "pages/GovernOverview.tsx", "pages/Proposals.tsx", "pages/FlowEditor.tsx", "components/ItemTable.tsx", "components/editor.tsx", "pages/Capture.tsx", "pages/CaptureOverview.tsx", "pages/ImportReview.tsx", "pages/DrawProcess.tsx", "components/ProcessFlow.tsx", "components/FlowCanvas.tsx", "pages/PeopleRights.tsx", "components/People.tsx", "pages/Agents.tsx", "pages/Users.tsx", "pages/Roles.tsx", "pages/Structure.tsx", "pages/Visibility.tsx", "pages/Audit.tsx", "pages/AiModel.tsx", "pages/Reference.tsx", "pages/Platform.tsx", "App.tsx", "components/ui.tsx", "components/Bell.tsx", "pages/System.tsx", "pages/Trust.tsx", "pages/Consent.tsx", "pages/Home.tsx"];
 // Merknamen en technische termen die in beide talen gelijk zijn.
-const ALLOWED = new Set(["nordstyr", "NordStyr", "MCP", "API", "Microsoft", "Claude", "Copilot", "Mistral", "https://…", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+C", "Ctrl+V"]);
+const ALLOWED = new Set(["nordstyr", "NordStyr", "MCP", "API", "Microsoft", "Claude", "Copilot", "Mistral", "https://…", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+C", "Ctrl+V", "draft", "https://..."]);

@@ -1,0 +1,51 @@
+// Engels: Govern (overzicht, voorstellen) en Kennisbank (bladeren, schrijven, versies, volgorde van taken/stappen).
+export const govern: Record<string, string> = {
+  // Govern-overzicht
+  "Govern": "Govern", "Wat wacht op eigenaren en hoe ver is de kennisbank klaar voor AI? Per afdeling en pagina.": "What is waiting on owners and how ready is the knowledge base for AI? Per department and page.",
+  "Analyseer met AI": "Analyse with AI", "Analyseren…": "Analysing…", "Analyse": "Analysis", "Analyse klaar:": "Analysis done:",
+  "AI zoekt hiaten, verouderde tekst, tegenstrijdigheden en afwijkingen van richtlijnen. Wijzigingen komen als voorstel in Voorstellen; er wordt niets gepubliceerd.": "AI looks for gaps, outdated text, contradictions and deviations from guidelines. Changes arrive as a proposal under Proposals; nothing is published.",
+  "Er is nog geen Govern-model ingesteld.": "No Govern model has been set yet.", "Kies er een bij Instellingen > AI-model": "Choose one under Settings > AI model", "Naar Voorstellen": "Go to Proposals",
+  "{n} hiaat": "{n} gap", "{n} hiaten": "{n} gaps", "{n} verouderd": "{n} outdated", "{n} tegenstrijdigheid": "{n} contradiction", "{n} tegenstrijdigheden": "{n} contradictions",
+  "{n} afwijking van richtlijn": "{n} deviation from a guideline", "{n} afwijkingen van richtlijnen": "{n} deviations from guidelines",
+  "{n} voorstel aangemaakt": "{n} proposal created", "{n} voorstellen aangemaakt": "{n} proposals created",
+  "Wachten op jou": "Waiting for you", "niets open": "nothing open", "voorstellen": "proposals", "actie nodig": "action needed", "op tijd": "on time", "pagina's": "pages",
+  "{n} taken zonder versie": "{n} tasks without a version", "alle taken gepubliceerd": "all tasks published", "Geen pagina's met verlopen review.": "No pages with an overdue review.",
+  "Taken zonder versie": "Tasks without a version", "Alle taken hebben een gepubliceerde versie.": "All tasks have a published version.", "Zonder versie": "Without version",
+  "Klaar voor AI per afdeling": "Ready for AI per department", "Nog geen afdelingen met taken.": "No departments with tasks yet.", "Taken klaar": "Tasks ready", "Klaar": "Ready",
+  "Nieuw voorstel: {title}": "New proposal: {title}", "Taak zonder gepubliceerde versie: {title}": "Task without a published version: {title}",
+  // Voorstellen
+  "Wijzigingen en imports die wachten op beoordeling door een eigenaar.": "Changes and imports waiting for review by an owner.", "Wacht op mij": "Waiting for me",
+  "Alles": "All", "Niets dat op jouw beoordeling wacht.": "Nothing is waiting for your review.", "Geen openstaande voorstellen.": "No open proposals.", "Type": "Type", "Import": "Import", "Wijziging": "Change",
+  "Voorsteller": "Proposer", "Datum": "Date", "Naar pagina": "Go to page", "Goedkeuren": "Approve", "Dit voorstel is al beoordeeld ({status}).": "This proposal has already been reviewed ({status}).",
+  "{title} · voorstel v{v}": "{title} · proposal v{v}", "Verschil met gepubliceerde v{v}": "Difference from published v{v}", "Nieuwe inhoud (nog niets gepubliceerd)": "New content (nothing published yet)",
+  "Toon resultaat": "Show result", "Toon verschil": "Show difference", "Toelichting: {note}": "Note: {note}", "Origineel bestand:": "Original file:",
+  "Waarom wijs je dit af? De voorsteller ziet deze reden.": "Why are you rejecting this? The proposer sees this reason.", "Afwijzen bevestigen": "Confirm rejection",
+  // Kennisbank
+  "Review nodig": "Review needed", "verlopen": "overdue", "Versies": "Versions", "Klap in: {title}": "Collapse: {title}", "Klap uit: {title}": "Expand: {title}", "Nog geen onderdelen.": "No parts yet.",
+  "Nog niets in de kennisbank.": "Nothing in the knowledge base yet.", "Boom": "Tree", "Lijst": "List", "Onderdelen": "Parts", "Bijgewerkt": "Updated",
+  "Zoek op titel": "Search by title", "{label}: alle": "{label}: all", "{n} resultaat": "{n} result", "Geen resultaten met deze filters.": "No results with these filters.", "Nog niets zichtbaar.": "Nothing visible yet.",
+  "Voorstel doen": "Make a proposal", "v{v} gepubliceerd.": "v{v} published.", "Concept v{v} bewaard.": "Draft v{v} saved.", "Voorstel v{v} ingediend. De eigenaar keurt het goed.": "Proposal v{v} submitted. The owner approves it.",
+  "Beschrijf deze {name}": "Describe this {name}", "Verder met concept v{v}": "Continue with draft v{v}", "Publiceren": "Publish", "Bewaren als concept": "Save as draft",
+  "Laag": "Layer", "Valt onder": "Falls under", "Bovenaan": "At the top", "Ook alles hieronder wordt verwijderd.": "Everything below is deleted too.",
+  "Review bevestigen": "Confirm review", "Nog geen versies.": "No versions yet.", "{name} toevoegen": "Add {name}", "(beleid & strategie)": "(policy & strategy)",
+  "Je bent nog geen eigenaar in een afdeling. Een beheerder geeft je de rol Eigenaar onder Gebruikers.": "You are not an owner in any department yet. An administrator gives you the Owner role under Users.",
+  "Organisatieonderdeel": "Organisational unit", "“{title}” is toegevoegd.": "“{title}” has been added.", "Zoek…": "Search…", "Onder welk {name}?": "Under which {name}?", "Je bent nog geen eigenaar van een {name}.": "You are not an owner of a {name} yet.",
+  "Bovenliggend onderdeel": "Parent part", "Externe bronnen": "External sources", "Systeem": "System", "Systeem (bijv. Akeneo)": "System (e.g. Akeneo)", "Link": "Link",
+  "Verwijs naar kennis die in een ander systeem staat (bijv. PIM, DAM of brandbank). Nordstyr slaat die inhoud niet op; de AI krijgt de verwijzing mee.": "Refer to knowledge that lives in another system (e.g. PIM, DAM or brand bank). Nordstyr does not store that content; the AI receives the reference.",
+  // Editor (tekst)
+  "Opmaak": "Formatting", "Kop": "Heading", "Vet": "Bold", "Cursief": "Italic", "• Lijst": "• List", "1. Lijst": "1. List", "Opsomming": "Bulleted list", "Genummerde lijst": "Numbered list", "Citaat": "Quote",
+  "Schrijven": "Write", "Voorbeeld": "Preview", "Nog leeg.": "Still empty.",
+  // Status
+  "Voorstel wacht": "Proposal waiting", "vandaag": "today", "gisteren": "yesterday", "{n} dagen geleden": "{n} days ago",
+  // Volgorde van taken/stappen
+  "klaar": "ready", "wacht": "waiting", "Volgorde gewijzigd": "Order changed", "{name} in volgorde": "{name} in order", "Klaar met bewerken": "Done editing", "Bewerk schema": "Edit diagram",
+  "Er zijn niet-opgeslagen wijzigingen. Weggooien en sluiten?": "There are unsaved changes. Discard and close?", "Weggooien": "Discard", "Verder bewerken": "Keep editing", "Nog geen {name}.": "No {name} yet.", "Volgorde": "Order",
+  "Opties": "Options", "Opties: {name}": "Options: {name}", "Omhoog": "Move up", "Omhoog: {name}": "Move up: {name}", "Omlaag": "Move down", "Omlaag: {name}": "Move down: {name}", "Verwijderen: {name}": "Delete: {name}",
+  "Pas na:": "After:", "Verwijderen bevestigen: {name}": "Confirm deletion: {name}", "“{title}” heeft gepubliceerde inhoud die verloren gaat.": "“{title}” has published content that will be lost.",
+  "“{title}” heeft een open voorstel dat vervalt.": "“{title}” has an open proposal that will lapse.", "Ook alles eronder wordt verwijderd. Verwijderen?": "Everything below it is deleted too. Delete?", "“{title}” verwijderd": "“{title}” deleted",
+  "Sleep aan ⋮⋮ of gebruik het ⋯-menu. Nieuwe {name} voeg je hieronder toe; markeer ze hier via ⋯ › Opties als beslispunt.": "Drag by ⋮⋮ or use the ⋯ menu. Add new {name} below; mark them here via ⋯ › Options as a decision point.",
+  "Ongedaan maken": "Undo", "Beslispunt gemaakt": "Decision point created", "Weer een gewone taak": "An ordinary task again", "Zijtak": "Side branch", "Zijtak aangepast": "Side branch updated", "Tegelijk met vorige": "In parallel with previous", "Tegelijk aangepast": "Parallel updated",
+  "Takken": "Branches", "Label": "Label", "Label tak": "Branch label", "Gaat naar": "Goes to", "Doel van {name}": "Target of {name}", "Doorgaan": "Continue", "Naar onderdeel": "To part", "Eindlabel": "End label", "Eindlabel van {name}": "End label of {name}",
+  "Onderdeel van {name}": "Part of {name}", "Tak verwijderen: {name}": "Delete branch: {name}", "Tak toevoegen": "Add branch", "Nieuwe tak": "New branch", "Wacht op niets.": "Waits for nothing.",
+  "Afhankelijkheid verwijderen: {name}": "Remove dependency: {name}", "Pas na toevoegen": "Add \"after\"", "Kies": "Choose", "Kies {name}": "Choose {name}", "Open {name}": "Open {name}", "Niets zichtbaar.": "Nothing visible.",
+};

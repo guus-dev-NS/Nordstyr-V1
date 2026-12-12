@@ -2,6 +2,7 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { useRef, useState } from "react";
+import { N, useT } from "../i18n";
 
 export type Content = Record<string, unknown> | null | undefined;
 
@@ -17,45 +18,46 @@ export function Markdown({ text }: { text: string }) {
 
 type Wrap = { label: string; title: string; before: string; after?: string; line?: boolean };
 const TOOLS: Wrap[] = [
-  { label: "Kop", title: "Kop", before: "## ", line: true },
-  { label: "B", title: "Vet", before: "**", after: "**" },
-  { label: "I", title: "Cursief", before: "_", after: "_" },
-  { label: "• Lijst", title: "Opsomming", before: "- ", line: true },
-  { label: "1. Lijst", title: "Genummerde lijst", before: "1. ", line: true },
-  { label: "Citaat", title: "Citaat", before: "> ", line: true },
-  { label: "Link", title: "Link", before: "[", after: "](https://)" },
+  { label: N("Kop"), title: N("Kop"), before: "## ", line: true },
+  { label: "B", title: N("Vet"), before: "**", after: "**" },
+  { label: "I", title: N("Cursief"), before: "_", after: "_" },
+  { label: N("• Lijst"), title: N("Opsomming"), before: "- ", line: true },
+  { label: N("1. Lijst"), title: N("Genummerde lijst"), before: "1. ", line: true },
+  { label: N("Citaat"), title: N("Citaat"), before: "> ", line: true },
+  { label: N("Link"), title: N("Link"), before: "[", after: "](https://)" },
 ];
 
 /** Editor met werkbalk en voorbeeld. Werkbalk zet opmaak om de selectie (of aan het begin van elke geselecteerde regel). */
 export function Editor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
-  const apply = (t: Wrap) => {
+  const apply = (w: Wrap) => {
     const el = ref.current; if (!el) return;
     const { selectionStart: s, selectionEnd: e } = el;
     let next: string, cursor: number;
-    if (t.line) {
+    if (w.line) {
       const from = value.lastIndexOf("\n", s - 1) + 1;
-      const block = value.slice(from, e).split("\n").map((l) => t.before + l).join("\n");
+      const block = value.slice(from, e).split("\n").map((l) => w.before + l).join("\n");
       next = value.slice(0, from) + block + value.slice(e); cursor = from + block.length;
     } else {
-      const sel = value.slice(s, e) || t.title.toLowerCase();
-      next = value.slice(0, s) + t.before + sel + (t.after ?? "") + value.slice(e); cursor = s + t.before.length + sel.length;
+      const sel = value.slice(s, e) || t(w.title).toLowerCase();
+      next = value.slice(0, s) + w.before + sel + (w.after ?? "") + value.slice(e); cursor = s + w.before.length + sel.length;
     }
     onChange(next);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(cursor, cursor); });
   };
   return (
     <div className="editor">
-      <div className="row toolbar" role="toolbar" aria-label="Opmaak">
-        {TOOLS.map((t) => <button key={t.title} type="button" className="btn btn-sm btn-quiet" title={t.title} disabled={preview}
-          onClick={() => apply(t)}>{t.label}</button>)}
+      <div className="row toolbar" role="toolbar" aria-label={t("Opmaak")}>
+        {TOOLS.map((w) => <button key={w.title} type="button" className="btn btn-sm btn-quiet" title={t(w.title)} disabled={preview}
+          onClick={() => apply(w)}>{t(w.label)}</button>)}
         <span className="spacer" />
         <button type="button" className="btn btn-sm btn-quiet" aria-pressed={preview} onClick={() => setPreview(!preview)}>
-          {preview ? "Schrijven" : "Voorbeeld"}</button>
+          {preview ? t("Schrijven") : t("Voorbeeld")}</button>
       </div>
-      {preview ? <div className="card"><Markdown text={value || "_Nog leeg._"} /></div>
-        : <textarea ref={ref} className="input editor-text" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Inhoud" />}
+      {preview ? <div className="card"><Markdown text={value || `_${t("Nog leeg.")}_`} /></div>
+        : <textarea ref={ref} className="input editor-text" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("Inhoud")} />}
     </div>
   );
 }
