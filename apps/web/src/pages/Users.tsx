@@ -13,7 +13,7 @@ type Access = { permissions: { code: string; scope: string; department: string |
 
 type Row = { user_id: string; role: string; department: string | null };
 
-export function Users({ id }: { id?: string }) {
+export function Users({ id, adding = false, onDone }: { id?: string; adding?: boolean; onDone?: () => void }) {
   const t = useT();
   const users = useApi<User[]>("/v1/admin/users");
   const rows = useApi<Row[]>("/v1/admin/assignments");
@@ -27,6 +27,7 @@ export function Users({ id }: { id?: string }) {
   return (
     <>
       <ErrorNote error={users.error ?? error} />
+      {adding && <AddUser onDone={(newId) => { onDone?.(); users.reload(); if (newId) window.location.hash = `#/admin/people/${newId}`; }} />}
       <div className="grid2">
         <Card title={`${t("Gebruikers")}${users.data ? ` (${users.data.length})` : ""}`}>
           <DataTable label="Gebruikers" rows={users.data ?? []} rowKey={(u) => u.id}
@@ -48,6 +49,29 @@ export function Users({ id }: { id?: string }) {
     </>
   );
 }
+
+function AddUser({ onDone }: { onDone: (id?: string) => void }) {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<Error | null>(null);
+  const add = async () => {
+    try { const r = await api<{ id: string }>("/v1/admin/users", { method: "POST", body: { email, display_name: name || undefined } }); onDone(r.id); }
+    catch (e) { setError(e as Error); }
+  };
+  return (
+    <Card title={t("Gebruiker toevoegen")}>
+      <ErrorNote error={error} />
+      <div className="row">
+        <input className="input" type="email" aria-label={t("E-mailadres")} placeholder={t("E-mailadres")} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="input" aria-label={t("Naam")} placeholder={t("Naam (optioneel)")} value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn btn-primary" disabled={!email.includes("@")} onClick={add}>{t("Toevoegen")}</button>
+      </div>
+      <p className="muted">{t("De gebruiker wordt gekoppeld bij de eerste login met dit e-mailadres. Wijs daarna rollen toe.")}</p>
+    </Card>);
+}
+
+const MAX_ITEMS = 50;
 
 function UserDetail({ user, onChange }: { user: User; onChange: () => void }) {
   const t = useT();
@@ -83,10 +107,11 @@ function UserDetail({ user, onChange }: { user: User; onChange: () => void }) {
         </div>
       </Card>
       <Card title={t("Wie ziet wat")}>
-        <div className="row">{access.data?.permissions.map((p, i) => <span key={i} className="tag tag-plain">{p.code} · {p.department ?? "org"}</span>)}</div>
-        <p className="muted">{t("{n} pagina's zichtbaar", { n: access.data?.items.length ?? 0 })}{access.data?.items.some((i) => !i.title) ? ` ${t("(titels die jij niet mag lezen zijn verborgen)")}` : ""}.</p>
-        <div className="list">{access.data?.items.filter((i) => i.title).map((i) => (
+        <div className="row">{(access.data?.permissions ?? []).map((p, i) => <span key={i} className="tag tag-plain">{p.code} · {p.department ?? "org"}</span>)}</div>
+        <p className="muted">{t("{n} pagina's zichtbaar", { n: access.data?.items?.length ?? 0 })}{access.data?.items?.some((i) => !i.title) ? ` ${t("(titels die jij niet mag lezen zijn verborgen)")}` : ""}.</p>
+        <div className="list">{(access.data?.items ?? []).filter((i) => i.title).slice(0, MAX_ITEMS).map((i) => (
           <div key={i.id}><span>{i.title}</span><span className="tag tag-line">{i.permission}</span></div>))}</div>
+        {(access.data?.items?.length ?? 0) > MAX_ITEMS && <p className="muted">{t("Eerste {n} getoond.", { n: MAX_ITEMS })}</p>}
       </Card>
     </div>
   );
