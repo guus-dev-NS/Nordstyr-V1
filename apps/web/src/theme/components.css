@@ -514,3 +514,35 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .modal .input, .modal .menu { width: 100%; box-sizing: border-box; }
 .modal .flow-menu-pop { width: 100%; box-sizing: border-box; }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--ns-space-8); }
+
+/* Kaart (second-brain-bol): scène is bewust donker in beide thema's; kleuren via --ns-sphere-* en --ns-graph-*. */
+.sphere { display: flex; flex-direction: column; gap: var(--ns-space-12); }
+.sphere-top { display: flex; flex-direction: column; align-items: center; gap: var(--ns-space-12); }
+.sphere-bar { display: flex; gap: var(--ns-space-8); align-items: center; width: min(640px, 100%); padding: 6px 6px 6px 20px; background: var(--ns-sphere-panel); border: 1px solid var(--ns-sphere-line); border-radius: 999px; }
+.sphere-bar input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ns-sphere-ink); font: 500 15px var(--ns-font); padding: 10px 0; }
+.sphere-bar input::placeholder { color: var(--ns-sphere-muted); }
+.sphere-chips { display: flex; gap: var(--ns-space-8); flex-wrap: wrap; justify-content: center; }
+.sphere-chip { background: var(--ns-mist); border: var(--ns-hair); color: var(--ns-ink); font: 500 13px var(--ns-font); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.sphere-chip:hover, .sphere-chip[aria-pressed="true"] { border-color: var(--ns-active-border); }
+.sphere-stage { position: relative; height: clamp(460px, calc(100vh - 230px), 860px); background: var(--ns-sphere-bg); border: 1px solid var(--ns-sphere-line); border-radius: var(--ns-r-panel); overflow: hidden; color: var(--ns-sphere-ink); }
+.sphere-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sphere-note { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; color: var(--ns-sphere-muted); margin: 0; pointer-events: none; }
+.sphere-legend { position: absolute; left: 14px; bottom: 34px; margin: 0; padding: 10px 14px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ns-sphere-muted); background: var(--ns-sphere-panel); border: 1px solid var(--ns-sphere-line); border-radius: 16px; opacity: .6; transition: opacity .4s; }
+.sphere[data-asked="yes"] .sphere-legend { opacity: 1; }
+.sphere-legend li { display: flex; align-items: center; gap: 9px; }
+.sphere .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.sphere-tip { position: absolute; pointer-events: none; background: var(--ns-sphere-panel); border: 1px solid var(--ns-sphere-line); border-radius: 12px; padding: 6px 10px; font-size: 12px; z-index: 3; }
+.sphere-tip i { display: block; font: normal 11px var(--ns-mono); color: var(--ns-sphere-muted); }
+.sphere-card { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 380px; max-width: calc(100% - 32px); overflow: auto; background: var(--ns-sphere-panel); border: 1px solid var(--ns-sphere-line); border-radius: 24px; padding: 22px; z-index: 4; animation: sphere-in .6s ease-out; }
+@keyframes sphere-in { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sphere-card { animation: none; } }
+.sphere-card .eyebrow { font: 400 11px var(--ns-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ns-graph-process); }
+.sphere-card h2 { font: 600 16px/1.35 var(--ns-font); margin: 8px 0 12px; color: var(--ns-sphere-ink); }
+.sphere-card h3 { font: 500 12px var(--ns-font); color: var(--ns-sphere-muted); margin: 16px 0 8px; }
+.sphere-card p, .sphere-card li { font-size: 14px; line-height: 1.55; color: var(--ns-sphere-ink); }
+.sphere-card ol { padding-left: 20px; margin: 8px 0 12px; display: grid; gap: 6px; }
+.sphere-x { position: absolute; right: 14px; top: 10px; background: none; border: 0; color: var(--ns-sphere-muted); font-size: 22px; cursor: pointer; line-height: 1; }
+.sphere-src { display: flex; flex-wrap: wrap; gap: 6px; }
+.sphere-src button { display: inline-flex; align-items: center; gap: 7px; background: var(--ns-sphere-chip); border: 1px solid var(--ns-sphere-line); color: var(--ns-sphere-ink); font: 400 12px var(--ns-font); padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.sphere-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ns-sphere-line); font-size: 12px !important; color: var(--ns-sphere-muted) !important; display: flex; gap: 8px; align-items: flex-start; }
+@media (max-width: 820px) { .sphere-legend { display: none; } .sphere-card { top: auto; left: 12px; right: 12px; width: auto; max-height: 52%; } }

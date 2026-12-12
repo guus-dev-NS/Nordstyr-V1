@@ -1,0 +1,21 @@
+// Engels: Kaart (second-brain-bol) en de voorbeeldvragen uit de mockbron.
+export const graph: Record<string, string> = {
+  "Kaart": "Map", "Kaart laden…": "Loading map…", "Stel een vraag aan je bedrijf…": "Ask your company a question…", "Vraag": "Ask", "Legenda": "Legend",
+  "Beleid & strategie": "Policy & strategy", "Geen toegang (anoniem)": "No access (anonymous)", "Overig": "Other",
+  "Voorbeeldgegevens. Beweeg over een punt voor de naam.": "Sample data. Hover over a dot for its name.", "Geen toegang": "No access",
+  "Anoniem punt. Titel en inhoud blijven verborgen.": "Anonymous dot. Title and content stay hidden.", "Voorbeeld": "Example",
+  "Deze vraag zit niet in de demo": "This question is not in the demo", "Kies een van de voorbeeldvragen bij de balk.": "Pick one of the example questions by the bar.",
+  "Antwoord uit de bol": "Answer from the sphere", "Bronnen ({n}), allemaal opgelicht in de bol": "Sources ({n}), all lit up in the sphere",
+  "{n} bron valt buiten jouw rechten. Die is niet gebruikt en niet zichtbaar gemaakt.": "{n} source is outside your permissions. It was not used and not made visible.",
+  "Hoe bestel ik bij een nieuwe leverancier?": "How do I order from a new supplier?", "Wat doe ik bij een klacht van een klant?": "What do I do when a customer complains?", "Mag ik een leverancier buiten de EU kiezen?": "May I choose a supplier outside the EU?",
+  "Een nieuwe leverancier bestellen": "Ordering from a new supplier", "Een klantklacht afhandelen": "Handling a customer complaint", "Een leverancier buiten de EU kiezen": "Choosing a supplier outside the EU",
+  "Beoordeel de leverancier: KvK-gegevens en risicocheck, plus de sanctie- en integriteitscheck.": "Assess the supplier: chamber of commerce details and risk check, plus the sanctions and integrity check.",
+  "Sluit een raamovereenkomst af op basis van de algemene inkoopvoorwaarden. Laat bij persoonsgegevens een verwerkersovereenkomst tekenen.": "Conclude a framework agreement based on the general purchasing terms. If personal data is involved, have a data processing agreement signed.",
+  "Maak de inkooporder aan. Boven de mandaatgrens van jouw rol vraag je goedkeuring volgens de inkoopdrempels.": "Create the purchase order. Above your role's mandate limit, request approval according to the purchasing thresholds.",
+  "Registreer de klacht als ticket in het CRM en bepaal categorie en urgentie.": "Register the complaint as a ticket in the CRM and determine category and urgency.",
+  "Stel de oorzaak vast en kies de oplossing. Compensatie volgt de compensatiematrix en de garantievoorwaarden.": "Establish the cause and choose the solution. Compensation follows the compensation matrix and the warranty terms.",
+  "Bel de klant terug binnen één werkdag, in de tone of voice van NordStyr. Lukt het niet, draag het over aan de teamlead.": "Call the customer back within one working day, in NordStyr's tone of voice. If that fails, hand it over to the team lead.",
+  "Kan, maar niet zonder toets: laat Juridisch de doorgifte buiten de EU beoordelen.": "Possible, but not without a review: have Legal assess the transfer outside the EU.",
+  "Doorloop de sanctie- en integriteitscheck vóór je het contract opstelt.": "Complete the sanctions and integrity check before drafting the contract.",
+  "Gaan er persoonsgegevens naar de leverancier, dan is een verwerkersovereenkomst verplicht.": "If personal data goes to the supplier, a data processing agreement is mandatory.",
+};

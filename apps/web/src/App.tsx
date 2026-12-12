@@ -22,6 +22,7 @@ import { AiExposure } from "./pages/AiExposure";
 import { Deliveries } from "./pages/Deliveries";
 import { DeliverOverview } from "./pages/DeliverOverview";
 import { Library } from "./pages/Library";
+import { SecondBrain } from "./pages/SecondBrain";
 import { Platform } from "./pages/Platform";
 import { Proposals } from "./pages/Proposals";
 import { Trust } from "./pages/Trust";
@@ -113,7 +114,7 @@ function Shell() {
     if (rs === "capture") return [sub("capture", N("Overzicht"), section === "capture"), sub("import", N("Kennis vastleggen"), section === "import" && a !== "teken"),
       sub("import/teken", N("Proces tekenen"), section === "import" && a === "teken")];
     if (rs === "govern") return [sub("govern", N("Overzicht"), section === "govern"), sub("library", N("Kennisbank"), section === "library"),
-      sub("proposals", N("Voorstellen"), section === "proposals", waiting)];
+      sub("map", N("Kaart"), section === "map"), sub("proposals", N("Voorstellen"), section === "proposals", waiting)];
     if (rs === "deliver") return [sub("deliver", N("Overzicht"), section === "deliver"), sub("connect", N("AI koppelen"), section === "connect"),
       ...(can?.access_manage ? [sub("ai-exposure", N("Wat AI krijgt"), section === "ai-exposure")] : []),
       sub("deliveries", N("Leveringslog"), section === "deliveries")];
@@ -174,6 +175,7 @@ function Shell() {
           <ErrorNote error={me.error} />
           {section === "home" && <Home />}
           {section === "library" && <Library id={a} describe={b === "beschrijf"} />}
+          {section === "map" && <SecondBrain />}
           {section === "connect" && <Connect />}
           {section === "deliver" && <DeliverOverview />}
           {section === "govern" && <GovernOverview filter={a} />}
@@ -226,7 +228,7 @@ const Logo = () => (
 // Iconenbalk: welke pagina's bij welk item horen (het item kleurt mee en toont zijn submenu).
 const RAIL: { id: string; label: string; home: string; icon: string; sections: string[] }[] = [
   { id: "capture", label: N("Capture"), home: "capture", icon: ICON.cap, sections: ["capture", "import"] },
-  { id: "govern", label: N("Govern"), home: "govern", icon: ICON.gov, sections: ["govern", "proposals", "library"] },
+  { id: "govern", label: N("Govern"), home: "govern", icon: ICON.gov, sections: ["govern", "proposals", "library", "map"] },
   { id: "deliver", label: N("Deliver"), home: "deliver", icon: ICON.ask, sections: ["deliver", "connect", "ai-exposure", "deliveries"] },
 ];
 const railOf = (section: string | undefined) =>
@@ -238,6 +240,7 @@ const CRUMBS: Record<string, Crumb[]> = {
   import: [P(N("Capture"), "#/capture"), P(N("Kennis vastleggen"), "#/import")],
   govern: [P(N("Govern"), "#/govern")], proposals: [P(N("Govern"), "#/govern"), P(N("Voorstellen"), "#/proposals")],
   library: [P(N("Govern"), "#/govern"), P(N("Kennisbank"), "#/library")],
+  map: [P(N("Govern"), "#/govern"), P(N("Kaart"), "#/map")],
   deliver: [P(N("Deliver"), "#/deliver")], connect: [P(N("Deliver"), "#/deliver"), P(N("AI koppelen"), "#/connect")],
   deliveries: [P(N("Deliver"), "#/deliver"), P(N("Leveringslog"), "#/deliveries")],
   "ai-exposure": [P(N("Deliver"), "#/deliver"), P(N("Wat AI krijgt"), "#/ai-exposure")],

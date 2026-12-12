@@ -64,7 +64,7 @@ describe("App", () => {
     session = { access_token: "tk" }; mockApi(true); window.location.hash = "#/library";
     const { container } = render(<App />);
     const subnav = within(await screen.findByRole("navigation", { name: "Menu Govern" }));
-    for (const l of ["Overzicht", "Kennisbank", "Voorstellen"]) expect(subnav.getByRole("link", { name: l })).toBeTruthy();
+    for (const l of ["Overzicht", "Kennisbank", "Kaart", "Voorstellen"]) expect(subnav.getByRole("link", { name: l })).toBeTruthy();
     expect(subnav.getByRole("link", { name: "Kennisbank" }).getAttribute("aria-current")).toBe("page");
     const rail = within(screen.getByRole("navigation", { name: "Hoofdnavigatie" }));
     expect(rail.queryByRole("link", { name: "Kennisbank" })).toBeNull();

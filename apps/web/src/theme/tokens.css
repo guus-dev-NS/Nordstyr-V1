@@ -69,3 +69,12 @@
   --ns-bg-nav: #03050B; --ns-bg-sub: #070C18; --ns-bg-top: #111A2E; --ns-bg-work: #0A1020;
   color-scheme: dark;
 }
+
+/* Kennisbol (Govern > Kaart): vaste donkere scène in beide thema's; renderers lezen deze variabelen. */
+:root {
+  --ns-sphere-bg: #04060C; --ns-sphere-panel: rgba(10,15,28,.86); --ns-sphere-ink: #EEF2F8; --ns-sphere-muted: #9AA6B8; --ns-sphere-line: rgba(255,255,255,.12); --ns-sphere-chip: rgba(255,255,255,.07);
+  --ns-graph-rest: #1EC8FF; --ns-graph-hidden: #64748B;
+  --ns-graph-policy: #FBBF24; --ns-graph-department: #A78BFA; --ns-graph-process: #38BDF8; --ns-graph-task: #34D399; --ns-graph-step: #F472B6; --ns-graph-guideline: #FB923C;
+  --ns-graph-other: #94A3B8; --ns-graph-edge: rgba(60,180,255,.17);
+  --ns-graph-glow-1: rgba(30,200,255,.07); --ns-graph-glow-2: rgba(30,90,200,.07); --ns-graph-glow-3: rgba(30,90,200,0);
+}
