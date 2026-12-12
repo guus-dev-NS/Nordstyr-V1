@@ -6,6 +6,7 @@ import { z } from "zod";
 import { verifyPlatformToken } from "./auth.js";
 import { sql, type Tx } from "./db.js";
 import { pgStatus } from "./errors.js";
+import { registerDemo } from "./platform_demo.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,6 +141,9 @@ platform.delete("/platform/tenants/:id", async (c) => {
     return { ok: true };
   }));
 });
+
+// Demotenants: aanmaken, pakket laden in stappen, beginstand, wissen (platform_demo.ts).
+registerDemo(platform, asPlatform);
 
 platform.onError((e, c) => {
   const mapped = pgStatus(e);   // bijv. 409 als een IdP al bij een andere tenant hoort
