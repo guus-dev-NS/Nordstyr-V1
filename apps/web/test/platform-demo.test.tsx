@@ -1,27 +1,31 @@
-// Platform > Demo-omgevingen: set laden met voortgang, reset alleen na naam typen.
+// Platform > Demo-omgevingen: set laden in stappen met voortgang, reset alleen na naam typen.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
+let steps = 0;
 vi.mock("../src/api", () => ({
   api: vi.fn(async (path: string, init?: { method?: string }) => {
     calls.push(`${init?.method ?? "GET"} ${path}`);
-    if (path === "/platform/demo") return { sets: [{ code: "installatie", name: "Installatiebedrijf" }], events: [],
-      tenants: [{ id: "d1", name: "Demo BV", loaded_set: null, loaded_at: null }] };
-    if (path.endsWith("/load")) return { phase: "knopen", done: 1, total: 2, finished: false };
-    if (path.endsWith("/load/step")) return { phase: "klaar", done: 2, total: 2, finished: true };
+    if (path === "/platform/demo") return [{ id: "d1", name: "Demo BV", status: "active", created_at: "2026-12-12", pack: null, version: null, load_status: null, phase: null, finished_at: null, nodes: null }];
+    if (path.startsWith("/platform/demo/events")) return [];
+    if (path.endsWith("/pack")) return { status: "loading", phase: 1, phase_name: "organisatie", phases: [{ phase: 1, name: "organisatie", done: 0, total: 2 }] };
+    if (path.endsWith("/step")) { steps++; return steps < 2 ? { status: "loading", phases: [{ phase: 1, name: "organisatie", done: 1, total: 2 }] } : { status: "ready", phases: [] }; }
     return {};
   }),
 }));
 import { PlatformDemo } from "../src/pages/PlatformDemo";
 
-afterEach(() => { cleanup(); calls.length = 0; });
+afterEach(() => { cleanup(); calls.length = 0; steps = 0; });
 
-it("laadt een set in stappen", async () => {
-  render(<PlatformDemo />);
-  fireEvent.click(await screen.findByText("Set laden"));
-  await waitFor(() => expect(calls).toContain("POST /platform/demo/tenants/d1/load/step"));
-  expect(calls).toContain("POST /platform/demo/tenants/d1/load");
+it("uploadt een set en roept step aan tot ready", async () => {
+  const { container } = render(<PlatformDemo />);
+  await screen.findByText("Set laden…");
+  const file = new File([JSON.stringify({ format: 1 })], "set.json", { type: "application/json" });
+  Object.defineProperty(file, "text", { value: async () => JSON.stringify({ format: 1 }) });
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  await waitFor(() => expect(steps).toBe(2));
+  expect(calls).toContain("PUT /platform/demo/d1/pack");
 });
 
 it("reset vraagt de naam", async () => {
@@ -32,5 +36,5 @@ it("reset vraagt de naam", async () => {
   fireEvent.change(screen.getByLabelText("Naam ter bevestiging"), { target: { value: "Demo BV" } });
   expect(go.disabled).toBe(false);
   fireEvent.click(go);
-  await waitFor(() => expect(calls).toContain("POST /platform/demo/tenants/d1/reset"));
+  await waitFor(() => expect(calls).toContain("POST /platform/demo/d1/reset"));
 });
