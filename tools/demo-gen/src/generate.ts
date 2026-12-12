@@ -1,5 +1,5 @@
 import { rng, rel, slug, type Rng } from "./util.ts";
-import { FORMAT, type Branch, type Link, type Node, type Pack, type User, type Landscape } from "./types.ts";
+import { FORMAT, KIND_EXCHANGE, KIND_MAINTAINS, KIND_USES, type Branch, type Link, type Node, type Pack, type User, type Landscape } from "./types.ts";
 import type { DeptSpec, ProcessType, Spec } from "./spec.ts";
 
 /** Deterministisch: zelfde spec (incl. seed) geeft byte-voor-byte hetzelfde pakket. */
@@ -13,7 +13,7 @@ export function generate(spec: Spec): Pack {
   const parallel: Pack["flow"]["parallel"] = [];
   const dependencies: Pack["flow"]["dependencies"] = [];
   const systemUse: { task: string; system: string }[] = [];
-  const dataUse: { process: string; object: string; access: "creates" | "changes" | "reads" }[] = [];
+  const dataUse: { process: string; object: string; action: "create" | "update" }[] = [];
   const procKeys: string[] = [];
   const procKeysByDept = new Map<string, string[]>();
   const taken = new Set<string>();
@@ -64,14 +64,15 @@ export function generate(spec: Spec): Pack {
             : { node: tkeys[i], label: "Nee", kind: "end", end_label: "Afgewezen" });
         }
       });
-      for (const [object, access] of d.objects ?? []) if (r.chance(0.5)) dataUse.push({ process: pkey, object, access });
+      for (const [object, action] of d.objects ?? []) if (r.chance(0.5)) dataUse.push({ process: pkey, object, action });
     }
   }
 
   const refItems = spec.reference.items.map((i) => ({ key: i.key, cabinet: i.cabinet, name: i.name, owner: r.pick(users.filter((u) => u.department === i.ownerDept && u.role === "manager")).key }));
   const links = makeLinks(spec, r, procKeysByDept);
+  if (spec.landscape) links.push(...landscapeLinks(spec, systemUse, dataUse));
 
-  const landscape = spec.landscape ? makeLandscape(spec, systemUse, dataUse) : undefined;
+  const landscape = spec.landscape ? makeLandscape(spec) : undefined;
   return {
     pack: spec.pack, version: spec.version, format: FORMAT, seed: spec.seed,
     company: { ...spec.company, fictional: true },
@@ -79,7 +80,7 @@ export function generate(spec: Spec): Pack {
     org: { departments: spec.departments.map((d) => ({ key: d.key, name: d.name })), users, agents },
     library: { nodes },
     flow: { branches, parallel, dependencies },
-    reference: { cabinets: spec.reference.cabinets.map((c) => ({ key: c.key, name: c.name, confidential: !!c.confidential })), items: refItems },
+    reference: { cabinets: [...spec.reference.cabinets.map((c) => ({ key: c.key, name: c.name, confidential: !!c.confidential })), ...(spec.landscape ? [{ key: spec.landscape.cabinet.key, name: spec.landscape.cabinet.name, confidential: false, category: "architecture" }] : [])], items: refItems },
     links,
     ...(landscape ? { landscape } : {}),
     activity: {}, demo_hooks: spec.hooks ?? {},
@@ -155,17 +156,24 @@ function makeLinks(spec: Spec, r: Rng, byDept: Map<string, string[]>): Link[] {
   return out;
 }
 
-function makeLandscape(spec: Spec, systemUse: { task: string; system: string }[], dataUse: Landscape["data_use"]): Landscape {
+function makeLandscape(spec: Spec): Landscape {
   const l = spec.landscape!;
   return {
-    layers: l.layers, statuses: l.statuses, hostings: l.hostings, frequencies: l.frequencies, techniques: l.techniques,
-    systems: l.systems.map(([key, name, catalog, vendor, layer, status, hosting, owner]) => ({
-      key, name, ...(catalog ? { catalog } : {}), owner, vendor, layer, status, hosting, ...(key === "nordstyr" ? { self: true } : {}),
+    cabinet: { ...l.cabinet, category: "architecture" },
+    systems: l.systems.map(([key, name, catalog_name, vendor, layer, status, hosting, owner, role, eu]) => ({
+      key, name, catalog_name, vendor, layer, role, hosting, eu, status, owner, ...(key === "nordstyr" ? { is_nordstyr: true } : {}),
     })),
-    data_objects: l.objects.map(([key, name, owner, master_system]) => ({ key, name, owner, master_system })),
-    interfaces: l.interfaces.map(([from, to, direction, objects, frequency, technique]) => ({
-      key: `if.${from}.${to}`, from, to, direction, objects, frequency, technique, kind: l.interfaceKind,
-    })),
-    system_use: systemUse, data_use: dataUse,
+    data_objects: l.objects.map(([key, name, owner, source_system, description]) => ({ key, name, description, source_system, owner })),
   };
+}
+
+function landscapeLinks(spec: Spec, systemUse: { task: string; system: string }[], dataUse: { process: string; object: string; action: "create" | "update" }[]): Link[] {
+  const l = spec.landscape!;
+  return [
+    ...l.interfaces.map(([from, to, direction, objects, frequency, technique, middleware]): Link => ({
+      from, to, kind: KIND_EXCHANGE, attributes: { direction, data_objects: objects, frequency, technique, ...(middleware ? { middleware } : {}) },
+    })),
+    ...systemUse.map((u): Link => ({ from: u.task, to: u.system, kind: KIND_USES })),
+    ...dataUse.map((d): Link => ({ from: d.process, to: d.object, kind: KIND_MAINTAINS, attributes: { action: d.action } })),
+  ];
 }
