@@ -77,11 +77,11 @@ describe("App", () => {
     expect(container.querySelector(".nav")!.getAttribute("data-sub")).toBe("open");
   });
 
-  it("startpagina toont de context-test en een tegel per pijler", async () => {
+  it("startpagina toont de bol met vraagbalk en drie persoonlijke tegels", async () => {
     session = { access_token: "tk" }; mockApi(false); window.location.hash = "";
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Test de context voor een taak" })).toBeTruthy();
-    for (const t of ["Capture", "Govern", "Deliver"]) expect((await screen.findAllByText(t)).length).toBeGreaterThan(1);
+    expect(await screen.findByRole("textbox", { name: "Vraag" })).toBeTruthy();
+    for (const t of ["Wacht op jou", "Kennis op orde", "Gebruikt door AI"]) expect(await screen.findByText(t)).toBeTruthy();
   });
 
   it("instellingen tonen beheer als tabbladen", async () => {

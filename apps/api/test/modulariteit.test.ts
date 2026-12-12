@@ -46,7 +46,6 @@ const WEB_LIBRARY_CALLS: Record<string, number> = {
   "apps/web/src/components/flowEdit.ts": 1,
   "apps/web/src/pages/Structure.tsx": 2,
   "apps/web/src/pages/Capture.tsx": 4,
-  "apps/web/src/pages/Home.tsx": 1,
   "apps/web/src/pages/Library.tsx": 14,
   "apps/web/src/pages/Visibility.tsx": 1,
   "apps/web/src/pages/DrawProcess.tsx": 2,};

@@ -525,6 +525,7 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .sphere-chip { background: var(--ns-mist); border: var(--ns-hair); color: var(--ns-ink); font: 500 13px var(--ns-font); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
 .sphere-chip:hover, .sphere-chip[aria-pressed="true"] { border-color: var(--ns-active-border); }
 .sphere-stage { position: relative; height: clamp(460px, calc(100vh - 230px), 860px); background: var(--ns-sphere-bg); border: 1px solid var(--ns-sphere-line); border-radius: var(--ns-r-panel); overflow: hidden; color: var(--ns-sphere-ink); }
+.sphere-compact .sphere-stage { height: clamp(400px, 52vh, 600px); }
 .sphere-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sphere-note { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; color: var(--ns-sphere-muted); margin: 0; pointer-events: none; }
 .sphere-legend { position: absolute; left: 14px; bottom: 34px; margin: 0; padding: 10px 14px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ns-sphere-muted); background: var(--ns-sphere-panel); border: 1px solid var(--ns-sphere-line); border-radius: 16px; opacity: .6; transition: opacity .4s; }
@@ -546,3 +547,7 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 .sphere-src button { display: inline-flex; align-items: center; gap: 7px; background: var(--ns-sphere-chip); border: 1px solid var(--ns-sphere-line); color: var(--ns-sphere-ink); font: 400 12px var(--ns-font); padding: 5px 11px; border-radius: 999px; cursor: pointer; }
 .sphere-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ns-sphere-line); font-size: 12px !important; color: var(--ns-sphere-muted) !important; display: flex; gap: 8px; align-items: flex-start; }
 @media (max-width: 820px) { .sphere-legend { display: none; } .sphere-card { top: auto; left: 12px; right: 12px; width: auto; max-height: 52%; } }
+
+/* Startpagina: bol als eye-catcher, daaronder drie persoonlijke tegels. */
+.home-greet { margin: 0; font-size: 22px; text-align: center; }
+.home .kpis3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }

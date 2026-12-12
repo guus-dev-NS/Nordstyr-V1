@@ -123,6 +123,25 @@ overview.get("/govern", async (c) => {
   }));
 });
 
+// Startpagina: drie persoonlijke cijfers. Alleen eigen items (eigenaar) en eigen leveringen (RLS); geen organisatietotalen.
+// `delivered` = leveringen van de afgelopen 7 dagen en de 7 dagen daarvoor (voor de trend).
+overview.get("/me", async (c) => {
+  const { tenantId, userId } = c.get("identity");
+  return c.json(await withContext(tenantId, userId, async (tx) => {
+    const gov = await governanceFor(tx);
+    const waiting = (await gov?.overview?.(tx)) ?? { waiting: [], review_due: [] };
+    const health = (await gov?.myHealth?.(tx)) ?? { total: 0, ok: 0, unwritten: 0, overdue: 0, gaps: [] };
+    const [d] = await tx`select count(*) filter (where at >= now() - interval '7 days')::int as now,
+        count(*) filter (where at < now() - interval '7 days' and at >= now() - interval '14 days')::int as before
+      from app.deliveries where user_id = app.current_user_id()`;
+    return {
+      waiting: { proposals: waiting.waiting.length, reviews: waiting.review_due.length },
+      health,
+      delivered: { days: DAYS, now: d.now as number, before: d.before as number },
+    };
+  }));
+});
+
 // Overzicht (Capture): wat is er binnengekomen en waar is nog niets vastgelegd. Eigen bijdragen en wat de lezer mag zien (RLS).
 overview.get("/capture", async (c) => {
   const { tenantId, userId } = c.get("identity");
