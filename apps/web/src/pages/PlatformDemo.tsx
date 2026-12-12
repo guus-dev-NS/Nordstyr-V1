@@ -95,6 +95,7 @@ function DemoPanel({ d, onChange, onError }: { d: DemoTenant; onChange: () => vo
         <span className="bar-track" role="progressbar" aria-label={t("Voortgang laden")} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <span className="bar-fill" style={{ width: `${pct}%` }} /></span>
         <small>{pct}% · {st.phase_name ?? ""}{st.phase_name === "afronden" ? ` · ${t("kan even duren")}` : ""}</small></div>}
+      {busy && !st && <p className="muted" role="status">{t("Bezig, dit kan tot een minuut duren…")}</p>}
       {mode && <div className="stack">
         <p className="muted">{mode === "reset"
           ? t("Volledig resetten wist alle gegevens in deze demotenant definitief. Typ de naam om te bevestigen.")

@@ -13,7 +13,7 @@ export const demoEvents = "/platform/demo/events?limit=50";
 export const demoCreate = (name: string, adminEmail: string) =>
   api<{ id: string }>("/platform/demo", { method: "POST", body: { name, adminEmail } });
 export const demoUploadPack = (id: string, pack: unknown) => api<DemoStatus>(`/platform/demo/${id}/pack`, { method: "PUT", body: pack });
-export const demoStep = (id: string) => api<DemoStatus>(`/platform/demo/${id}/step`, { method: "POST", body: {} });
+export const demoStep = (id: string) => api<DemoStatus>(`/platform/demo/${id}/step`, { method: "POST", body: { rows: 5000 } });
 export const demoRestore = (id: string, confirmName: string) => api<DemoStatus>(`/platform/demo/${id}/restore`, { method: "POST", body: { confirmName } });
 export const demoReset = (id: string, confirmName: string) => api(`/platform/demo/${id}/reset`, { method: "POST", body: { confirmName } });
 
