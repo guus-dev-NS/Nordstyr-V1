@@ -41,7 +41,7 @@ reference.use("*", async (c, next) => {
 // ---------------------------------------------------------------------------
 // Richtlijnengroepen
 // ---------------------------------------------------------------------------
-const Category = z.enum(["hr", "legal", "compliance", "brand", "other"]);
+const Category = z.enum(["hr", "legal", "compliance", "brand", "architecture", "other"]);
 const NewCabinet = z.object({ name: z.string().trim().min(1).max(200), category: Category.default("other"),
   description: z.string().max(2000).nullable().optional(), owner_user_id: uuid });
 const EditCabinet = NewCabinet.partial();
@@ -97,7 +97,11 @@ reference.delete("/cabinets/:id", async (c) => {
 // ---------------------------------------------------------------------------
 // Onderwerpen
 // ---------------------------------------------------------------------------
-const NewItem = z.object({ title: z.string().trim().min(1).max(200), owner_user_id: uuid.nullable().optional() });
+const EditItem = z.object({ title: z.string().trim().min(1).max(200), owner_user_id: uuid.nullable().optional() });
+// Soort (onderwerp, systeem, dataobject) en NordStyr-vlag alleen bij aanmaken; daarna vast (database).
+// Velden van systeem/dataobject staan in de versie-inhoud (zie docs/schema.md "Architectuurplaat").
+const NewItem = EditItem.extend({ kind: z.enum(["topic", "system", "data_object"]).default("topic"),
+  is_nordstyr: z.boolean().default(false) });
 
 reference.get("/cabinets/:id/items", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
@@ -106,7 +110,8 @@ reference.get("/cabinets/:id/items", async (c) => {
         ref_data.owns_cabinet(id) or app.has_permission('access.manage') as can_edit from ref_data.cabinets where id = ${c.req.param("id")}`;
     if (!cab) return null;
     const items = await tx`
-      select i.id, i.title, i.owner_user_id, coalesce(u.display_name, u.email) as owner, ref_data.owns_item(i.id) as owns,
+      select i.id, i.title, i.kind, i.is_nordstyr, i.owner_user_id, coalesce(u.display_name, u.email) as owner,
+             ref_data.owns_item(i.id) as owns,
              (select v.version from ref_data.item_versions v where v.item_id = i.id and v.status = 'published') as published_version,
              (select count(*)::int from ref_data.item_versions v where v.item_id = i.id and v.status = 'proposed') as proposals
       from ref_data.items i join ref_data.cabinets c on c.id = i.cabinet_id
@@ -121,20 +126,25 @@ reference.post("/cabinets/:id/items", async (c) => {
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   try {
     return reply(c, await run(c, async (tx) => (await tx`
-      insert into ref_data.items (tenant_id, cabinet_id, title, owner_user_id)
-      values (app.current_tenant(), ${c.req.param("id")}, ${b.data.title}, ${b.data.owner_user_id ?? null})
-      returning id, title, owner_user_id`)[0]), 201);
-  } catch (e) { if (isDup(e)) return c.json({ error: "duplicate", message: "Dit onderwerp bestaat al in deze kast." }, 409); throw e; }
+      insert into ref_data.items (tenant_id, cabinet_id, title, owner_user_id, kind, is_nordstyr)
+      values (app.current_tenant(), ${c.req.param("id")}, ${b.data.title}, ${b.data.owner_user_id ?? null},
+              ${b.data.kind}, ${b.data.is_nordstyr})
+      returning id, title, kind, is_nordstyr, owner_user_id`)[0]), 201);
+  } catch (e) {
+    if (isDup(e)) return c.json({ error: "duplicate", message: b.data.is_nordstyr
+      ? "NordStyr staat al als systeem in de lijst." : "Dit onderwerp bestaat al in deze kast." }, 409);
+    throw e;
+  }
 });
 
 reference.patch("/items/:id", async (c) => {
-  const b = await body(c, NewItem.partial());
+  const b = await body(c, EditItem.partial().strict());
   if (!ids(c, "id") || !b.success) return c.json({ error: "invalid" }, 400);
   const d = b.data;
   return reply(c, await run(c, async (tx) => (await tx`
     update ref_data.items set title = coalesce(${d.title ?? null}, title),
       owner_user_id = ${d.owner_user_id === undefined ? tx`owner_user_id` : d.owner_user_id}
-    where id = ${c.req.param("id")} returning id, title, owner_user_id`)[0]));
+    where id = ${c.req.param("id")} returning id, title, kind, is_nordstyr, owner_user_id`)[0]));
 });
 
 reference.delete("/items/:id", async (c) => {
@@ -154,7 +164,8 @@ reference.get("/items/:id", async (c) => {
   if (!ids(c, "id")) return c.json(notFound, 404);
   return reply(c, await run(c, async (tx) => {
     const [item] = await tx`
-      select i.id, i.title, i.cabinet_id, c.name as cabinet, i.owner_user_id, coalesce(u.display_name, u.email) as owner,
+      select i.id, i.title, i.kind, i.is_nordstyr, i.cabinet_id, c.name as cabinet, i.owner_user_id,
+             coalesce(u.display_name, u.email) as owner,
              ref_data.owns_item(i.id) as owns
       from ref_data.items i join ref_data.cabinets c on c.id = i.cabinet_id
       left join app.users u on u.id = coalesce(i.owner_user_id, c.owner_user_id)
