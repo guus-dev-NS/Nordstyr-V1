@@ -55,15 +55,15 @@ reset role;
 select app.set_context(:'t', :'rd');
 set local role nordstyr_user;
 select lives_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind, status)
-  values (%L, 'gov_library', %L, 'ref_data', %L, 'governed_by', 'active')$$, :'t', :'p1', :'ri'), 'lezer stelt verband voor');
+  values (%L, 'gov_library', %L, 'ref_data', %L, 'complies_with', 'active')$$, :'t', :'p1', :'ri'), 'lezer stelt verband voor');
 select is((select status || ':' || (proposed_by = :'rd'::uuid)::text from app.links where from_id = :'p1'), 'proposed:true',
   'altijd voorstel, voorsteller uit context (status active wordt genegeerd)');
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
-  values (%L, 'gov_library', %L, 'ref_data', %L, 'governed_by')$$, :'t', :'p1', :'ri'), '23505', null, 'dubbel levend verband kan niet');
+  values (%L, 'gov_library', %L, 'ref_data', %L, 'complies_with')$$, :'t', :'p1', :'ri'), '23505', null, 'dubbel levend verband kan niet');
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
-  values (%L, 'gov_library', %L, 'gov_library', %L, 'refers_to')$$, :'t', :'p1', :'pj'), '42501', null, 'naar onzichtbaar item kan niet');
+  values (%L, 'gov_library', %L, 'gov_library', %L, 'see_also')$$, :'t', :'p1', :'pj'), '42501', null, 'naar onzichtbaar item kan niet');
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
-  values (%L, 'gov_library', %L, 'gov_library', %L, 'refers_to')$$, :'t', :'p1', gen_random_uuid()), '42501', null, 'naar onbestaand item kan niet');
+  values (%L, 'gov_library', %L, 'gov_library', %L, 'see_also')$$, :'t', :'p1', gen_random_uuid()), '42501', null, 'naar onbestaand item kan niet');
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
   values (%L, 'gov_library', %L, 'gov_library', %L, 'lijkt_op')$$, :'t', :'p1', :'p2'), '23514', null, 'onbekende soort kan niet');
 select lives_ok(format($$update app.links set note = 'zie paragraaf 3' where from_id = %L$$, :'p1'), 'voorsteller past toelichting aan');
@@ -73,7 +73,7 @@ reset role;
 -- 2. Bron-eigenaar beslist; soort/bron/doel liggen vast.
 select app.set_context(:'t', :'own');
 set local role nordstyr_user;
-select throws_ok(format($$update app.links set kind = 'refers_to' where from_id = %L$$, :'p1'), 'P0001', null, 'soort ligt vast');
+select throws_ok(format($$update app.links set kind = 'see_also' where from_id = %L$$, :'p1'), 'P0001', null, 'soort ligt vast');
 select lives_ok(format($$update app.links set status = 'active' where from_id = %L$$, :'p1'), 'bron-eigenaar keurt goed');
 select is((select decided_by from app.links where from_id = :'p1'), :'own'::uuid, 'beslisser uit context');
 select lives_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
@@ -117,7 +117,7 @@ select app.set_context(:'tenb', :'ub');
 set local role nordstyr_user;
 select is((select count(*) from app.links), 0::bigint, 'andere tenant ziet geen verbanden');
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
-  values (%L, 'gov_library', %L, 'gov_library', %L, 'refers_to')$$, :'t', :'p1', :'p2'), '42501', null, 'niet in een andere tenant');
+  values (%L, 'gov_library', %L, 'gov_library', %L, 'see_also')$$, :'t', :'p1', :'p2'), '42501', null, 'niet in een andere tenant');
 reset role;
 
 -- 6. Opruimen en audit.

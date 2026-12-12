@@ -2,7 +2,7 @@
 -- Eén generieke kerntabel voor getypeerde verbanden tussen items uit elke module (kennisbank, richtlijnen & bronnen).
 -- De ladder (parent_id) blijft de ruggengraat van eigenaarschap en wordt hier NIET opgeslagen; de graaf-API leidt
 -- die af als soort 'part_of'. Bestaande flow-afhankelijkheden en richtlijnkoppelingen blijven (later: migratie
--- naar depends_on / governed_by zonder schemawijziging hier).
+-- naar depends_on / complies_with zonder schemawijziging hier).
 --
 -- Kern kent geen module bij naam. Elke module met een schema levert (de kern roept ze dynamisch aan):
 --   <schema>.link_visible(ids uuid[]) returns setof uuid  -- welke ids mag de huidige gebruiker zien
@@ -20,7 +20,7 @@ create table app.links (
   from_id       uuid not null,                          -- item in from_module; geen FK (kern kent geen module)
   to_module     text not null references app.modules (code),
   to_id         uuid not null,
-  kind          text not null check (kind in ('refers_to', 'depends_on', 'governed_by', 'decided_by', 'conflicts_with')),
+  kind          text not null check (kind in ('depends_on', 'feeds_into', 'complies_with', 'conflicts_with', 'see_also')),
   note          text check (char_length(note) <= 1000),  -- toelichting van de voorsteller
   origin        text not null default 'user' check (origin in ('user', 'ai', 'import')),
   status        text not null default 'proposed' check (status in ('proposed', 'active', 'objected', 'rejected', 'retired')),
