@@ -10,6 +10,7 @@ import { setPrefs, usePrefs } from "./prefs";
 import { System } from "./pages/System";
 import { AiModel } from "./pages/AiModel";
 import { Agents } from "./pages/Agents";
+import { Connections } from "./pages/Connections";
 import { Audit } from "./pages/Audit";
 import { Capture } from "./pages/Capture";
 import { CaptureOverview } from "./pages/CaptureOverview";
@@ -121,6 +122,7 @@ function Shell() {
     if (rs === "admin") return [
       ...(can?.access_manage ? [sub("admin/people", N("Mensen & rechten"), a === "people")] : []),
       sub("admin/reference", N("Richtlijnen & bronnen"), a === "reference"),
+      sub("admin/connections", N("Connecties"), a === "connections"),
       ...(can?.tenant_settings ? [sub("admin/ai-model", N("AI-model"), a === "ai-model"), sub("admin/agents", N("AI-agents"), a === "agents")] : []),
       ...(can?.audit_read ? [sub("admin/audit", N("Audit trail"), a === "audit")] : []),
       sub("admin/system", N("Systeem"), a === "system")];
@@ -191,6 +193,7 @@ function Shell() {
             {a === "reference" && <Reference cabinet={b} item={route[3]} />}
             {a === "ai-model" && <AiModel tab={b} />}
             {a === "agents" && <Agents />}
+            {a === "connections" && <Connections />}
             {a === "audit" && <Audit />}
             {a === "system" && <System />}
           </div>}

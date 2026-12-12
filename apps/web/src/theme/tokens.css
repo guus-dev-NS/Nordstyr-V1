@@ -37,6 +37,7 @@
   --ns-space-24: 24px; --ns-space-32: 32px; --ns-space-48: 48px;
   --ns-r-tag: 999px; --ns-r-ctl: 12px; --ns-r-card: 20px; --ns-r-panel: 24px; --ns-r-btn: 999px;
   --ns-brand-bg: #0F1E4A; --ns-brand-fg: #FFFFFF;
+  --ns-logo-bg: #FFFFFF;
   --ns-rail-width: 84px; --ns-sub-width: 232px;
   --ns-hair: 1px solid var(--ns-line);
   --ns-fast: 120ms ease-out;

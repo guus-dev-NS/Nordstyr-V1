@@ -551,3 +551,26 @@ a.kpi:hover { box-shadow: var(--ns-glow-1); }
 /* Startpagina: bol als eye-catcher, daaronder drie persoonlijke tegels. */
 .home-greet { margin: 0; font-size: 22px; text-align: center; }
 .home .kpis3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+/* Connecties (store) */
+.conn-bar { display: flex; gap: var(--ns-space-12); flex-wrap: wrap; align-items: center; }
+.conn-search { flex: 1; min-width: 220px; }
+.conn-type { width: auto; min-width: 180px; }
+.conn-sec h2 { font-size: 15px; margin: var(--ns-space-16) 0 var(--ns-space-12); }
+.conn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--ns-space-16); }
+.conn-card { display: flex; flex-direction: column; gap: var(--ns-space-12); text-align: left; cursor: pointer; font: inherit; color: var(--ns-ink); transition: border-color var(--ns-fast); }
+.conn-card:hover { border-color: var(--ns-active-border); }
+.conn-top { display: flex; gap: var(--ns-space-12); align-items: center; }
+.conn-top strong { display: block; }
+.conn-type-l { display: block; font-size: 12px; }
+.conn-desc { flex: 1; font-size: 13px; }
+.conn-foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.conn-logo { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 8px; border-radius: var(--ns-r-ctl); background: var(--ns-logo-bg); border: var(--ns-hair); }
+.conn-logo.big { width: 56px; height: 56px; }
+.conn-logo img { width: 100%; height: 100%; object-fit: contain; }
+.conn-logo.initial { background: var(--ns-fjord-100); color: var(--ns-fjord-900); font-weight: 600; font-size: 18px; }
+.conn-modal { width: min(560px, 100%); display: flex; flex-direction: column; gap: var(--ns-space-12); }
+.conn-modal h2 { margin: 0 0 var(--ns-space-8); }
+.conn-real { background: var(--ns-ok-bg); color: var(--ns-ok); border-radius: var(--ns-r-ctl); padding: var(--ns-space-8) var(--ns-space-12); margin: 0; }
+.conn-kv { display: grid; grid-template-columns: 110px 1fr; gap: var(--ns-space-8) var(--ns-space-12); font-size: 13px; margin: 0; border-top: var(--ns-hair); padding-top: var(--ns-space-12); }
+.conn-kv dt { color: var(--ns-muted); } .conn-kv dd { margin: 0; }
