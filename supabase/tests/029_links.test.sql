@@ -67,19 +67,19 @@ select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id
 select throws_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
   values (%L, 'gov_library', %L, 'gov_library', %L, 'lijkt_op')$$, :'t', :'p1', :'p2'), '23514', null, 'onbekende soort kan niet');
 select lives_ok(format($$update app.links set note = 'zie paragraaf 3' where from_id = %L$$, :'p1'), 'voorsteller past toelichting aan');
-select throws_ok(format($$update app.links set status = 'active' where from_id = %L$$, :'p1'), 'P0001', null, 'lezer keurt niet goed');
+select throws_ok(format($$update app.links set status = 'active' where from_id = %L$$, :'p1'), '23514', null, 'lezer keurt niet goed');
 reset role;
 
 -- 2. Bron-eigenaar beslist; soort/bron/doel liggen vast.
 select app.set_context(:'t', :'own');
 set local role nordstyr_user;
-select throws_ok(format($$update app.links set kind = 'see_also' where from_id = %L$$, :'p1'), 'P0001', null, 'soort ligt vast');
+select throws_ok(format($$update app.links set kind = 'see_also' where from_id = %L$$, :'p1'), '23514', null, 'soort ligt vast');
 select lives_ok(format($$update app.links set status = 'active' where from_id = %L$$, :'p1'), 'bron-eigenaar keurt goed');
 select is((select decided_by from app.links where from_id = :'p1'), :'own'::uuid, 'beslisser uit context');
 select lives_ok(format($$insert into app.links (tenant_id, from_module, from_id, to_module, to_id, kind)
   values (%L, 'gov_library', %L, 'gov_library', %L, 'depends_on')$$, :'t', :'p1', :'p2'), 'eigenaar stelt p1 hangt af van p2 voor');
 select lives_ok(format($$update app.links set status = 'active' where from_id = %L and to_id = %L$$, :'p1', :'p2'), 'en keurt goed');
-select throws_ok(format($$update app.links set status = 'proposed' where from_id = %L and to_id = %L$$, :'p1', :'p2'), 'P0001', null, 'terug naar voorstel kan niet');
+select throws_ok(format($$update app.links set status = 'proposed' where from_id = %L and to_id = %L$$, :'p1', :'p2'), '23514', null, 'terug naar voorstel kan niet');
 reset role;
 
 -- 3. Zicht: jurist ziet p2 maar niet p1, dus geen van beide verbanden; lezer ziet ze wel.

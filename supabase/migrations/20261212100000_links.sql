@@ -105,14 +105,14 @@ begin
   end if;
   if (new.tenant_id, new.from_module, new.from_id, new.to_module, new.to_id, new.kind, new.origin, new.proposed_by, new.proposed_at)
      is distinct from (old.tenant_id, old.from_module, old.from_id, old.to_module, old.to_id, old.kind, old.origin, old.proposed_by, old.proposed_at) then
-    raise exception 'Bron, doel en soort van een verband liggen vast; trek het in en stel een nieuw voor.' using hint = 'user';
+    raise exception 'Bron, doel en soort van een verband liggen vast; trek het in en stel een nieuw voor.' using errcode = '23514', hint = 'user';
   end if;
   if new.status = old.status then
     -- Alleen de toelichting, en alleen door de voorsteller zolang het een voorstel is.
     if old.status <> 'proposed' or old.proposed_by is distinct from app.current_user_id()
        or new.review_note is distinct from old.review_note or new.decided_by is distinct from old.decided_by
        or new.decided_at is distinct from old.decided_at then
-      raise exception 'Dit verband kun je niet wijzigen.' using hint = 'user';
+      raise exception 'Dit verband kun je niet wijzigen.' using errcode = '23514', hint = 'user';
     end if;
     return new;
   end if;
@@ -120,14 +120,14 @@ begin
   if (old.status, new.status) in (('proposed', 'active'), ('proposed', 'rejected'), ('objected', 'active'),
                                   ('objected', 'retired'), ('active', 'retired')) then
     if not app.link_owns(old.from_module, old.from_id) then
-      raise exception 'Alleen de eigenaar van de bron beslist over dit verband.' using hint = 'user';
+      raise exception 'Alleen de eigenaar van de bron beslist over dit verband.' using errcode = '23514', hint = 'user';
     end if;
   elsif (old.status, new.status) = ('active', 'objected') then
     if not app.link_owns(old.to_module, old.to_id) then
-      raise exception 'Alleen de eigenaar van het doel kan bezwaar maken.' using hint = 'user';
+      raise exception 'Alleen de eigenaar van het doel kan bezwaar maken.' using errcode = '23514', hint = 'user';
     end if;
   else
-    raise exception 'Deze statuswijziging kan niet (% naar %).', old.status, new.status using hint = 'user';
+    raise exception 'Deze statuswijziging kan niet (% naar %).', old.status, new.status using errcode = '23514', hint = 'user';
   end if;
   new.decided_by := app.current_user_id();
   new.decided_at := now();
