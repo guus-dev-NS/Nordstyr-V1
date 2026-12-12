@@ -2,6 +2,8 @@
 export const settings: Record<string, string> = {
   // Mensen & rechten
   "Wie mag wat, per afdeling en niveau.": "Who may do what, per department and level.", "Nieuwe rol": "New role", "+ Rol": "+ Role",
+  "+ Gebruiker": "+ User", "Gebruiker toevoegen": "Add user", "E-mailadres": "Email address", "Naam (optioneel)": "Name (optional)",
+  "De gebruiker wordt gekoppeld bij de eerste login met dit e-mailadres. Wijs daarna rollen toe.": "The user is linked at first login with this email address. Then assign roles.", "Eerste {n} getoond.": "First {n} shown.",
   "Rollen": "Roles", "Afdelingen": "Departments", "Gebruikers": "Users", "Rol": "Role", "Rol maken": "Create role", "Rol verwijderen": "Delete role", "Verwijder {name}": "Delete {name}",
   "Rollen beheren": "Manage roles", "Actief": "Active", "Activeren": "Activate", "Deactiveren": "Deactivate", "Gedeactiveerd": "Deactivated", "Nog niet ingelogd": "Not signed in yet",
   "Kies rol": "Choose role", "Geen niveau": "No level", "Hele organisatie": "Whole organisation", "hele organisatie": "whole organisation", "Toewijzen": "Assign", "Intrekken": "Revoke",

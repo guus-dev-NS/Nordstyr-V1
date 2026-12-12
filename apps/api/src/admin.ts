@@ -182,6 +182,19 @@ admin.delete("/assignments/:id", async (c) => {
 // ---------------------------------------------------------------------------
 admin.get("/users", async (c) => c.json(await run(c, (tx) => tx`
   select id, email, display_name, status, idp_type, auth_user_id is not null as has_logged_in from app.users order by email`)));
+// Gebruiker vooraf aanmaken op e-mail; koppelt bij de eerste login (app.resolve_login). Limiet: trigger user_limit.
+admin.post("/users", async (c) => {
+  const b = await body(c, z.object({ email: z.string().trim().toLowerCase().email().max(254), display_name: z.string().trim().max(200).optional() }));
+  if (!b.success) return c.json({ error: "invalid", message: "ongeldig e-mailadres" }, 400);
+  const row = await run(c, async (tx) => {
+    const [dup] = await tx`select id from app.users where lower(email) = ${b.data.email}`;
+    if (dup) return null;
+    const [r] = await tx`insert into app.users (tenant_id, idp_type, email, display_name)
+      values (app.current_tenant(), 'local', ${b.data.email}, ${b.data.display_name || null}) returning id, email, display_name, status`;
+    return r;
+  });
+  return row ? c.json(row, 201) : c.json({ error: "exists", message: "dit e-mailadres bestaat al" }, 409);
+});
 admin.patch("/users/:id", async (c) => {
   const b = await body(c, z.object({ status: z.enum(["active", "deactivated"]) }));
   if (!idOk(c) || !b.success) return c.json({ error: "invalid" }, 400);
