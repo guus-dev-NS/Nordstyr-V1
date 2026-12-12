@@ -73,17 +73,26 @@ test("validator: geen echte namen", () => {
   let p = clone(generate(spec)); p.org.users[0].email = "iemand@gmail.com"; bad(p, /demo\.invalid/);
   p = clone(generate(spec)); p.library.nodes[1].text = "Werkt met Vaillant ketels"; bad(p, /verboden woord/);
 });
+const ex = (p: Pack) => p.links.filter((l) => l.kind === "exchanges_data_with");
 test("validator: systeemlandschap", () => {
-  let p = clone(generate(spec)); p.landscape!.systems[1].catalog = "Bestaat Niet"; bad(p, /connectie-catalogus/);
-  p = clone(generate(spec)); p.landscape!.interfaces[0].objects = ["spook"]; bad(p, /dataobject spook onbekend/);
-  p = clone(generate(spec)); p.landscape!.interfaces[0].technique = "telepathie"; bad(p, /techniek/);
+  let p = clone(generate(spec)); p.landscape!.systems[1].catalog_name = "Bestaat Niet"; bad(p, /connectie-catalogus/);
+  p = clone(generate(spec)); p.landscape!.systems[1].layer = "kennis"; bad(p, /laag/);
+  p = clone(generate(spec)); p.landscape!.systems[1].status = "live"; bad(p, /status/);
+  p = clone(generate(spec)); (ex(p)[0].attributes!.data_objects as string[]) = ["spook"]; bad(p, /dataobject spook onbekend/);
+  p = clone(generate(spec)); ex(p)[0].attributes!.technique = "telepathie"; bad(p, /techniek/);
+  p = clone(generate(spec)); ex(p)[0].attributes!.frequency = "uurlijks"; bad(p, /frequentie/);
+  p = clone(generate(spec)); ex(p)[0].attributes!.extra = 1; bad(p, /onbekende attributen/);
   p = clone(generate(spec)); p.landscape!.data_objects[0].owner = "nobody"; bad(p, /eigenaar/);
-  p = clone(generate(spec)); p.landscape!.interfaces = p.landscape!.interfaces.filter((i) => i.to !== "claude" && i.to !== "copilot"); bad(p, /Deliver-tool/);
-  p = clone(generate(spec)); p.landscape!.interfaces = p.landscape!.interfaces.filter((i) => i.from !== "dms" && i.from !== "chat"); bad(p, /Capture-tool/);
-  p = clone(generate(spec)); p.landscape!.system_use.push({ task: "afd.svc", system: "erp" }); bad(p, /geen taak/);
-  p = clone(generate(spec)); p.landscape!.data_use.push({ process: "svc.retourafhandeling", object: "klant", access: "changes" }); assert.deepEqual(ok(p).errors, []);
+  p = clone(generate(spec)); p.links = p.links.filter((l) => !(l.kind === "exchanges_data_with" && (l.to === "claude" || l.to === "copilot"))); bad(p, /Deliver-tool/);
+  p = clone(generate(spec)); p.links = p.links.filter((l) => !(l.kind === "exchanges_data_with" && (l.from === "dms" || l.from === "chat"))); bad(p, /Capture-tool/);
+  p = clone(generate(spec)); p.links.push({ from: "afd.svc", to: "erp", kind: "uses_system" }); bad(p, /moet een taak zijn/);
+  p = clone(generate(spec)); p.links.push({ from: "svc.retourafhandeling", to: "klant", kind: "maintains_data", attributes: { action: "reads" } }); bad(p, /create of update/);
+  p = clone(generate(spec)); p.link_kinds = p.link_kinds.filter((k) => k !== "uses_system"); bad(p, /link_kinds mist/);
+  p = clone(generate(spec)); p.links.push({ from: "svc.retourafhandeling", to: "klant", kind: "maintains_data", attributes: { action: "update" } }); assert.deepEqual(ok(p).errors, []);
 });
 test("verbandsoorten zijn configureerbaar", () => {
-  const s = clone(spec); s.linkKinds = ["refers_to"]; s.linkRules = []; s.landscape!.interfaceKind = "refers_to";
-  assert.deepEqual(ok(generate(s)).errors, []);
+  const s = clone(spec); s.linkKinds = [...s.linkKinds, "refers_to"]; s.linkRules = [{ kind: "refers_to", count: 3, from: { dept: "svc" }, to: { dept: "hr" } }];
+  const p = generate(s);
+  assert.equal(p.links.filter((l) => l.kind === "refers_to").length, 3);
+  assert.deepEqual(ok(p).errors, []);
 });

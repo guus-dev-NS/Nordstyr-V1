@@ -1,4 +1,4 @@
-import { FORMAT, LEVEL_CHILD, type Pack } from "./types.ts";
+import { FORMAT, FREQUENCIES, KIND_EXCHANGE, KIND_MAINTAINS, KIND_USES, LAYERS, LEVEL_CHILD, SYSTEM_STATUSES, TECHNIQUES, type Pack } from "./types.ts";
 import { relDays } from "./util.ts";
 
 export type CatalogEntry = { name: string; dir: "capture" | "deliver" };
@@ -99,12 +99,14 @@ export function validate(pack: Pack, opts: { catalog?: CatalogEntry[]; forbidden
 
   // 5. Verbanden
   const linkEnds = new Set<string>([...nodes.keys(), ...refItems, ...(pack.landscape?.systems.map((s) => s.key) ?? []), ...(pack.landscape?.data_objects.map((o) => o.key) ?? [])]);
+  for (const [i, c] of pack.reference.cabinets.entries()) if (c.category && c.category !== "architecture") err(`kast ${c.key}: onbekende categorie ${c.category}`); else void i;
   const kinds = new Set(pack.link_kinds);
   const seenL = new Set<string>();
   for (const l of pack.links) {
     if (!kinds.has(l.kind)) err(`verband ${l.from}->${l.to}: soort ${l.kind} niet in link_kinds`);
     if (!linkEnds.has(l.from) || !linkEnds.has(l.to)) err(`verband ${l.from}->${l.to}: onbekend eindpunt`);
     if (l.from === l.to) err(`verband op zichzelf: ${l.from}`);
+    if (pack.landscape) linkRules(pack, l, nodes, err);
     const id = `${l.from}|${l.to}|${l.kind}`; if (seenL.has(id)) err(`dubbel verband ${id}`); seenL.add(id);
   }
 
@@ -115,7 +117,7 @@ export function validate(pack: Pack, opts: { catalog?: CatalogEntry[]; forbidden
   }
 
   // 7. Systeemlandschap
-  if (pack.landscape) validateLandscape(pack, opts.catalog, users, nodes, err, warnings);
+  if (pack.landscape) validateLandscape(pack, opts.catalog, users, err, warnings);
 
   // 8. Geen echte namen
   const json = JSON.stringify(pack).toLowerCase();
@@ -145,57 +147,78 @@ export function validate(pack: Pack, opts: { catalog?: CatalogEntry[]; forbidden
   const count = (l: number) => pack.library.nodes.filter((n) => n.level === (["afdeling", "proces", "taak", "stap"] as const)[l]).length;
   return { errors, warnings, stats: {
     afdelingen: count(0), processen: count(1), taken: count(2), stappen: count(3), gebruikers: users.size, verbanden: pack.links.length,
-    systemen: pack.landscape?.systems.length ?? 0, koppelingen: pack.landscape?.interfaces.length ?? 0,
+    systemen: pack.landscape?.systems.length ?? 0, koppelingen: pack.links.filter((l) => l.kind === KIND_EXCHANGE).length,
     groen: col.green, oranje: col.orange, rood: col.red,
   } };
 }
 
-function validateLandscape(pack: Pack, catalog: CatalogEntry[] | undefined, users: Map<string, unknown>, nodes: Map<string, { level: string }>, err: (m: string) => void, warn: string[]) {
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** Regels per verbandsoort uit docs/schema.md; andere attributen of eindpunten weigert de database ook. */
+function linkRules(pack: Pack, l: Pack["links"][number], nodes: Map<string, { level: string }>, err: (m: string) => void) {
+  const L = pack.landscape!;
+  const systems = new Set(L.systems.map((s) => s.key)), objs = new Set(L.data_objects.map((o) => o.key));
+  const a = l.attributes, id = `${l.kind} ${l.from}->${l.to}`;
+  if (l.kind === KIND_EXCHANGE) {
+    if (!systems.has(l.from) || !systems.has(l.to)) err(`${id}: beide kanten moeten systemen zijn`);
+    if (!isObj(a)) { err(`${id}: attributen ontbreken`); return; }
+    if (a.direction !== "one_way" && a.direction !== "two_way") err(`${id}: richting ongeldig`);
+    if (!Array.isArray(a.data_objects) || !a.data_objects.length) err(`${id}: geen dataobjecten`);
+    else for (const o of a.data_objects) if (!objs.has(String(o))) err(`${id}: dataobject ${o} onbekend`);
+    if (!FREQUENCIES.includes(String(a.frequency))) err(`${id}: frequentie '${a.frequency}' ongeldig`);
+    if (!TECHNIQUES.includes(String(a.technique))) err(`${id}: techniek '${a.technique}' ongeldig`);
+    if (a.middleware !== undefined && typeof a.middleware !== "string") err(`${id}: middleware moet tekst zijn`);
+    const extra = Object.keys(a).filter((k) => !["direction", "data_objects", "frequency", "technique", "middleware"].includes(k));
+    if (extra.length) err(`${id}: onbekende attributen ${extra.join(",")}`);
+  } else if (l.kind === KIND_USES) {
+    if (nodes.get(l.from)?.level !== "taak") err(`${id}: van-kant moet een taak zijn`);
+    if (!systems.has(l.to)) err(`${id}: naar-kant moet een systeem zijn`);
+    if (a !== undefined && Object.keys(a).length) err(`${id}: geen attributen toegestaan`);
+  } else if (l.kind === KIND_MAINTAINS) {
+    if (nodes.get(l.from)?.level !== "proces") err(`${id}: van-kant moet een proces zijn`);
+    if (!objs.has(l.to)) err(`${id}: naar-kant moet een dataobject zijn`);
+    if (!isObj(a) || (a.action !== "create" && a.action !== "update") || Object.keys(a).length !== 1) err(`${id}: action moet create of update zijn (geen 'reads')`);
+  }
+}
+
+function validateLandscape(pack: Pack, catalog: CatalogEntry[] | undefined, users: Map<string, unknown>, err: (m: string) => void, warn: string[]) {
   const L = pack.landscape!;
   const sys = new Map(L.systems.map((s) => [s.key, s]));
   const dups = (w: string, ks: string[]) => { if (new Set(ks).size !== ks.length) err(`dubbele ${w}-sleutel in landschap`); };
-  dups("systeem", L.systems.map((s) => s.key)); dups("dataobject", L.data_objects.map((o) => o.key)); dups("koppeling", L.interfaces.map((i) => i.key));
-  const objs = new Set(L.data_objects.map((o) => o.key));
+  dups("systeem", L.systems.map((s) => s.key)); dups("dataobject", L.data_objects.map((o) => o.key));
+  if (!pack.reference.cabinets.some((c) => c.key === L.cabinet.key && c.category === "architecture")) err("architectuurkast ontbreekt in reference.cabinets (categorie architecture)");
+  for (const k of [KIND_EXCHANGE, KIND_USES, KIND_MAINTAINS]) if (!pack.link_kinds.includes(k)) err(`link_kinds mist ${k}`);
   const cat = catalog ? new Map(catalog.map((c) => [c.name, c])) : null;
-  const inSet = (v: string, list: string[], w: string, k: string) => { if (!list.includes(v)) err(`${k}: ${w} '${v}' staat niet in de lijst van de set`); };
+  const touched = new Set<string>();
+  for (const l of pack.links) {
+    if (l.kind === KIND_EXCHANGE) { touched.add(l.from); touched.add(l.to); if (l.from === l.to) err(`koppeling ${l.from}: systeem naar zichzelf`); }
+    if (l.kind === KIND_USES) touched.add(l.to);
+  }
   for (const s of L.systems) {
     if (!users.has(s.owner)) err(`systeem ${s.key}: eigenaar ${s.owner} is geen gebruiker`);
     if (!s.vendor) err(`systeem ${s.key}: leverancier ontbreekt`);
-    inSet(s.layer, L.layers, "laag", `systeem ${s.key}`); inSet(s.status, L.statuses, "status", `systeem ${s.key}`); inSet(s.hosting, L.hostings, "hosting", `systeem ${s.key}`);
-    if (s.catalog && cat && !cat.has(s.catalog)) err(`systeem ${s.key}: '${s.catalog}' staat niet in de connectie-catalogus`);
+    if (!s.role) err(`systeem ${s.key}: rol ontbreekt`);
+    if (!s.hosting) err(`systeem ${s.key}: hosting ontbreekt`);
+    if (typeof s.eu !== "boolean") err(`systeem ${s.key}: eu moet waar/onwaar zijn`);
+    if (!LAYERS.includes(s.layer)) err(`systeem ${s.key}: laag '${s.layer}' ongeldig (${LAYERS.join("|")})`);
+    if (!SYSTEM_STATUSES.includes(s.status)) err(`systeem ${s.key}: status '${s.status}' ongeldig (${SYSTEM_STATUSES.join("|")})`);
+    if (s.catalog_name && cat && !cat.has(s.catalog_name)) err(`systeem ${s.key}: '${s.catalog_name}' staat niet in de connectie-catalogus`);
+    if (!touched.has(s.key)) warn.push(`systeem ${s.key} zonder koppeling of taakgebruik`);
   }
   for (const o of L.data_objects) {
     if (!users.has(o.owner)) err(`dataobject ${o.key}: eigenaar ontbreekt of onbekend`);
-    if (!sys.has(o.master_system)) err(`dataobject ${o.key}: bronsysteem ${o.master_system} onbekend`);
+    if (!sys.has(o.source_system)) err(`dataobject ${o.key}: bronsysteem ${o.source_system} onbekend`);
+    if (!o.description) err(`dataobject ${o.key}: omschrijving ontbreekt`);
   }
-  const kinds = new Set(pack.link_kinds);
-  const touched = new Set<string>();
-  for (const i of L.interfaces) {
-    if (!sys.has(i.from) || !sys.has(i.to)) err(`koppeling ${i.key}: onbekend systeem`);
-    if (i.from === i.to) err(`koppeling ${i.key}: systeem naar zichzelf`);
-    if (!i.objects.length) err(`koppeling ${i.key}: geen dataobjecten`);
-    for (const o of i.objects) if (!objs.has(o)) err(`koppeling ${i.key}: dataobject ${o} onbekend`);
-    inSet(i.frequency, L.frequencies, "frequentie", `koppeling ${i.key}`); inSet(i.technique, L.techniques, "techniek", `koppeling ${i.key}`);
-    if (!kinds.has(i.kind)) err(`koppeling ${i.key}: verbandsoort ${i.kind} niet in link_kinds`);
-    touched.add(i.from); touched.add(i.to);
-  }
-  for (const u of L.system_use) {
-    if (nodes.get(u.task)?.level !== "taak") err(`systeemgebruik: ${u.task} is geen taak`);
-    if (!sys.has(u.system)) err(`systeemgebruik: systeem ${u.system} onbekend`); else touched.add(u.system);
-  }
-  for (const d of L.data_use) {
-    if (nodes.get(d.process)?.level !== "proces") err(`datagebruik: ${d.process} is geen proces`);
-    if (!objs.has(d.object)) err(`datagebruik: dataobject ${d.object} onbekend`);
-  }
-  for (const s of L.systems) if (!touched.has(s.key)) warn.push(`systeem ${s.key} zonder koppeling of taakgebruik`);
-  // NordStyr zelf: precies één, met minstens één Capture- en één Deliver-koppeling uit de catalogus.
-  const self = L.systems.filter((s) => s.self);
+  // NordStyr zelf: precies één (items.is_nordstyr), met minstens één Capture- en één Deliver-koppeling uit de catalogus.
+  const self = L.systems.filter((s) => s.is_nordstyr);
   if (self.length !== 1) { err(`landschap moet precies één NordStyr-systeem hebben (nu ${self.length})`); return; }
   if (!cat) { warn.push("catalogus niet meegegeven: NordStyr-koppelingen niet getoetst"); return; }
   const dirs = new Set<string>();
-  for (const i of L.interfaces) {
-    const other = i.from === self[0].key ? sys.get(i.to) : i.to === self[0].key ? sys.get(i.from) : null;
-    const c = other?.catalog ? cat.get(other.catalog) : undefined;
+  for (const l of pack.links) {
+    if (l.kind !== KIND_EXCHANGE) continue;
+    const other = l.from === self[0].key ? sys.get(l.to) : l.to === self[0].key ? sys.get(l.from) : null;
+    const c = other?.catalog_name ? cat.get(other.catalog_name) : undefined;
     if (c) dirs.add(c.dir);
   }
   if (!dirs.has("capture")) err("NordStyr mist een koppeling met een Capture-tool uit de catalogus");
